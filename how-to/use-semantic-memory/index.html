@@ -1820,6 +1820,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#close-a-store" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Close a store
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#distance-cutoff" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3428,6 +3439,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#close-a-store" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Close a store
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#distance-cutoff" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3518,55 +3540,62 @@
 </span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="n">store</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="s2">"where is Paul"</span><span class="p">)</span>  <span class="c1"># → ["Paul lives in San Francisco"]</span>
 </span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="n">store</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="s2">"Paul's pets"</span><span class="p">)</span>    <span class="c1"># → ["Paul has two cats"]</span>
 </span></code></pre></div>
-<p>Pass <code>persist_path=None</code> (or omit) for an ephemeral, in-memory store useful for tests.</p>
+<p>Pass <code>persist_path=None</code> (or omit) for an in-memory store, useful for tests. Each in-memory store is private to its instance, whatever its <code>collection_name</code>, and its facts are lost when it closes.</p>
+<h2 id="close-a-store">Close a store<a class="headerlink" href="#close-a-store" title="Permanent link">&para;</a></h2>
+<p>A store holds a Chroma client open, and Chroma runs a system with its own threads for each path until the last client on that path is released. Call <code>close()</code> when you are done with a store:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">store</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">store</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>        <span class="c1"># a second call does nothing</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">store</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="s2">"x"</span><span class="p">)</span>    <span class="c1"># RuntimeError: the store is closed</span>
+</span></code></pre></div>
+<p>A closed store cannot be used again. A persistent store's facts stay on disk, so construct a new <code>SemanticMemoryStore</code> at the same <code>persist_path</code> to keep using them. A store that is garbage-collected without <code>close()</code> is released then, but a host that builds a store per connection or per test should close each one rather than wait for collection. <code>close()</code> is declared on <code>MemoryStore</code>, so a host can close any store without checking its type.</p>
 <h2 id="distance-cutoff">Distance cutoff<a class="headerlink" href="#distance-cutoff" title="Permanent link">&para;</a></h2>
 <p><code>max_distance</code> filters out matches below the cosine-similarity threshold. Distance ranges from <code>0</code> (identical) to <code>2</code> (maximally dissimilar); useful range is roughly 0.3–0.6:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">store</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="s2">"employment"</span><span class="p">,</span> <span class="n">max_distance</span><span class="o">=</span><span class="mf">0.4</span><span class="p">)</span>   <span class="c1"># only close matches</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">store</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="s2">"employment"</span><span class="p">,</span> <span class="n">n_results</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>       <span class="c1"># top 10 regardless of distance</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">store</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="s2">"employment"</span><span class="p">,</span> <span class="n">max_distance</span><span class="o">=</span><span class="mf">0.4</span><span class="p">)</span>   <span class="c1"># only close matches</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">store</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="s2">"employment"</span><span class="p">,</span> <span class="n">n_results</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>       <span class="c1"># top 10 regardless of distance</span>
 </span></code></pre></div>
 <p><code>max_distance=None</code> (the default) returns the top <code>n_results</code> unconditionally.</p>
 <h2 id="manage-entries">Manage entries<a class="headerlink" href="#manage-entries" title="Permanent link">&para;</a></h2>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">store</span><span class="o">.</span><span class="n">list_all</span><span class="p">()</span>              <span class="c1"># every fact as a list of strings</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nb">len</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>                    <span class="c1"># count</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">store</span><span class="o">.</span><span class="n">delete</span><span class="p">(</span><span class="s2">"Paul has two cats"</span><span class="p">)</span>   <span class="c1"># exact-string match; no-op if not present</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">store</span><span class="o">.</span><span class="n">list_all</span><span class="p">()</span>              <span class="c1"># every fact as a list of strings</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nb">len</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>                    <span class="c1"># count</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">store</span><span class="o">.</span><span class="n">delete</span><span class="p">(</span><span class="s2">"Paul has two cats"</span><span class="p">)</span>   <span class="c1"># exact-string match; no-op if not present</span>
 </span></code></pre></div>
 <h2 id="use-as-in-process-agent-tools">Use as in-process agent tools<a class="headerlink" href="#use-as-in-process-agent-tools" title="Permanent link">&para;</a></h2>
 <p><code>make_memory_tools(store)</code> wraps the store as three <code>@tool</code>-decorated functions (<code>store_memory</code>, <code>search_memories</code>, and <code>list_memories</code>) that an agent can call directly without a separate MCP server process:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.memory</span><span class="w"> </span><span class="kn">import</span> <span class="n">SemanticMemoryStore</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.tools.builtin</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_memory_tools</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.agents</span><span class="w"> </span><span class="kn">import</span> <span class="n">Agent</span>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="kn">import</span><span class="w"> </span><span class="nn">aimu</span>
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="n">store</span> <span class="o">=</span> <span class="n">SemanticMemoryStore</span><span class="p">(</span><span class="n">persist_path</span><span class="o">=</span><span class="s2">"./memory_store"</span><span class="p">)</span>
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="n">agent</span> <span class="o">=</span> <span class="n">Agent</span><span class="p">(</span>
-</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>    <span class="n">aimu</span><span class="o">.</span><span class="n">client</span><span class="p">(</span><span class="s2">"anthropic:claude-sonnet-4-6"</span><span class="p">),</span>
-</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>    <span class="n">system_message</span><span class="o">=</span><span class="s2">"Use store_memory to save facts the user shares, and search_memories before answering questions about them."</span><span class="p">,</span>
-</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>    <span class="n">tools</span><span class="o">=</span><span class="n">make_memory_tools</span><span class="p">(</span><span class="n">store</span><span class="p">),</span>
-</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="p">)</span>
-</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>
-</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="n">agent</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s2">"Remember that my preferred language is Python."</span><span class="p">)</span>
-</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="n">agent</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s2">"What do you know about my programming preferences?"</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.memory</span><span class="w"> </span><span class="kn">import</span> <span class="n">SemanticMemoryStore</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.tools.builtin</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_memory_tools</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.agents</span><span class="w"> </span><span class="kn">import</span> <span class="n">Agent</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="kn">import</span><span class="w"> </span><span class="nn">aimu</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="n">store</span> <span class="o">=</span> <span class="n">SemanticMemoryStore</span><span class="p">(</span><span class="n">persist_path</span><span class="o">=</span><span class="s2">"./memory_store"</span><span class="p">)</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="n">agent</span> <span class="o">=</span> <span class="n">Agent</span><span class="p">(</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>    <span class="n">aimu</span><span class="o">.</span><span class="n">client</span><span class="p">(</span><span class="s2">"anthropic:claude-sonnet-4-6"</span><span class="p">),</span>
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>    <span class="n">system_message</span><span class="o">=</span><span class="s2">"Use store_memory to save facts the user shares, and search_memories before answering questions about them."</span><span class="p">,</span>
+</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>    <span class="n">tools</span><span class="o">=</span><span class="n">make_memory_tools</span><span class="p">(</span><span class="n">store</span><span class="p">),</span>
+</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="p">)</span>
+</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a>
+</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="n">agent</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s2">"Remember that my preferred language is Python."</span><span class="p">)</span>
+</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="n">agent</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s2">"What do you know about my programming preferences?"</span><span class="p">)</span>
 </span></code></pre></div>
 <p>Pass the result to <code>make_tools(..., memory_store=store)</code> to combine memory with the full built-in tool set:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.tools.builtin</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_tools</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">tools</span> <span class="o">=</span> <span class="n">make_tools</span><span class="p">(</span><span class="n">base_client</span><span class="p">,</span> <span class="n">memory_store</span><span class="o">=</span><span class="n">store</span><span class="p">)</span>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">agent</span> <span class="o">=</span> <span class="n">Agent</span><span class="p">(</span><span class="n">base_client</span><span class="p">,</span> <span class="n">tools</span><span class="o">=</span><span class="n">tools</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.tools.builtin</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_tools</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">tools</span> <span class="o">=</span> <span class="n">make_tools</span><span class="p">(</span><span class="n">base_client</span><span class="p">,</span> <span class="n">memory_store</span><span class="o">=</span><span class="n">store</span><span class="p">)</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="n">agent</span> <span class="o">=</span> <span class="n">Agent</span><span class="p">(</span><span class="n">base_client</span><span class="p">,</span> <span class="n">tools</span><span class="o">=</span><span class="n">tools</span><span class="p">)</span>
 </span></code></pre></div>
 <p>The store is always explicit (there is no env-var singleton) because <code>persist_path</code> and collection name are meaningful choices. For cross-process or multi-agent memory, use the MCP server instead.</p>
 <h2 id="expose-as-mcp-tools">Expose as MCP tools<a class="headerlink" href="#expose-as-mcp-tools" title="Permanent link">&para;</a></h2>
 <p>Run the bundled memory MCP server:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nv">MEMORY_STORE_PATH</span><span class="o">=</span>./memory_store<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>aimu.memory.mcp
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nv">MEMORY_STORE_PATH</span><span class="o">=</span>./memory_store<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>aimu.memory.mcp
 </span></code></pre></div>
 <p>It registers <code>search_memories</code>, <code>add_memories</code>, <code>delete_memory</code>, and <code>list_memories</code> tools. Attach it to any agent:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">MCPClient</span>
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.agents</span><span class="w"> </span><span class="kn">import</span> <span class="n">Agent</span>
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">mem</span> <span class="o">=</span> <span class="n">MCPClient</span><span class="p">({</span><span class="s2">"mcpServers"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"memory"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"command"</span><span class="p">:</span> <span class="s2">"python"</span><span class="p">,</span> <span class="s2">"args"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"-m"</span><span class="p">,</span> <span class="s2">"aimu.memory.mcp"</span><span class="p">]}}})</span>
-</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="n">agent</span> <span class="o">=</span> <span class="n">Agent</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">tools</span><span class="o">=</span><span class="n">mem</span><span class="o">.</span><span class="n">as_tools</span><span class="p">())</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">MCPClient</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.agents</span><span class="w"> </span><span class="kn">import</span> <span class="n">Agent</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">mem</span> <span class="o">=</span> <span class="n">MCPClient</span><span class="p">({</span><span class="s2">"mcpServers"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"memory"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"command"</span><span class="p">:</span> <span class="s2">"python"</span><span class="p">,</span> <span class="s2">"args"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"-m"</span><span class="p">,</span> <span class="s2">"aimu.memory.mcp"</span><span class="p">]}}})</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="n">agent</span> <span class="o">=</span> <span class="n">Agent</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">tools</span><span class="o">=</span><span class="n">mem</span><span class="o">.</span><span class="n">as_tools</span><span class="p">())</span>
 </span></code></pre></div>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../use-document-memory/">Use document memory</a>: path-based store mirroring Anthropic's Memory API</li>
+<li><a href="../use-document-memory/">Use document memory</a>: path-based document store</li>
 <li><a href="../../reference/api/memory/"><code>aimu.memory.SemanticMemoryStore</code></a></li>
 <li>Notebook <a href="https://github.com/saxman/aimu/blob/main/notebooks/12-memory.qmd">12 - Memory</a></li>
 </ul>

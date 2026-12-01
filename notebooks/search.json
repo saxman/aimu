@@ -1060,7 +1060,7 @@
     "href": "12-memory.html#i---documentstore-basic-setup",
     "title": "Memory",
     "section": "I - DocumentStore: Basic Setup",
-    "text": "I - DocumentStore: Basic Setup\nDocumentStore stores content at named paths (e.g. /preferences.md, /notes/meeting.md). It mirrors Anthropic’s Managed Agents Memory API, making it a drop-in replacement in local deployments. By default the store is ephemeral; pass persist_path to save documents to disk.\n\nfrom aimu.memory import DocumentStore\n\n# In-memory store (ephemeral)\ndocs = DocumentStore()\n\nprint(f\"Document store created. Documents stored: {len(docs)}\")",
+    "text": "I - DocumentStore: Basic Setup\nDocumentStore stores content at named paths (e.g. /preferences.md, /notes/meeting.md). By default the store is ephemeral; pass persist_path to save documents to disk.\n\nfrom aimu.memory import DocumentStore\n\n# In-memory store (ephemeral)\ndocs = DocumentStore()\n\nprint(f\"Document store created. Documents stored: {len(docs)}\")",
     "crumbs": [
       "Notebooks",
       "Memory"

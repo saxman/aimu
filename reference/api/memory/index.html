@@ -2597,6 +2597,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#aimu.memory.MemoryStore.close" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        close
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2613,6 +2624,17 @@
   
     <nav class="md-nav" aria-label="SemanticMemoryStore">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#aimu.memory.SemanticMemoryStore.close" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        close
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#aimu.memory.SemanticMemoryStore.store" class="md-nav__link">
@@ -3831,6 +3853,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#aimu.memory.MemoryStore.close" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        close
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3847,6 +3880,17 @@
   
     <nav class="md-nav" aria-label="SemanticMemoryStore">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#aimu.memory.SemanticMemoryStore.close" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        close
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#aimu.memory.SemanticMemoryStore.store" class="md-nav__link">
@@ -4361,6 +4405,28 @@ interface, so code typed against <code>MemoryStore</code> should not rely on the
 
 </div>
 
+<div class="doc doc-object doc-function">
+
+
+<h3 id="aimu.memory.MemoryStore.close" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">close</span>
+
+
+<a href="#aimu.memory.MemoryStore.close" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">close</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Release what the store holds open. A store that holds nothing open has nothing to do.</p>
+<p>Declared here so a host can close any store without knowing its type. Whether a store is usable
+afterwards is the concrete store's to say.</p>
+
+
+    </div>
+
+</div>
+
 
 
   </div>
@@ -4395,6 +4461,10 @@ finds semantically relevant facts without exact-string matching.</p>
 <p>Thread-safe: every public method is serialized on a re-entrant per-instance
 lock, so one store can be shared across concurrent threads or turns (e.g. an
 async agent dispatching sync memory tools via <code>asyncio.to_thread</code>).</p>
+<p>Holds a Chroma client open until :meth:<code>close</code>, or until the store is
+garbage-collected. Close a store you are done with rather than waiting for
+collection: Chroma runs one system (with its own threads) per path, and
+stops it only when the last client on it is released.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -4433,8 +4503,8 @@ async agent dispatching sync memory tools via <code>asyncio.to_thread</code>).</
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Directory path for persistent storage. If None, uses an
-in-memory ephemeral client.</p>
+                <p>Directory path for persistent storage. If None, the facts
+are kept in memory, private to this instance, and lost on close.</p>
               </div>
             </td>
             <td>
@@ -4498,6 +4568,28 @@ persisted in the collection config, so reopen a persistent store with the same
 
 
 
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="aimu.memory.SemanticMemoryStore.close" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">close</span>
+
+
+<a href="#aimu.memory.SemanticMemoryStore.close" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">close</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Release this store's share of its Chroma system. Calling it again does nothing.</p>
+<p>The store is not usable afterwards: its methods raise <code>RuntimeError</code>. A persistent store's facts
+stay on disk for a new store at the same path; an in-memory store's collection is deleted with it.</p>
+
+
+    </div>
+
+</div>
 
 <div class="doc doc-object doc-function">
 
