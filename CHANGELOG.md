@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.42.1 (2026-12-01): an embedder that cannot load is the model's problem, not the vectors'
 
 ### Memory
 
