@@ -98,8 +98,9 @@ for problem in status.problems:
 A problem's `kind` says what it means for a search:
 
 - `"embedding"`: the embedding model failed to load or to embed, and each search retries it; or the stored
-  vectors could not be opened, and the first search after a minute (`TRANSIENT_RETRY_SECONDS`) tries again.
-  Either way searches are keyword-only until it works. Nothing raises.
+  vectors could not be opened, or the embedding client raised when asked what model it is (a client that
+  builds itself on first use, say), and the first search after a minute (`TRANSIENT_RETRY_SECONDS`) tries
+  again. Either way searches are keyword-only until it works. Nothing raises.
 - `"file"`: files the index failed to process (`failed` counts them). Each is left out until it changes, so it is
   not work in progress and does not keep `complete` False; the message names the first.
 - `"worker"`: the background thread stopped on a failure outside any one file. The next search restarts it, and
@@ -166,5 +167,8 @@ they exist) is logged and rebuilt once rather than failing every search. Vectors
 reason (a locked database, an I/O error, a full disk) are kept, since re-embedding a large folder can take hours:
 search runs keyword-only, `index_status()` reports it as an `"embedding"` problem naming the vectors directory,
 and the first search after a minute tries the open again and, once it succeeds, uses the vectors where they were.
-If the problem persists, deleting that directory rebuilds the vectors. Do not edit the index by hand. Nothing leaves the machine: the vectors are kept in
+If the problem persists, deleting that directory rebuilds the vectors. An embedding client that raises when the
+index first asks what model it is (its `spec` or `dimensions`) is reported as the model's problem instead, with no
+such suggestion: the vectors are not opened, nor the manifest touched, so they are found intact once the client
+loads, and the retry a minute later asks the client again without opening Chroma. Do not edit the index by hand. Nothing leaves the machine: the vectors are kept in
 Chroma, opened with its anonymized telemetry off, and the embedding model is whichever client you pass.
