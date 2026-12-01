@@ -20,7 +20,19 @@ store.search("where is Paul")  # → ["Paul lives in San Francisco"]
 store.search("Paul's pets")    # → ["Paul has two cats"]
 ```
 
-Pass `persist_path=None` (or omit) for an ephemeral, in-memory store useful for tests.
+Pass `persist_path=None` (or omit) for an in-memory store, useful for tests. Each in-memory store is private to its instance, whatever its `collection_name`, and its facts are lost when it closes.
+
+## Close a store
+
+A store holds a Chroma client open, and Chroma runs a system with its own threads for each path until the last client on that path is released. Call `close()` when you are done with a store:
+
+```python
+store.close()
+store.close()        # a second call does nothing
+store.search("x")    # RuntimeError: the store is closed
+```
+
+A closed store cannot be used again. A persistent store's facts stay on disk, so construct a new `SemanticMemoryStore` at the same `persist_path` to keep using them. A store that is garbage-collected without `close()` is released then, but a host that builds a store per connection or per test should close each one rather than wait for collection. `close()` is declared on `MemoryStore`, so a host can close any store without checking its type.
 
 ## Distance cutoff
 
@@ -92,6 +104,6 @@ agent = Agent(client, tools=mem.as_tools())
 
 ## See also
 
-- [Use document memory](use-document-memory.md): path-based store mirroring Anthropic's Memory API
+- [Use document memory](use-document-memory.md): path-based document store
 - [`aimu.memory.SemanticMemoryStore`](../reference/api/memory.md)
 - Notebook [12 - Memory](https://github.com/saxman/aimu/blob/main/notebooks/12-memory.qmd)

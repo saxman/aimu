@@ -20,6 +20,27 @@
   [0.0, 0.99], and no serving path translates the levels into it
   ([#21](https://github.com/saxman/aimu/issues/21)).
 
+### Memory
+
+- **New: `SemanticMemoryStore.close()` releases the store's Chroma client**
+  ([#23](https://github.com/saxman/aimu/issues/23)). Chroma runs one system per path (about seventeen native
+  threads on chromadb 1.5.9, plus SQLite handles) and stops it only when the last client on it is released.
+  The store had no way to release its client, so a host that built a store per connection, or per test,
+  piled up systems until the process hit its thread limit. `close()` does nothing on a second call. Other
+  stores open on the same path keep working. A store that is garbage-collected without `close()` is now
+  released at collection.
+- **Change: a closed `SemanticMemoryStore` raises `RuntimeError`** from every method. Before this release,
+  Chroma's own state decided what a released client did: an `AttributeError` from inside chromadb when no
+  other client shared the path, or carrying on as if nothing had happened when one did. The store does not
+  reopen itself, because an in-memory store's facts are gone once it closes.
+- **New: `MemoryStore.close()`**, a no-op by default, so a host can close any store without checking its
+  type. `DocumentStore.close()` already overrides it.
+- **Fix: in-memory `SemanticMemoryStore`s no longer share facts.** Every in-memory Chroma client in a process
+  shares one system, so two `SemanticMemoryStore()` instances with the same `collection_name` (the default
+  `"memories"`, for example) read and wrote one collection, and facts stored in one appeared in the other.
+  Each in-memory store now uses a private collection, named `<collection_name>-<random hex>`, and deletes it
+  on close. Persistent stores still use `collection_name` as given.
+
 ## v0.41.0 (2026-11-18): Python 3.14, document folders indexed for hybrid passage search, PDFs as documents, and tools across several stores
 
 ### Packaging

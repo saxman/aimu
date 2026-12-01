@@ -66,3 +66,10 @@ class MemoryStore(ABC):
     def __len__(self) -> int:
         """Return the number of stored items."""
         return len(self.list_all())
+
+    def close(self) -> None:
+        """Release what the store holds open. A store that holds nothing open has nothing to do.
+
+        Declared here so a host can close any store without knowing its type. Whether a store is usable
+        afterwards is the concrete store's to say.
+        """
