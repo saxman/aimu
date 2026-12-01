@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import threading
 import uuid
+import weakref
 from typing import Any, Optional
 
 try:
@@ -18,7 +19,7 @@ except ImportError as exc:  # pragma: no cover - exercised via tests/test_option
         raise
     raise ImportError("SemanticMemoryStore requires the [memory] extra (chromadb): pip install 'aimu[memory]'") from exc
 
-from aimu.memory._chroma import open_client
+from aimu.memory._chroma import close_client, open_client
 from aimu.memory.base import MemoryStore, synchronized
 
 
@@ -54,6 +55,12 @@ class _EmbeddingClientFunction(chromadb.EmbeddingFunction):
         return NotImplemented
 
 
+def _release(client: Any, private_collection: Optional[str]) -> None:
+    if private_collection is not None:
+        client.delete_collection(private_collection)
+    close_client(client)
+
+
 class SemanticMemoryStore(MemoryStore):
     """
     Persistent store for factual memories backed by ChromaDB.
@@ -67,10 +74,15 @@ class SemanticMemoryStore(MemoryStore):
     lock, so one store can be shared across concurrent threads or turns (e.g. an
     async agent dispatching sync memory tools via ``asyncio.to_thread``).
 
+    Holds a Chroma client open until :meth:`close`, or until the store is
+    garbage-collected. Close a store you are done with rather than waiting for
+    collection: Chroma runs one system (with its own threads) per path, and
+    stops it only when the last client on it is released.
+
     Args:
         collection_name: ChromaDB collection name (default: "memories").
-        persist_path: Directory path for persistent storage. If None, uses an
-            in-memory ephemeral client.
+        persist_path: Directory path for persistent storage. If None, the facts
+            are kept in memory, private to this instance, and lost on close.
         embedding_client: Optional AIMU embedding client (e.g. from
             ``aimu.embedding_client("openai:text-embedding-3-small")``) to embed facts.
             When ``None`` (default), ChromaDB's built-in default embedding model is used,
@@ -96,19 +108,48 @@ class SemanticMemoryStore(MemoryStore):
         persist_path: Optional[str] = None,
         embedding_client: Optional[Any] = None,
     ):
-        self._client = open_client(chromadb, persist_path or None)
+        path = persist_path or None
+        # Every in-memory client in a process shares one Chroma system, so under the caller's name alone every
+        # in-memory store would read and write the same collection. A private name keeps each one its own.
+        private_collection = None if path else f"{collection_name}-{uuid.uuid4().hex}"
+        self._client = open_client(chromadb, path)
 
         collection_kwargs: dict[str, Any] = {
-            "name": collection_name,
+            "name": private_collection or collection_name,
             "metadata": {"hnsw:space": "cosine"},
         }
         if embedding_client is not None:
             collection_kwargs["embedding_function"] = _EmbeddingClientFunction(embedding_client)
 
-        self._collection = self._client.get_or_create_collection(**collection_kwargs)
+        try:
+            self._collection: Any = self._client.get_or_create_collection(**collection_kwargs)
+        except BaseException:
+            close_client(self._client)
+            raise
+        # Releases the client when the store is garbage-collected, so a store dropped without close() does not
+        # keep its Chroma system running for the rest of the process. close() runs it early.
+        self._closer = weakref.finalize(self, _release, self._client, private_collection)
         # Serializes the public methods so the store is safe when shared across concurrent turns
         # (which dispatch sync tools from worker threads). Re-entrant for uniformity with DocumentStore.
         self._lock = threading.RLock()
+
+    @synchronized
+    def close(self) -> None:
+        """Release this store's share of its Chroma system. Calling it again does nothing.
+
+        The store is not usable afterwards: its methods raise ``RuntimeError``. A persistent store's facts
+        stay on disk for a new store at the same path; an in-memory store's collection is deleted with it.
+        """
+        self._collection = None
+        self._closer()
+
+    def _open_collection(self) -> Any:
+        if self._collection is None:
+            raise RuntimeError(
+                "This SemanticMemoryStore is closed. Construct a new one to use the facts at its persist_path; "
+                "an in-memory store's facts were deleted when it closed."
+            )
+        return self._collection
 
     # ------------------------------------------------------------------
     # MemoryStore abstract interface
@@ -125,7 +166,7 @@ class SemanticMemoryStore(MemoryStore):
         Args:
             content: The fact string to store.
         """
-        self._collection.add(
+        self._open_collection().add(
             ids=[str(uuid.uuid4())],
             documents=[content],
         )
@@ -155,11 +196,12 @@ class SemanticMemoryStore(MemoryStore):
         Returns:
             List of fact strings ordered by relevance.
         """
-        count = self._collection.count()
+        collection = self._open_collection()
+        count = collection.count()
         if count == 0:
             return []
 
-        results = self._collection.query(
+        results = collection.query(
             query_texts=[query],
             n_results=min(n_results, count),
         )
@@ -177,15 +219,16 @@ class SemanticMemoryStore(MemoryStore):
         Args:
             identifier: The exact fact string to remove.
         """
-        results = self._collection.get(where_document={"$contains": identifier})
+        collection = self._open_collection()
+        results = collection.get(where_document={"$contains": identifier})
         matching_ids = [
             doc_id for doc_id, document in zip(results["ids"], results["documents"]) if document == identifier
         ]
         if matching_ids:
-            self._collection.delete(ids=matching_ids)
+            collection.delete(ids=matching_ids)
 
     @synchronized
     def list_all(self) -> list[str]:
         """Return all stored fact strings."""
-        result = self._collection.get()
+        result = self._open_collection().get()
         return result["documents"] or []

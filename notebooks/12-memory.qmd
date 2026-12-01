@@ -7,7 +7,7 @@ jupyter: python3
 Demonstrates AIMU's two complementary memory stores:
 
 - **`SemanticMemoryStore`** - stores facts as natural-language strings and retrieves them by semantic topic using ChromaDB vector embeddings.
-- **`DocumentStore`** - path-based document store mirroring Anthropic's Managed Agents Memory API; supports named paths (e.g. `/preferences.md`) with full-text search.
+- **`DocumentStore`** - path-based document store; supports named paths (e.g. `/preferences.md`) with full-text search.
 
 
 ## A - SemanticMemoryStore: Basic Setup
@@ -176,7 +176,7 @@ print(system_prompt)
 
 ## I - DocumentStore: Basic Setup
 
-`DocumentStore` stores content at named paths (e.g. `/preferences.md`, `/notes/meeting.md`). It mirrors Anthropic's Managed Agents Memory API, making it a drop-in replacement in local deployments. By default the store is ephemeral; pass `persist_path` to save documents to disk.
+`DocumentStore` stores content at named paths (e.g. `/preferences.md`, `/notes/meeting.md`). By default the store is ephemeral; pass `persist_path` to save documents to disk.
 
 ```{python}
 from aimu.memory import DocumentStore

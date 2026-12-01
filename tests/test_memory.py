@@ -186,6 +186,110 @@ def test_list_all_returns_all(store):
 
 
 # ---------------------------------------------------------------------------
+# Releasing a store's Chroma system
+# ---------------------------------------------------------------------------
+
+
+def _chroma_systems() -> dict:
+    """Chroma's process-wide cache of running systems, keyed by path ("ephemeral" for in-memory)."""
+    from chromadb.api.shared_system_client import SharedSystemClient
+
+    return SharedSystemClient._identifier_to_system
+
+
+def test_in_memory_stores_do_not_share_facts():
+    first, second = SemanticMemoryStore(), SemanticMemoryStore()
+    first.store("Paul works at Google")
+    assert second.list_all() == []
+
+
+def test_close_stops_a_persistent_stores_system(tmp_path):
+    for attempt in range(20):
+        path = str(tmp_path / str(attempt))
+        store = SemanticMemoryStore(persist_path=path)
+        store.store("Paul works at Google")
+        store.close()
+        assert path not in _chroma_systems()
+
+
+def test_a_dropped_store_releases_its_system(tmp_path):
+    import gc
+
+    path = str(tmp_path)
+    store = SemanticMemoryStore(persist_path=path)
+    store.store("Paul works at Google")
+    del store
+    gc.collect()
+    assert path not in _chroma_systems()
+
+
+def test_close_leaves_other_stores_on_the_same_path_working(tmp_path):
+    first = SemanticMemoryStore(persist_path=str(tmp_path))
+    second = SemanticMemoryStore(persist_path=str(tmp_path))
+    first.store("Paul works at Google")
+    first.close()
+    assert second.list_all() == ["Paul works at Google"]
+
+
+def test_close_deletes_an_in_memory_stores_collection():
+    """Other in-memory clients keep the shared in-memory system alive, so the collection must go with the store."""
+    import chromadb
+
+    from aimu.memory._chroma import close_client, open_client
+
+    keeper = SemanticMemoryStore()
+    store = SemanticMemoryStore()
+    store.store("Paul works at Google")
+    name = store._collection.name
+    store.close()
+    observer = open_client(chromadb, None)
+    try:
+        assert name not in [collection.name for collection in observer.list_collections()]
+    finally:
+        close_client(observer)
+        keeper.close()
+
+
+def test_close_is_idempotent(tmp_path):
+    store = SemanticMemoryStore(persist_path=str(tmp_path))
+    store.close()
+    store.close()
+
+
+def test_a_closed_store_refuses_to_be_used(tmp_path):
+    store = SemanticMemoryStore(persist_path=str(tmp_path))
+    store.close()
+    for use in (
+        lambda: store.store("x"),
+        lambda: store.search("x"),
+        lambda: store.delete("x"),
+        lambda: store.list_all(),
+        lambda: len(store),
+    ):
+        with pytest.raises(RuntimeError, match="closed"):
+            use()
+
+
+def test_every_memory_store_can_be_closed():
+    from aimu.memory.base import MemoryStore
+
+    class Minimal(MemoryStore):
+        def store(self, content):
+            pass
+
+        def search(self, query, n_results=10):
+            return []
+
+        def delete(self, identifier):
+            pass
+
+        def list_all(self):
+            return []
+
+    Minimal().close()
+
+
+# ---------------------------------------------------------------------------
 # Memory MCP server tool tests
 # ---------------------------------------------------------------------------
 
