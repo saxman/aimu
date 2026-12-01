@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Memory
+
+- **An embedding client that cannot load is reported as the model's problem, not the vectors'** (#24). The index
+  reads the client's identity (`spec`, `dimensions`) when it opens its vectors, and a client built on first use can
+  fail right there. That failure was classified as an unopenable vector index, so the note told the reader that
+  deleting the vectors would fix it (it would not, and re-embedding can take hours), an `ImportError` from the
+  client was mistaken for a missing chromadb and failed the search outright, and every retry opened and closed a
+  Chroma client only to fail the same way. The identity is now read before Chroma is opened. Any exception from it
+  makes search keyword-only with an `"embedding"` problem naming the model, leaves the vectors and the manifest
+  alone, and is retried a minute later without opening Chroma.
+
 ## v0.42.0 (2026-12-01): SemanticMemoryStore.close(), private in-memory collections, and Inkling 2 Mini
 
 ### Models

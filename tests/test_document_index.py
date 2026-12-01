@@ -1420,6 +1420,97 @@ def test_vectors_that_fail_to_open_without_damage_are_kept(tmp_path, monkeypatch
     third.close()
 
 
+class UnloadableEmbedder(FakeEmbedder):
+    """An embedder that cannot say what it is until it loads, and cannot load: a client built lazily, on first
+    use, for a model whose provider is missing. Its identity (``spec``) is what an index reads first."""
+
+    def __init__(self, error: Exception):
+        self.load_error: Exception | None = None
+        self.identity_reads = 0
+        super().__init__()
+        self.load_error = error
+
+    @property
+    def spec(self):
+        self.identity_reads += 1
+        if self.load_error is not None:
+            raise self.load_error
+        return self._spec
+
+    @spec.setter
+    def spec(self, value):
+        self._spec = value
+
+
+@pytest.mark.parametrize(
+    "error",
+    [RuntimeError("the [hf] extra is not installed"), ImportError("No module named 'sentence_transformers'")],
+)
+def test_an_embedder_that_cannot_load_is_reported_as_the_model_not_the_vectors(tmp_path, monkeypatch, error):
+    """The vectors are fine when the embedder is what failed, so the note must not suggest deleting them (they
+    can take hours to recompute), Chroma need not be opened to find out, and the manifest keeps vouching for
+    them. An ImportError here is the embedder's, not a missing chromadb, so it degrades the same way."""
+    pytest.importorskip("chromadb")
+    first = _vector_store(tmp_path, FakeEmbedder(), a="structure prediction of polypeptides", b="glacier melt")
+    first.index_status()
+    assert first._index.wait_until_embedded(5)
+    first.close()
+    vectors_before = _all_files(tmp_path / "index" / "vectors")
+
+    real_open_vectors = index_module._open_vectors
+    opens = []
+
+    def counting_open_vectors(index_path):
+        opens.append(index_path)
+        return real_open_vectors(index_path)
+
+    monkeypatch.setattr(index_module, "_open_vectors", counting_open_vectors)
+    embedder = UnloadableEmbedder(error)
+    store = _vector_store(tmp_path, embedder)
+    status = store.index_status()
+
+    assert [problem.kind for problem in status.problems] == ["embedding"]
+    assert "embedding model" in status.error and str(error) in status.error
+    assert "vector index" not in status.error and "delet" not in status.error
+    assert [hit.path for hit in store.search_passages("glacier")] == ["/b.md"]
+    assert opens == []
+    store.close()
+    assert _all_files(tmp_path / "index" / "vectors") == vectors_before
+    check = sqlite3.connect(tmp_path / "index" / "index.sqlite3")
+    try:
+        assert check.execute("SELECT path, embedded FROM files ORDER BY path").fetchall() == [
+            ("/a.md", 1),
+            ("/b.md", 1),
+        ]
+    finally:
+        check.close()
+
+
+def test_an_embedder_that_cannot_load_is_asked_again_once_due(tmp_path, monkeypatch):
+    pytest.importorskip("chromadb")
+    first = _vector_store(tmp_path, FakeEmbedder(), a="structure prediction of polypeptides", b="glacier melt")
+    first.index_status()
+    assert first._index.wait_until_embedded(5)
+    first.close()
+
+    embedder = UnloadableEmbedder(RuntimeError("download failed"))
+    store = _vector_store(tmp_path, embedder)
+    store.index_status()
+    reads = embedder.identity_reads
+    # Not due yet: later searches stay keyword-only without asking the embedder again.
+    store.search_passages("glacier")
+    store.index_status()
+    assert embedder.identity_reads == reads
+
+    monkeypatch.setattr(index_module, "TRANSIENT_RETRY_SECONDS", 0.0)
+    store._index._vectors_retry_at = time.monotonic()
+    embedder.load_error = None
+    assert store.search_passages("protein folding")[0].path == "/a.md"
+    status = store.index_status()
+    assert (status.embedded, status.problems) == (2, ())
+    store.close()
+
+
 def test_vectors_that_failed_to_open_are_retried_once_due(tmp_path, monkeypatch):
     pytest.importorskip("chromadb")
     from chromadb.errors import InternalError

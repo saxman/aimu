@@ -411,7 +411,7 @@ class PassageIndex:
                 client, collection_name = self._open_vectors_once_more_if_damaged()
             else:
                 with self._lock, self._connection:
-                    self._collection = self._open_collection(None, None)
+                    self._collection = self._open_collection(None, None, None)
         except BaseException:
             _release(self._connection, client, None)
             raise
@@ -464,13 +464,24 @@ class PassageIndex:
         Any other failure (a locked database, an I/O error, a full disk) leaves ``vectors/`` and the
         manifest's ``embedded`` flags alone: the index runs keyword-only, :meth:`status` reports why, and
         :meth:`_reopen_vectors_if_due` finds the vectors where they were. Returns ``(None, None)`` in that case.
+
+        The embedder is asked what it is before Chroma is opened, because an embedder built on first use (a
+        host deferring a slow import, say) can fail right there, and that failure says nothing about the
+        vectors. Classifying it as one would tell the reader to delete vectors that are fine, and open and
+        close a Chroma client on every retry only to fail the same way. Any exception counts, ``ImportError``
+        included: raised from the embedder, it is the model's provider missing, not chromadb.
         """
+        try:
+            wanted = _embedding_identity(self._embedder)
+        except Exception as exc:
+            self._record_embedder_failure(exc)
+            return None, None
         client = None
         for attempt in (1, 2):
             try:
                 client, name = _open_vectors(self._index_path)
                 with self._lock, self._connection:
-                    self._collection = self._open_collection(client, name)
+                    self._collection = self._open_collection(client, name, wanted)
                 return client, name
             except ImportError:
                 raise
@@ -514,6 +525,21 @@ class PassageIndex:
             )
         logger.warning("%s", self._vectors_error)
 
+    def _record_embedder_failure(self, exc: Exception) -> None:
+        """Run keyword-only because the embedder could not say what it is, and ask it again once due.
+
+        Retried through the same clock as a vectors failure, on an in-memory index too: nothing about the
+        vectors failed, so nothing rules out a later open. The manifest is left as it is, still vouching for
+        the vectors, since no model was compared against the one that made them.
+        """
+        self._collection = None
+        self._vectors_retry_at = time.monotonic() + TRANSIENT_RETRY_SECONDS
+        self._vectors_error = (
+            "The embedding model could not be loaded, so search is keyword-only until it loads (tried again "
+            f"after {TRANSIENT_RETRY_SECONDS:g} seconds): {type(exc).__name__}: {exc}"
+        )
+        logger.warning("%s", self._vectors_error)
+
     def _reopen_vectors_if_due(self) -> None:
         """Try ``vectors/`` again once a failed open's retry time has passed. Called with the lock held."""
         if self._vectors_retry_at is None or self._closed or time.monotonic() < self._vectors_retry_at:
@@ -542,11 +568,10 @@ class PassageIndex:
         self._connection.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
         self._connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
-    def _open_collection(self, client: Any, name: str | None) -> Any:
-        """The vector collection, emptied first if the recorded embedding model is not this one."""
+    def _open_collection(self, client: Any, name: str | None, wanted: str | None) -> Any:
+        """The vector collection, emptied first if the recorded embedding model is not *wanted*, this one's."""
         row = self._connection.execute("SELECT value FROM meta WHERE key = 'embedding_model'").fetchone()
         recorded = row[0] if row else None
-        wanted = _embedding_identity(self._embedder)
         if recorded != wanted:
             # Opened without a client, the vectors cannot be deleted (chromadb may not even be installed), so
             # the manifest stops vouching for them instead, and the next open with a client starts over.
