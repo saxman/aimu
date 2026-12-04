@@ -4,6 +4,8 @@ from typing import Optional
 from anyio.from_thread import start_blocking_portal
 from fastmcp import Client, FastMCP
 
+from aimu._portal import close_before_exit
+
 
 class MCPConnectionError(RuntimeError):
     """Raised when an :class:`MCPClient` fails to establish or use a connection."""
@@ -89,6 +91,7 @@ class MCPClient:
             except Exception:
                 pass
             raise MCPConnectionError(f"failed to connect MCP transport {self._transport!r}: {exc}") from exc
+        close_before_exit(self)
 
     async def _connect(self):
         self._client = Client(self._transport, auth=self._client_auth)
@@ -97,10 +100,9 @@ class MCPClient:
     def close(self) -> None:
         """Close the MCP connection and release the blocking portal. Idempotent.
 
-        Call this when the client is held for the life of the process. Leaving teardown to ``__del__``
-        does not work there: by the time the interpreter is finalizing, the portal's event loop is gone,
-        and the cross-thread call that closes the connection blocks forever, hanging the process on exit.
-        Closing explicitly happens while the portal can still answer.
+        A client still open at interpreter exit is closed by an ``atexit`` hook (see ``aimu._portal``),
+        since once the interpreter is finalizing, the cross-thread call that closes it never returns.
+        Call this to release the connection sooner.
         """
         portal = self._portal
         if portal is None:
@@ -120,7 +122,7 @@ class MCPClient:
     def __del__(self):
         # Best effort, and deliberately nothing at all during interpreter shutdown: a cross-thread call
         # into the portal cannot complete once its loop is gone, and it would block the process from
-        # exiting rather than fail. A caller that needs deterministic teardown calls close().
+        # exiting rather than fail. The atexit hook in aimu._portal has already closed it by then.
         if sys.is_finalizing():
             return
         try:

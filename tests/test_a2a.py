@@ -169,3 +169,99 @@ def test_remote_agent_streamed_yields_single_generating_chunk():
 def test_connect_to_dead_url_raises_a2a_connection_error():
     with pytest.raises(A2AConnectionError):
         RemoteAgent.connect("http://127.0.0.1:1/", agent_card_path="/.well-known/agent-card.json")
+
+
+# --- Teardown ---------------------------------------------------------------------------------
+#
+# RemoteAgent drives the async a2a-sdk through an anyio blocking portal, like MCPClient. Stopping the
+# portal is a cross-thread call, which never returns once the interpreter is finalizing.
+
+
+def test_close_is_idempotent():
+    app = build_a2a_app(_EchoRunner(), url="http://placeholder/")
+    with _serve(app) as url:
+        remote = RemoteAgent.connect(url)
+        remote.close()
+        remote.close()  # a second close must not call into a portal that is already stopped
+
+        assert remote._portal is None
+
+
+def test_del_does_not_call_into_the_portal_while_the_interpreter_is_finalizing(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    app = build_a2a_app(_EchoRunner(), url="http://placeholder/")
+    with _serve(app) as url:
+        remote = RemoteAgent.connect(url)
+        portal = remote._portal
+        calls = []
+        monkeypatch.setattr(remote, "_portal", SimpleNamespace(call=lambda *a, **k: calls.append(a)))
+        monkeypatch.setattr(sys, "is_finalizing", lambda: True)
+
+        remote.__del__()
+
+        assert calls == []
+        monkeypatch.setattr(remote, "_portal", portal)
+        monkeypatch.undo()
+        remote.close()
+
+
+def test_remote_agents_still_open_are_closed_before_the_interpreter_exits():
+    from aimu._portal import close_open_portals
+
+    app = build_a2a_app(_EchoRunner(), url="http://placeholder/")
+    with _serve(app) as url:
+        remote = RemoteAgent.connect(url)
+
+        close_open_portals()
+
+        assert remote._portal is None
+
+
+def test_an_unclosed_remote_agent_freed_by_the_shutdown_gc_does_not_hang_the_process():
+    """Same failure as MCPClient's: the shutdown GC pass frees the agent, and stopping its portal from
+    there waits forever on a thread that can no longer run."""
+    import subprocess
+    import sys
+    import textwrap
+
+    script = textwrap.dedent(
+        """
+        import gc, socket, threading, time
+        import uvicorn
+        from aimu.agents.base import Runner
+        from aimu.agents.a2a import RemoteAgent, build_a2a_app
+
+        class Echo(Runner):
+            name = "echo"
+            system_message = "Echo the input back."
+
+            def run(self, task, generate_kwargs=None, stream=False, images=None):
+                return task
+
+            @property
+            def messages(self):
+                return {}
+
+        sock = socket.socket()
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+        sock.close()
+        server = uvicorn.Server(
+            uvicorn.Config(build_a2a_app(Echo(), url="http://placeholder/"), port=port, log_level="warning")
+        )
+        threading.Thread(target=server.run, daemon=True).start()
+        while not server.started:
+            time.sleep(0.02)
+
+        gc.disable()
+        cycle = [RemoteAgent.connect(f"http://127.0.0.1:{port}/")]
+        cycle.append(cycle)
+        del cycle
+        """
+    )
+
+    result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=30)
+
+    assert result.returncode == 0, result.stderr
