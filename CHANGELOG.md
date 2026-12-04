@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Tools and agents
+
+- **Fix: a process holding an unclosed sync `MCPClient` or A2A `RemoteAgent` could hang at exit.** Both run their
+  async SDK on an anyio blocking-portal thread. If the object was still open at interpreter shutdown and only a
+  reference cycle reached it (a failed pytest test's stored traceback is one), the final garbage-collection pass
+  stopped the portal with a cross-thread call into a thread that could no longer run, and the process never exited.
+  Every open client and remote agent is now closed by an `atexit` hook, which runs before that point.
+  `RemoteAgent.close()` is now idempotent, and `RemoteAgent.__del__` no longer calls into the portal during
+  shutdown, matching `MCPClient`.
+
 ## v0.42.1 (2026-12-01): an embedder that cannot load is the model's problem, not the vectors'
 
 ### Memory

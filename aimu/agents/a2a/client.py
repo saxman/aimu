@@ -11,6 +11,7 @@ through an anyio blocking portal so the public surface stays synchronous.
 
 from __future__ import annotations
 
+import sys
 from typing import Any, Iterator, Optional, Union
 
 import httpx
@@ -18,6 +19,7 @@ from a2a.client import A2ACardResolver, A2AClient
 from a2a.types import SendMessageResponse
 from anyio.from_thread import start_blocking_portal
 
+from aimu._portal import close_before_exit
 from aimu.agents.base import MessageHistory, Runner
 from aimu.models.base import StreamChunk, StreamingContentType
 
@@ -52,8 +54,8 @@ class RemoteAgent(Runner):
         local = Agent(client, tools=[remote.as_tool()])
 
     Holds a live async connection (an ``httpx.AsyncClient`` driven through an anyio
-    portal); keep the instance alive for the connection's lifetime and let it be garbage
-    collected (or call :meth:`close`) to tear the portal down.
+    portal); keep the instance alive for the connection's lifetime, and call :meth:`close`
+    to release it. One still open at interpreter exit is closed then.
     """
 
     def __init__(self, portal_cm, portal, client: A2AClient, httpx_client: httpx.AsyncClient, name: str, card: Any):
@@ -67,6 +69,7 @@ class RemoteAgent(Runner):
         # Runner.as_tool() produces a meaningful tool description for this remote agent.
         self.system_message = getattr(card, "description", None)
         self._last_messages: list[dict] = []
+        close_before_exit(self)
 
     @classmethod
     def connect(
@@ -148,8 +151,15 @@ class RemoteAgent(Runner):
         return {self.name: self._last_messages}
 
     def close(self) -> None:
+        """Close the HTTP client and release the blocking portal. Idempotent."""
+        portal = self._portal
+        if portal is None:
+            return
+        # Cleared first, so a second close (or the one __del__ attempts later) is a no-op even if the
+        # teardown below raises.
+        self._portal = None
         try:
-            self._portal.call(self._httpx_client.aclose)
+            portal.call(self._httpx_client.aclose)
         except Exception:
             pass
         try:
@@ -158,7 +168,14 @@ class RemoteAgent(Runner):
             pass
 
     def __del__(self):
-        self.close()
+        # Nothing during interpreter shutdown: a cross-thread call into the portal never returns once
+        # its loop's thread has stopped. The atexit hook in aimu._portal has already closed it by then.
+        if sys.is_finalizing():
+            return
+        try:
+            self.close()
+        except Exception:
+            pass
 
     def __deepcopy__(self, memo):
         # Holds a live async connection context; it cannot be duplicated.

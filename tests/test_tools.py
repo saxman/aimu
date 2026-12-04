@@ -1,5 +1,7 @@
+import subprocess
 import sys
 import tempfile
+import textwrap
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -687,6 +689,47 @@ def test_close_lets_a_long_lived_client_be_torn_down_deterministically():
 
     # The portal is released, and a second teardown attempt (including the one __del__ will make) is
     # a no-op rather than a call into a portal that is gone.
+    assert client._portal is None
+
+
+def test_an_unclosed_client_freed_by_the_shutdown_gc_does_not_hang_the_process():
+    """The portal generator's own finalizer stops the portal, which __del__'s guard cannot reach.
+
+    Freed by the final GC pass, as pytest's stored failure report frees a failed test's client, that
+    finalizer waited forever on a portal thread that can no longer run.
+    """
+    script = textwrap.dedent(
+        """
+        import gc
+        from fastmcp import FastMCP
+        from aimu.tools import MCPClient
+
+        mcp = FastMCP("Shutdown")
+
+        @mcp.tool()
+        def ping() -> str:
+            \"\"\"Return pong.\"\"\"
+            return "pong"
+
+        gc.disable()
+        cycle = [MCPClient(server=mcp)]
+        cycle.append(cycle)
+        del cycle
+        """
+    )
+
+    result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=30)
+
+    assert result.returncode == 0, result.stderr
+
+
+def test_clients_still_open_are_closed_before_the_interpreter_exits():
+    from aimu._portal import close_open_portals
+
+    client = MCPClient(server=_echo_server())
+
+    close_open_portals()
+
     assert client._portal is None
 
 
