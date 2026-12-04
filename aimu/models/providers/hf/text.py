@@ -10,7 +10,7 @@ from ..._internal.image_input import (
     _hoist_tool_images,
     _replace_image_url_with_image_placeholder,
 )
-from ..._internal.thinking import QWEN_REASONING_EFFORT, ResolvedThinking, pop_thinking
+from ..._internal.thinking import ResolvedThinking, effort_for_level, pop_thinking
 
 import torch
 from transformers import AutoTokenizer
@@ -499,7 +499,7 @@ class HuggingFaceClient(BaseModelClient):
         enable_thinking = self.model.supports_thinking if thinking is None else thinking.enabled
         template_extra: dict[str, Any] = {}
         if thinking is not None and thinking.level is not None and self.model.thinking_levels:
-            template_extra["reasoning_effort"] = QWEN_REASONING_EFFORT[thinking.level]
+            template_extra["reasoning_effort"] = effort_for_level(thinking.level, self.model.spec.effort_levels)
 
         # Reset per-call; only the processor branch below ever populates these (the
         # plain-tokenizer branches serve models with no vision/audio input path).

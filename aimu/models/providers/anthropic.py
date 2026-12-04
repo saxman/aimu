@@ -27,7 +27,7 @@ from ..base import (
 )
 from .._internal.image_input import _build_user_content_blocks, _openai_blocks_to_anthropic
 from .._internal.chat_state import REFUSAL_STOP_REASON
-from .._internal.thinking import THINKING_KWARG, pop_thinking
+from .._internal.thinking import THINKING_KWARG, effort_for_level, pop_thinking
 from .._internal.usage import usage_from_anthropic
 
 logger = logging.getLogger(__name__)
@@ -83,20 +83,6 @@ _DISABLES_THINKING_BETWEEN_TOOLS = frozenset({"claude-sonnet-5-5"})
 # Effort values AIMU will not pair with disabled thinking: Opus 5 rejects that combination with a
 # 400, and validates the two independently on every request, so it cannot be settled per client.
 _EFFORT_ABOVE_HIGH = ("xhigh", "max")
-
-
-def _effort_for_level(level: str, effort_levels: tuple[str, ...]) -> str:
-    """Translate a portable thinking level into one of ``effort_levels``.
-
-    ``high`` reaches for ``xhigh`` where the model has it, following the same reasoning as
-    QWEN_REASONING_EFFORT: Anthropic's effort defaults to "high" when the parameter is unset, so
-    mapping to the literal "high" would make thinking="high" a silent no-op. It is also the
-    vendor's own recommendation for demanding coding and agentic work, with "max" held back for
-    correctness-over-cost -- reachable only by passing output_config through generate_kwargs.
-    """
-    if level == "high" and "xhigh" in effort_levels:
-        return "xhigh"
-    return level
 
 
 def _native_json_schema(schema):
@@ -815,7 +801,9 @@ class AnthropicClient(BaseModelClient):
         output_config = dict(kwargs.get("output_config") or {})
         if "effort" in output_config:
             return kwargs
-        output_config["effort"] = _effort_for_level(level, effort_levels)
+        # "max" is held back for correctness-over-cost work, reachable only by passing
+        # output_config through generate_kwargs; no portable level maps to it.
+        output_config["effort"] = effort_for_level(level, effort_levels)
         kwargs["output_config"] = output_config
         return kwargs
 

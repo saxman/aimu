@@ -439,6 +439,48 @@ def test_openai_compat_level_mapping(monkeypatch, level, expected):
     assert calls[0]["reasoning_effort"] == expected
 
 
+@pytest.mark.parametrize(
+    "effort_levels,expected",
+    [
+        (("low", "medium", "xhigh"), {"low": "low", "medium": "medium", "high": "xhigh"}),  # Qwen 3.8
+        (("low", "high", "xhigh"), {"low": "low", "medium": "high", "high": "xhigh"}),  # Qwen 4
+        (("low", "medium", "high", "max"), {"low": "low", "medium": "medium", "high": "high"}),  # Opus 4.6
+    ],
+)
+def test_effort_for_level_lands_inside_each_vocabulary(effort_levels, expected):
+    """Each portable level maps to a value the model's own vocabulary contains: never "medium" on
+    a model without one (Qwen 4's template raises on it), and "high" reaches "xhigh" where it exists
+    so it is not a no-op equal to the default."""
+    from aimu.models._internal.thinking import effort_for_level
+
+    for level, effort in expected.items():
+        assert effort_for_level(level, effort_levels) == effort
+        assert effort in effort_levels
+
+
+@pytest.mark.parametrize("model_name", ["QWEN_4_35B", "QWEN_4_35B_4BIT", "QWEN_4_35B_8BIT"])
+@pytest.mark.parametrize("level,expected", [("low", "low"), ("medium", "high"), ("high", "xhigh")])
+def test_qwen_4_level_mapping_on_the_openai_compat_servers(monkeypatch, model_name, level, expected):
+    """Qwen 4's template accepts {xhigh, high, low, off} and raises on anything else, so the
+    portable "medium" must arrive as "high" (its default) on every server that renders it."""
+    from aimu.models.providers import openai_compat as oc
+
+    catalogs = [
+        (oc.OllamaOpenAIClient, oc.OllamaOpenAIModel),
+        (oc.LMStudioOpenAIClient, oc.LMStudioOpenAIModel),
+        (oc.OMLXOpenAIClient, oc.OMLXOpenAIModel),
+    ]
+    served = [(cls, enum[model_name]) for cls, enum in catalogs if model_name in enum.__members__]
+    assert served
+
+    for cls, model in served:
+        client, calls = _openai_compat_client(monkeypatch, cls, model)
+
+        client.chat("hi", thinking=level)
+
+        assert calls[0]["reasoning_effort"] == expected, cls.__name__
+
+
 def test_openai_compat_disables_via_chat_template_kwargs(monkeypatch):
     from aimu.models.providers.openai_compat import OllamaOpenAIClient, OllamaOpenAIModel
 

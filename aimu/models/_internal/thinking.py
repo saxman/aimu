@@ -18,10 +18,22 @@ THINKING_LEVELS = ("low", "medium", "high")
 # consume it produces a loud SDK rejection rather than a silent wire change.
 THINKING_KWARG = "_thinking"
 
-# Qwen's own effort vocabulary tops out at "xhigh" rather than "high". Both the
-# OpenAI-compatible wire field and the HuggingFace chat-template kwarg take these values, so
-# the table lives here rather than being copied into each provider.
-QWEN_REASONING_EFFORT = {"low": "low", "medium": "medium", "high": "xhigh"}
+
+def effort_for_level(level: str, effort_levels: tuple[str, ...]) -> str:
+    """Translate a portable thinking level into one of a model's own ``effort_levels``.
+
+    ``high`` reaches for ``xhigh`` where the model has it: Anthropic's adaptive models and
+    Qwen 4 both default to "high" when no effort is sent, so mapping to the literal "high"
+    would make thinking="high" a silent no-op. ``medium`` falls to ``high`` on a vocabulary
+    with no "medium" (Qwen 4's is {xhigh, high, low}), which is that model's own default and
+    its middle rung. Qwen 4's chat template raises on any value outside its vocabulary, so
+    passing "medium" through would turn a valid portable level into a server error.
+    """
+    if level == "high" and "xhigh" in effort_levels:
+        return "xhigh"
+    if level == "medium" and "medium" not in effort_levels and "high" in effort_levels:
+        return "high"
+    return level
 
 
 @dataclass(frozen=True)
