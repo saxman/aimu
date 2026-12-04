@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Models
+
+- **New: Qwen 4 35B-A3B (`QWEN_4_35B`)**, Alibaba's natively multimodal MoE (35B parameters, about 3.8B active,
+  1M-token context), with tools, thinking and vision. It is in `OllamaModel` and `OllamaOpenAIModel`
+  (`qwen4:35b-a3b`, which needs Ollama 0.40.21 or newer), `OMLXOpenAIModel` (`Qwen4-35B-A3B`, plus `_4BIT` /
+  `_8BIT`), and `LMStudioOpenAIModel` (the `_4BIT` / `_8BIT` MLX builds only). Its sampling profiles are the
+  same as the Qwen 3.x cards' thinking and instruct rows. Not added:
+  - **HuggingFace in-process and HF Serve:** transformers has no `qwen4_moe` architecture.
+  - **vLLM, SGLang, llama.cpp and llama-server:** left out of this pass, although vLLM and SGLang publish recipes.
+- **Change: portable thinking levels map into each model's own effort vocabulary.** Qwen 4 accepts
+  `low` / `high` / `xhigh` and its chat template raises on `medium`, so `thinking="medium"` becomes `high` (its
+  default) and `thinking="high"` becomes `xhigh`. The vocabulary is declared per model as `effort_levels`
+  (now also a `MODEL_FACTS` field). One shared `effort_for_level()` replaces both the hard-coded
+  `QWEN_REASONING_EFFORT` table and the Anthropic client's private copy of the same rule. Qwen 3.8 and the
+  Anthropic models map exactly as before.
+
 ## v0.42.1 (2026-12-01): an embedder that cannot load is the model's problem, not the vectors'
 
 ### Memory

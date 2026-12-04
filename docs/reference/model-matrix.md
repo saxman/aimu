@@ -89,6 +89,7 @@ Gemini 2.5 thinking models emit `<think>` tags on Google's OpenAI-compatible end
 <!-- generated:OllamaModel -->
 | Enum member | Model id | Tools | Thinking | Vision |
 |---|---|:---:|:---:|:---:|
+| `QWEN_4_35B` ◆ | `qwen4:35b-a3b` | ✅ | ✅ | ✅ |
 | `QWEN_3_8_27B` ◆ | `qwen3.8:27b` | ✅ | ✅ | ✅ |
 | `QWEN_3_6_35B` | `qwen3.6:35b` | ✅ | ✅ | ✅ |
 | `QWEN_3_6_27B` | `qwen3.6:27b` | ✅ | ✅ | ✅ |
@@ -323,6 +324,9 @@ No `MUSE_GLIMMER_30B` here: llama-cpp-python runs the same llama.cpp engine as l
 | `MUSE_GLIMMER_30B_4BIT` | ✅ | ✅ | ✅ | oMLX ‡ ¶ |
 | `MUSE_GLIMMER_30B_8BIT` | ✅ | ✅ | ✅ | oMLX ‡ ¶ |
 | `MUSE_GLIMMER_30B_BF16` | ✅ | ✅ | ✅ | oMLX ‡ ¶ |
+| `QWEN_4_35B` ◆ | ✅ | ✅ | ✅ | Ollama, oMLX |
+| `QWEN_4_35B_4BIT` ◆ | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
+| `QWEN_4_35B_8BIT` ◆ | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
 <!-- /generated -->
 
 ¶ Every MLX-served model carries **per-quantization** members — each MLX quantization is a separate `mlx-community` repo (or, occasionally, an official publisher repo; see below), so each is a separate directory/key and therefore a separate id. Three families (Qwen 3.6 35B-A3B, Qwen 3.8 27B, Muse Glimmer 30B) additionally carry a *bare* member (`QWEN_3_6_35B`, `QWEN_3_8_27B`, `MUSE_GLIMMER_30B`): the quant-agnostic layout (one folder holding whichever quant was downloaded), the name shared with the Ollama catalogs. Every other MLX-served model below has **no bare oMLX/LM-Studio-MLX member** — mlx-community publishes no quant-agnostic full-precision folder for them (checked directly: the bare, unsuffixed repo segment 401s), so only `_4BIT` / `_8BIT` / `_BF16` (or the precision-specific suffix a model actually ships under; see below) are catalogued, for a machine holding one or several quants. Every id within an enum must stay distinct: two members sharing a `ModelSpec.id` silently become an enum **alias**, dropping the second from iteration and discarding its flags (guarded by `tests/test_model_catalog_consistency.py::test_no_silent_enum_aliases`). LM Studio's bare `QWEN_3_6_35B`/`QWEN_3_8_27B` members are the *GGUF* build (grouped into the "all" GGUF-server set above, not this MLX footnote) and no bf16 (impractical at 35B). Ollama needs no per-quant members at all: 0.19+ picks its MLX backend automatically on Apple Silicon behind an unchanged tag.

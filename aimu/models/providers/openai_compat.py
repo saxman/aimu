@@ -35,7 +35,7 @@ from .._internal.generate_kwargs import CLOUD_MAX_TOKENS, LOCAL_MAX_TOKENS, Unsu
 from .._internal.image_input import _build_user_content_blocks, _hoist_tool_images
 from .._internal.message_meta import encode_tool_call_arguments, strip_inert_keys
 from .._internal.sdk_config import sdk_client_kwargs
-from .._internal.thinking import QWEN_REASONING_EFFORT, pop_thinking
+from .._internal.thinking import effort_for_level, pop_thinking
 from .._internal.usage import usage_from_openai
 from ._thinking import _reasoning_text, _ThinkingParser, _split_thinking
 
@@ -261,7 +261,7 @@ class OpenAICompatClient(BaseModelClient):
             return kwargs
 
         if resolved.level is not None and self.model.thinking_levels:
-            kwargs["reasoning_effort"] = QWEN_REASONING_EFFORT[resolved.level]
+            kwargs["reasoning_effort"] = effort_for_level(resolved.level, self.model.spec.effort_levels)
 
         if self._SUPPORTS_CHAT_TEMPLATE_KWARGS:
             extra_body = dict(kwargs.get("extra_body") or {})
@@ -544,13 +544,15 @@ class OllamaOpenAIModel(Model):
     # native API's format= parameter.
     #
     # Alibaba
-    # Qwen 3.5/3.6/3.8 are a unified vision-language family (vision is built into the base
+    # Qwen 3.5/3.6/3.8/4 are a unified vision-language family (vision is built into the base
     # weights, not a separate -VL variant); the Ollama tag serves image input over the
     # OpenAI-compat endpoint too. (Qwen3 32B/8B/4B below are the older text-only generation and
     # stay vision=False.)
     #
     # Note the name spacing: QWEN_3_8_27B is Qwen *3.8* at 27B, while QWEN_3_8B further down is
     # Qwen *3* at 8B. Both follow the catalog's "version parts, then size" scheme.
+    # Qwen 4 needs Ollama 0.40.21 or newer; an older server refuses the pull.
+    QWEN_4_35B = Wire("qwen4:35b-a3b", structured_output=True)
     # thinking_levels=True: Qwen 3.8's chat template accepts a reasoning_effort kwarg (see
     # aimu/models/providers/hf/text.py for the verification).
     QWEN_3_8_27B = Wire("qwen3.8:27b", structured_output=True)
@@ -701,6 +703,10 @@ class LMStudioOpenAIModel(Model):
     # bf16 -- a 35B unquantized is impractical here.
     QWEN_3_6_35B_4BIT = Wire("qwen3.6-35b-a3b-4bit")
     QWEN_3_6_35B_8BIT = Wire("qwen3.6-35b-a3b-8bit")
+    # Qwen 4 35B-A3B: MLX quants only (mlx-community/Qwen4-35B-A3B-4bit / -8bit), keyed the same
+    # way as the 3.6 quants above. No bare GGUF member: no official GGUF filename yet.
+    QWEN_4_35B_4BIT = Wire("qwen4-35b-a3b-4bit")
+    QWEN_4_35B_8BIT = Wire("qwen4-35b-a3b-8bit")
     # Bare GGUF build of Qwen 3.8 27B, distinct from the MLX-quantized _4BIT/_8BIT members below.
     # thinking_levels=True on every Qwen 3.8 member: verified against the model's own
     # chat_template.jinja, which validates reasoning_effort against {xhigh, medium, low}. See
@@ -1240,6 +1246,12 @@ class OMLXOpenAIModel(Model):
     QWEN_3_6_35B_4BIT = Wire("Qwen3.6-35B-A3B-4bit")
     QWEN_3_6_35B_8BIT = Wire("Qwen3.6-35B-A3B-8bit")
     QWEN_3_6_35B_BF16 = Wire("Qwen3.6-35B-A3B-bf16")
+    # Qwen 4 35B-A3B is a unified vision-language MoE (Qwen4MoeForConditionalGeneration), laid out
+    # like 3.6 above. mlx-community publishes 3bit/4bit/6bit/8bit (plus text-only "-text" builds)
+    # but no bf16, so only the two quants every other Qwen entry here lists are catalogued.
+    QWEN_4_35B = Wire("Qwen4-35B-A3B")
+    QWEN_4_35B_4BIT = Wire("Qwen4-35B-A3B-4bit")
+    QWEN_4_35B_8BIT = Wire("Qwen4-35B-A3B-8bit")
     # Qwen 3.8 27B is a dense unified vision-language model (Qwen3_5ForConditionalGeneration, with
     # an image_token_id and an image-text-to-text pipeline tag), so the same tools/thinking/vision
     # reasoning as 3.6 above applies. mlx-community publishes 4bit, 8bit, and bf16; at 27B dense the

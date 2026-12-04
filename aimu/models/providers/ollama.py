@@ -28,13 +28,16 @@ logger = logging.getLogger(__name__)
 
 class OllamaModel(Model):
     # Alibaba
-    # Qwen 3.5/3.6/3.8 are a unified vision-language family (vision is built into the base
+    # Qwen 3.5/3.6/3.8/4 are a unified vision-language family (vision is built into the base
     # weights, not a separate -VL variant), so the plain tags serve image input. The Ollama
     # registry lists these tags with "Text, Image" capability. (Qwen3 32B/8B/4B below are the
     # older text-only generation and stay vision=False.)
     #
     # Note the name spacing: QWEN_3_8_27B is Qwen *3.8* at 27B, while QWEN_3_8B further down is
     # Qwen *3* at 8B. Both follow the catalog's "version parts, then size" scheme.
+    #
+    # Qwen 4 needs Ollama 0.40.21 or newer; an older server refuses the pull.
+    QWEN_4_35B = Wire("qwen4:35b-a3b", structured_output=True)
     QWEN_3_8_27B = Wire("qwen3.8:27b", structured_output=True)
     QWEN_3_6_35B = Wire("qwen3.6:35b", structured_output=True)
     QWEN_3_6_27B = Wire("qwen3.6:27b", structured_output=True)

@@ -29,6 +29,8 @@ class ModelFacts:
     vision: bool = False
     thinking_levels: bool = False
     thinking_optional: bool = True
+    # The model's own reasoning_effort vocabulary, read by effort_for_level(); see ModelSpec.
+    effort_levels: tuple[str, ...] = ()
     generation_kwargs: Optional[dict] = None
     nonthinking_generation_kwargs: Optional[dict] = None
 
@@ -109,6 +111,7 @@ def resolve_wire(name: str, wire: Wire) -> ModelSpec:
         "vision": facts.vision,
         "thinking_levels": facts.thinking_levels,
         "thinking_optional": facts.thinking_optional,
+        "effort_levels": facts.effort_levels,
         "generation_kwargs": dict(facts.generation_kwargs) if facts.generation_kwargs else None,
         "nonthinking_generation_kwargs": (
             dict(facts.nonthinking_generation_kwargs) if facts.nonthinking_generation_kwargs else None
@@ -123,9 +126,9 @@ def resolve_wire(name: str, wire: Wire) -> ModelSpec:
 # shared constants. They record which model card each value came from and when it was
 # verified; that provenance does not change by moving where the constant lives.
 _GEMMA_KWARGS = {"temperature": 1.0, "top_p": 0.95, "top_k": 64}
-# Qwen 3.6 27B and 3.8 share a thinking-mode profile; 3.5 and 3.6 35B-A3B each differ only in
+# Qwen 3.6 27B, 3.8 and 4 share a thinking-mode profile; 3.5 and 3.6 35B-A3B each differ only in
 # presence_penalty (1.5 rather than 0.0), per their own cards.
-# Values are from each model card's thinking-mode row, verified 2026-08-17.
+# Values are from each model card's thinking-mode row, verified 2026-08-17 (Qwen 4: 2026-12-04).
 _QWEN_THINKING_KWARGS = {
     "temperature": 1.0,
     "top_p": 0.95,
@@ -138,7 +141,7 @@ _QWEN_3_5_THINKING_KWARGS = {**_QWEN_THINKING_KWARGS, "presence_penalty": 1.5}
 # Qwen 3.6 35B-A3B's card gives a different presence_penalty for its "general tasks"
 # thinking row (1.5) than the 27B's (0.0), verified against both cards 2026-08-17.
 _QWEN_3_6_35B_THINKING_KWARGS = {**_QWEN_THINKING_KWARGS, "presence_penalty": 1.5}
-# Every Qwen 3.5 / 3.6 / 3.8 card specifies the same instruct-mode row.
+# Every Qwen 3.5 / 3.6 / 3.8 / 4 card specifies the same instruct-mode row.
 _QWEN_INSTRUCT_KWARGS = {
     "temperature": 0.7,
     "top_p": 0.80,
@@ -147,20 +150,41 @@ _QWEN_INSTRUCT_KWARGS = {
     "presence_penalty": 1.5,
     "repetition_penalty": 1.0,
 }
+# Each Qwen chat template validates reasoning_effort against its own set and raises on
+# anything else. Qwen 3.8's is {xhigh, medium, low} (verified 2026-08-17); Qwen 4's is
+# {xhigh, high, low, off}, with "off" reached through enable_thinking=False instead
+# (tokenizer-compat/chat_template.jinja, verified 2026-12-04).
+_QWEN_3_8_EFFORT_LEVELS = ("low", "medium", "xhigh")
+_QWEN_4_EFFORT_LEVELS = ("low", "high", "xhigh")
+# Qwen 4 35B-A3B: a natively multimodal MoE (Qwen4MoeForConditionalGeneration, image-text-to-text).
+# Shared by the bare entry and its MLX quantizations, whose intrinsic facts are identical.
+_QWEN_4_35B_FACTS = ModelFacts(
+    tools=True,
+    thinking=True,
+    vision=True,
+    thinking_levels=True,
+    effort_levels=_QWEN_4_EFFORT_LEVELS,
+    generation_kwargs=_QWEN_THINKING_KWARGS,
+    nonthinking_generation_kwargs=_QWEN_INSTRUCT_KWARGS,
+)
 _MUSE_GLIMMER_KWARGS = {"temperature": 1.0, "top_p": 0.95, "top_k": 64}
 # Every Nemotron 3.5 card: the same values in thinking and non-thinking mode.
 _NEMOTRON_3_5_KWARGS = {"temperature": 1.0, "top_p": 0.95}
 
 
 MODEL_FACTS: dict[str, ModelFacts] = {
-    # Alibaba. Qwen 3.5/3.6/3.8 are a unified vision-language family: vision is built into the
+    # Alibaba. Qwen 3.5/3.6/3.8/4 are a unified vision-language family: vision is built into the
     # base weights rather than shipped as a separate -VL variant, so every serving path that can
     # run the weights at all can serve images from them.
+    "QWEN_4_35B": _QWEN_4_35B_FACTS,
+    "QWEN_4_35B_4BIT": _QWEN_4_35B_FACTS,
+    "QWEN_4_35B_8BIT": _QWEN_4_35B_FACTS,
     "QWEN_3_8_27B": ModelFacts(
         tools=True,
         thinking=True,
         vision=True,
         thinking_levels=True,
+        effort_levels=_QWEN_3_8_EFFORT_LEVELS,
         generation_kwargs=_QWEN_THINKING_KWARGS,
         nonthinking_generation_kwargs=_QWEN_INSTRUCT_KWARGS,
     ),
@@ -171,6 +195,7 @@ MODEL_FACTS: dict[str, ModelFacts] = {
         thinking=True,
         vision=True,
         thinking_levels=True,
+        effort_levels=_QWEN_3_8_EFFORT_LEVELS,
         generation_kwargs=_QWEN_THINKING_KWARGS,
         nonthinking_generation_kwargs=_QWEN_INSTRUCT_KWARGS,
     ),
@@ -179,6 +204,7 @@ MODEL_FACTS: dict[str, ModelFacts] = {
         thinking=True,
         vision=True,
         thinking_levels=True,
+        effort_levels=_QWEN_3_8_EFFORT_LEVELS,
         generation_kwargs=_QWEN_THINKING_KWARGS,
         nonthinking_generation_kwargs=_QWEN_INSTRUCT_KWARGS,
     ),
@@ -187,6 +213,7 @@ MODEL_FACTS: dict[str, ModelFacts] = {
         thinking=True,
         vision=True,
         thinking_levels=True,
+        effort_levels=_QWEN_3_8_EFFORT_LEVELS,
         generation_kwargs=_QWEN_THINKING_KWARGS,
         nonthinking_generation_kwargs=_QWEN_INSTRUCT_KWARGS,
     ),
@@ -195,6 +222,7 @@ MODEL_FACTS: dict[str, ModelFacts] = {
         thinking=True,
         vision=True,
         thinking_levels=True,
+        effort_levels=_QWEN_3_8_EFFORT_LEVELS,
         generation_kwargs=_QWEN_THINKING_KWARGS,
         nonthinking_generation_kwargs=_QWEN_INSTRUCT_KWARGS,
     ),
