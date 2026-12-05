@@ -1,5 +1,36 @@
 # Changelog
 
+## v0.44.0 (2026-12-04): Gemini 4 and 3.x models, retired Gemini and OpenAI models, and a smaller local catalog
+
+### Models
+
+- **Change: `GeminiModel` holds Google's current models.** Every model it listed has shut down (Gemini 1.5,
+  2.0, and 2.5 Pro / Flash on 2026-12-01). It now lists `GEMINI_4_CARBON`, `GEMINI_4_NEON`,
+  `GEMINI_4_HYDROGEN`, `GEMINI_3_8_FLASH` and `GEMINI_3_5_FLASH_LITE`, each with tools, vision, audio input
+  and structured output. All five always reason (`thinking_optional=False`, so `thinking=False` warns), and
+  each declares its own thinking levels, so `thinking="low"/"medium"/"high"` now reaches Gemini as
+  `reasoning_effort`; on Neon and Hydrogen, whose default is `high`, `"high"` is sent as `xhigh`. Reasoning
+  text is not requested, so these models produce no `THINKING` chunks. Naming one of the six retired models
+  raises `ModelDeprecatedError` with its replacement.
+- **Change: retired OpenAI models are registered as deprecated.** `o3` (retires 2026-12-11), `o3-mini`,
+  `o4-mini` and `gpt-4.1-nano` (retired 2026-10-23) raise `ModelDeprecatedError`, pointing at `GPT_4_1` or
+  `GPT_4_1_MINI`. The o-series request rewrite (`max_completion_tokens`, forced `temperature=1`) is removed,
+  since no catalogued model reaches it.
+- **Note: GPT-4o and GPT-4.1 stay catalogued although OpenAI has deprecated them** (shutdown 2027-01-14).
+  OpenAI's replacements need the Responses API for tool calling, and `OpenAIClient` uses Chat Completions,
+  so these are the last OpenAI models an `Agent` can call tools with. Moving to the Responses API is #25.
+- **Change: superseded local models are removed** from every local catalog (Ollama, HuggingFace, llama.cpp
+  and the OpenAI-compatible servers): Qwen 3 4B and 32B, Qwen 3.6 27B and 35B-A3B, Gemma 3 12B, Nemotron 3
+  Nano 30B, SmolLM2 1.7B, DeepSeek R1 7B, and Mistral Nemo 12B. Their newer counterparts stay (Qwen 3.8 27B,
+  Qwen 4 35B-A3B, Gemma 4 12B, Nemotron 3.5 Lightning 30B, SmolLM3 3B, DeepSeek R1 8B, Ministral 3 14B).
+  Naming a removed model raises the ordinary unknown-model `ValueError`.
+- **Change: the MLX catalogs list only 4bit and 8bit builds.** The bf16 and fp16 members of
+  `OMLXOpenAIModel` and `LMStudioOpenAIModel` are removed; a bf16 folder is still reachable with the ad-hoc
+  form, e.g. `omlx:Qwen3.8-27B-bf16;tools,thinking,vision`. Magistral Small 24B, whose only MLX build was
+  bf16, is no longer in either MLX catalog.
+- **Change: `GeminiImageModel.NANO_BANANA_PREVIEW` and its `nano-banana-preview` alias are removed**; Google
+  shut the model down on 2026-01-15. `NANO_BANANA` is unchanged.
+
 ## v0.43.0 (2026-12-04): Qwen 4 35B-A3B, per-model reasoning effort, and no exit hang from an unclosed MCP or A2A client
 
 ### Models
