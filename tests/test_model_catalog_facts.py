@@ -67,10 +67,10 @@ def test_duplicate_ids_still_alias_like_modelspec():
 
     class Dup(Model):
         QWEN_3_8B = Wire("same-id")
-        QWEN_3_4B = Wire("same-id")
+        QWEN_3_5_9B = Wire("same-id")
 
     assert [m.name for m in Dup] == ["QWEN_3_8B"]
-    assert sorted(set(Dup.__members__) - {m.name for m in Dup}) == ["QWEN_3_4B"]
+    assert sorted(set(Dup.__members__) - {m.name for m in Dup}) == ["QWEN_3_5_9B"]
 
 
 def test_facts_never_carry_serving_path_flags():
@@ -185,7 +185,7 @@ def _cross_provider_bare_names(min_enums: int = 2) -> frozenset[str]:
     unrelated ``MAGISTRAL_SMALL_24B`` (the 2506 revision, catalogued broadly elsewhere) --
     without this filter a naive prefix match would treat the latter as a "quant sibling" of the
     former and wrongly exempt it from the GGUF vision check below. Every genuine
-    per-quantization base in these catalogs (``GPT_OSS_20B``, ``PHI_4_MINI_3_8B``, ``QWEN_3_32B``,
+    per-quantization base in these catalogs (``GPT_OSS_20B``, ``PHI_4_MINI_3_8B``, ``QWEN_3_8B``,
     ...) ships across many providers (Ollama, the HF-repo trio, the GGUF trio, ...), so requiring
     at least two is a real discriminator, not an arbitrary cutoff -- see
     ``test_cross_provider_bare_names_excludes_single_catalog_names`` below.

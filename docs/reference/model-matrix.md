@@ -61,28 +61,23 @@ Both styles surface reasoning as `THINKING` stream chunks and populate `last_thi
 | `GPT_4O` | `gpt-4o` | ✅ | ✗ | ✅ |
 | `GPT_4_1` | `gpt-4.1` | ✅ | ✗ | ✅ |
 | `GPT_4_1_MINI` | `gpt-4.1-mini` | ✅ | ✗ | ✅ |
-| `GPT_4_1_NANO` | `gpt-4.1-nano` | ✅ | ✗ | ✅ |
-| `O4_MINI` | `o4-mini` | ✅ | ✗ | ✅ |
-| `O3` | `o3` | ✅ | ✗ | ✅ |
-| `O3_MINI` | `o3-mini` | ✅ | ✗ | ✗ |
 <!-- /generated -->
 
-o-series models emit reasoning tokens that aren't exposed via the API, so `thinking=False` even though they reason internally. Pass `reasoning_effort` via `generate_kwargs` if needed.
+Every model here is deprecated by OpenAI and shuts down 2027-01-14. They stay catalogued because OpenAI's replacements need the Responses API for tool calling, and `OpenAIClient` uses Chat Completions. Pass `reasoning_effort` via `generate_kwargs` if needed.
 
 ## Google Gemini (`GeminiModel`)
 
 <!-- generated:GeminiModel -->
 | Enum member | Model id | Tools | Thinking | Vision |
 |---|---|:---:|:---:|:---:|
-| `GEMINI_2_0_FLASH` | `gemini-2.0-flash` | ✅ | ✗ | ✅ |
-| `GEMINI_2_0_FLASH_LITE` | `gemini-2.0-flash-lite` | ✅ | ✗ | ✅ |
-| `GEMINI_1_5_PRO` | `gemini-1.5-pro` | ✅ | ✗ | ✅ |
-| `GEMINI_1_5_FLASH` | `gemini-1.5-flash` | ✅ | ✗ | ✅ |
-| `GEMINI_2_5_PRO` ◇ | `gemini-2.5-pro` | ✅ | ✅ | ✅ |
-| `GEMINI_2_5_FLASH` | `gemini-2.5-flash` | ✅ | ✅ | ✅ |
+| `GEMINI_4_CARBON` ◆ ◇ | `gemini-4-carbon` | ✅ | ✅ | ✅ |
+| `GEMINI_4_NEON` ◆ ◇ | `gemini-4-neon` | ✅ | ✅ | ✅ |
+| `GEMINI_4_HYDROGEN` ◆ ◇ | `gemini-4-hydrogen` | ✅ | ✅ | ✅ |
+| `GEMINI_3_8_FLASH` ◆ ◇ | `gemini-3.8-flash` | ✅ | ✅ | ✅ |
+| `GEMINI_3_5_FLASH_LITE` ◆ ◇ | `gemini-3.5-flash-lite` | ✅ | ✅ | ✅ |
 <!-- /generated -->
 
-Gemini 2.5 thinking models emit `<think>` tags on Google's OpenAI-compatible endpoint.
+Every Gemini model always reasons and takes its own thinking levels as `reasoning_effort`. Thought text is not requested on Google's OpenAI-compatible endpoint, so these models produce no `THINKING` chunks.
 
 ## Ollama native (`OllamaModel`)
 
@@ -91,19 +86,13 @@ Gemini 2.5 thinking models emit `<think>` tags on Google's OpenAI-compatible end
 |---|---|:---:|:---:|:---:|
 | `QWEN_4_35B` ◆ | `qwen4:35b-a3b` | ✅ | ✅ | ✅ |
 | `QWEN_3_8_27B` ◆ | `qwen3.8:27b` | ✅ | ✅ | ✅ |
-| `QWEN_3_6_35B` | `qwen3.6:35b` | ✅ | ✅ | ✅ |
-| `QWEN_3_6_27B` | `qwen3.6:27b` | ✅ | ✅ | ✅ |
 | `QWEN_3_5_9B` | `qwen3.5:9b` | ✅ | ✅ | ✅ |
-| `QWEN_3_32B` | `qwen3:32b` | ✅ | ✅ | ✗ |
 | `QWEN_3_8B` | `qwen3:8b` | ✅ | ✅ | ✗ |
-| `QWEN_3_4B` | `qwen3:4b` | ✅ | ✅ | ✗ |
 | `GEMMA_4_E4B` | `gemma4:e4b` | ✅ | ✅ | ✅ |
 | `GEMMA_4_12B` | `gemma4:12b` | ✅ | ✅ | ✅ |
 | `GEMMA_4_26B` | `gemma4:26b` | ✅ | ✅ | ✅ |
 | `GEMMA_4_31B` | `gemma4:31b` | ✅ | ✅ | ✅ |
-| `GEMMA_3_12B` | `gemma3:12b` | ✗ | ✗ | ✅ |
 | `NEMOTRON_CASCADE_2_30B` | `nemotron-cascade-2:30b` | ✅ | ✅ | ✗ |
-| `NEMOTRON_3_NANO_30B` | `nemotron-3-nano:30b` | ✅ | ✅ | ✗ |
 | `NEMOTRON_3_5_LIGHTNING_30B` | `nemotron-3.5-lightning:30b` | ✅ | ✅ | ✗ |
 | `NEMOTRON_3_5_BOLT_E4B` | `nemotron-3.5-bolt:e4b` | ✅ | ✅ | ✗ |
 | `NEMOTRON_3_5_BOLT_74B` | `nemotron-3.5-bolt:74b-a9b` | ✅ | ✅ | ✅ |
@@ -117,7 +106,6 @@ Gemini 2.5 thinking models emit `<think>` tags on Google's OpenAI-compatible end
 | `PHI_4_MINI_3_8B` | `phi4-mini:3.8b` | ✅ | ✗ | ✗ |
 | `PHI_4_14B` | `phi4:14b` | ✗ | ✗ | ✗ |
 | `DEEPSEEK_R1_8B` | `deepseek-r1:8b` | ✗ | ✅ | ✗ |
-| `SMOLLM2_1_7B` | `smollm2:1.7b` | ✗ | ✗ | ✗ |
 | `MUSE_GLIMMER_30B` | `muse-glimmer:30b` | ✅ | ✅ | ✅ |
 | `LLAMA_3_2_3B` | `llama3.2:3b` | ✅ | ✗ | ✗ |
 | `LLAMA_3_1_8B` | `llama3.1:8b` | ✅ | ✗ | ✗ |
@@ -132,22 +120,17 @@ Some Ollama models can technically be asked for tools but produce unreliable too
 |---|---|:---:|:---:|:---:|
 | `QWEN_3_8_27B` ◆ | `Qwen/Qwen3.8-27B` | ✅ | ✅ | ✅ |
 | `QWEN_3_8_27B_FP8` ◆ § | `Qwen/Qwen3.8-27B-FP8` | ✅ | ✅ | ✅ |
-| `QWEN_3_6_27B` | `Qwen/Qwen3.6-27B` | ✅ | ✅ | ✅ |
-| `QWEN_3_6_27B_FP8` § | `Qwen/Qwen3.6-27B-FP8` | ✅ | ✅ | ✅ |
 | `QWEN_3_5_9B` | `Qwen/Qwen3.5-9B` | ✅ | ✅ | ✅ |
 | `QWEN_3_8B` | `Qwen/Qwen3-8B` | ✅ | ✅ | ✗ |
 | `GEMMA_4_E4B` | `google/gemma-4-E4B-it` | ✅ | ✅ | ✅ |
 | `GEMMA_4_12B` | `google/gemma-4-12b-it` | ✅ | ✅ | ✅ |
-| `GEMMA_3_12B` | `google/gemma-3-12b-it` | ✗ | ✗ | ✅ |
 | `NEMOTRON_H_8B` | `nvidia/Nemotron-H-8B-Instruct-HF` | ✅ | ✗ | ✗ |
-| `NEMOTRON_3_NANO_30B` | `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16` | ✅ | ✅ | ✗ |
 | `NEMOTRON_3_5_LIGHTNING_30B` | `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16` | ✅ | ✅ | ✗ |
 | `NEMOTRON_3_5_BOLT_74B` | `nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16` | ✅ | ✅ | ✅ |
 | `NEMOTRON_3_5_SUPER_120B` | `nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16` | ✅ | ✅ | ✅ |
 | `NEMOTRON_3_5_BOLT_E4B` | `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16` | ✅ | ✅ | ✗ |
 | `GPT_OSS_20B` | `openai/gpt-oss-20b` | ✅ | ✅ | ✗ |
 | `MAGISTRAL_SMALL` | `mistralai/Magistral-Small-2509` | ✅ | ✗ | ✗ |
-| `MISTRAL_NEMO_12B` | `mistralai/Mistral-Nemo-Instruct-2407` | ✅ | ✗ | ✗ |
 | `MISTRAL_7B` | `mistralai/Mistral-7B-Instruct-v0.3` | ✅ | ✗ | ✗ |
 | `PHI_4_MINI_3_8B` | `microsoft/Phi-4-mini-instruct` | ✗ | ✗ | ✗ |
 | `PHI_4_14B` | `microsoft/phi-4` | ✗ | ✗ | ✗ |
@@ -173,29 +156,21 @@ Some Ollama models can technically be asked for tools but produce unreliable too
 | `MINISTRAL_3_14B` | `ministral-3-14b` | ✅ | ✗ | ✗ |
 | `PHI_4_MINI_3_8B` | `phi-4-mini` | ✅ | ✗ | ✗ |
 | `PHI_4_14B` | `phi-4` | ✗ | ✗ | ✗ |
-| `QWEN_3_4B` | `qwen3-4b` | ✅ | ✅ | ✗ |
 | `QWEN_3_8B` | `qwen3-8b` | ✅ | ✅ | ✗ |
-| `QWEN_3_32B` | `qwen3-32b` | ✅ | ✅ | ✗ |
 | `QWEN_3_5_9B` * | `qwen3.5-9b` | ✅ | ✅ | ✗ |
-| `QWEN_3_6_27B` * | `qwen3.6-27b` | ✅ | ✅ | ✗ |
-| `QWEN_3_6_35B` * | `qwen3.6-35b-a3b` | ✅ | ✅ | ✗ |
 | `QWEN_3_8_27B` ◆ * | `qwen3.8-27b` | ✅ | ✅ | ✗ |
-| `DEEPSEEK_R1_7B` | `deepseek-r1-7b` | ✗ | ✅ | ✗ |
 | `DEEPSEEK_R1_8B` | `deepseek-r1-8b` | ✗ | ✅ | ✗ |
-| `GEMMA_3_12B` * | `gemma-3-12b` | ✗ | ✗ | ✗ |
 | `GEMMA_4_E4B` * | `gemma-4-e4b` | ✅ | ✅ | ✗ |
 | `GEMMA_4_12B` * | `gemma-4-12b` | ✅ | ✅ | ✗ |
 | `GEMMA_4_26B` * | `gemma-4-26b-a4b` | ✅ | ✅ | ✗ |
 | `GEMMA_4_31B` * | `gemma-4-31b` | ✅ | ✅ | ✗ |
 | `NEMOTRON_CASCADE_2_30B` | `nemotron-cascade-2-30b-a3b` | ✅ | ✅ | ✗ |
-| `NEMOTRON_3_NANO_30B` | `nemotron-3-nano-30b-a3b` | ✅ | ✅ | ✗ |
 | `NEMOTRON_3_5_LIGHTNING_30B` | `nemotron-3.5-lightning-30b-a3b` | ✅ | ✅ | ✗ |
 | `NEMOTRON_3_5_BOLT_E4B` | `nemotron-3.5-bolt-e4b` | ✅ | ✅ | ✗ |
 | `NEMOTRON_3_5_BOLT_74B` * | `nemotron-3.5-bolt-74b-a9b` | ✅ | ✅ | ✗ |
 | `NEMOTRON_3_5_SUPER_120B` * | `nemotron-3.5-super-vl-120b-a12b` | ✅ | ✅ | ✗ |
 | `GLM_4_7_FLASH_31B_Q4` | `glm-4.7-flash-q4` | ✗ | ✅ | ✗ |
 | `GPT_OSS_20B` | `gpt-oss-20b` | ✅ | ✅ | ✗ |
-| `SMOLLM2_1_7B` | `smollm2-1.7b` | ✗ | ✗ | ✗ |
 <!-- /generated -->
 
 llama-cpp model ids are hints; the actual model is loaded from `model_path=` regardless. Capability flags are honoured by the client.
@@ -216,96 +191,52 @@ No `MUSE_GLIMMER_30B` here: llama-cpp-python runs the same llama.cpp engine as l
 | `LLAMA_3_1_8B` | ✅ | ✗ | ✗ | all |
 | `LLAMA_3_1_8B_4BIT` | ✅ | ✗ | ✗ | oMLX, LM Studio ¶ |
 | `LLAMA_3_1_8B_8BIT` | ✅ | ✗ | ✗ | oMLX, LM Studio ¶ |
-| `LLAMA_3_1_8B_BF16` | ✅ | ✗ | ✗ | oMLX, LM Studio ¶ |
 | `LLAMA_3_2_3B` | ✅ | ✗ | ✗ | all |
 | `LLAMA_3_2_3B_4BIT` | ✅ | ✗ | ✗ | oMLX, LM Studio ¶ |
 | `LLAMA_3_2_3B_8BIT` | ✅ | ✗ | ✗ | oMLX, LM Studio ¶ |
-| `LLAMA_3_2_3B_BF16` | ✅ | ✗ | ✗ | oMLX, LM Studio ¶ |
 | `MISTRAL_7B` | ✅ | ✗ | ✗ | all |
 | `MISTRAL_7B_4BIT` | ✅ | ✗ | ✗ | oMLX, LM Studio ¶ |
 | `MISTRAL_7B_8BIT` | ✅ | ✗ | ✗ | oMLX, LM Studio ¶ |
 | `MAGISTRAL_SMALL_24B` | ✅ | ✅ | ✗ | all |
-| `MAGISTRAL_SMALL_24B_BF16` | ✅ | ✅ | ✗ | oMLX, LM Studio ¶ |
 | `MINISTRAL_3_14B` | ✅ | ✗ | ✗ | all |
 | `MINISTRAL_3_14B_4BIT` | ✅ | ✗ | ✗ | oMLX, LM Studio ¶ |
 | `MINISTRAL_3_14B_8BIT` | ✅ | ✗ | ✗ | oMLX, LM Studio ¶ |
-| `MINISTRAL_3_14B_BF16` | ✅ | ✗ | ✗ | oMLX, LM Studio ¶ |
 | `PHI_4_MINI_3_8B` | ✅ | ✗ | ✗ | all |
 | `PHI_4_MINI_3_8B_4BIT` | ✅ | ✗ | ✗ | oMLX, LM Studio ¶ |
 | `PHI_4_MINI_3_8B_8BIT` | ✅ | ✗ | ✗ | oMLX, LM Studio ¶ |
-| `PHI_4_MINI_3_8B_FP16` | ✅ | ✗ | ✗ | oMLX, LM Studio ¶ |
 | `PHI_4_14B` | ✗ | ✗ | ✗ | all |
 | `PHI_4_14B_4BIT` | ✗ | ✗ | ✗ | oMLX, LM Studio ¶ |
 | `PHI_4_14B_8BIT` | ✗ | ✗ | ✗ | oMLX, LM Studio ¶ |
-| `PHI_4_14B_BF16` | ✗ | ✗ | ✗ | oMLX, LM Studio ¶ |
-| `QWEN_3_4B` | ✅ | ✅ | ✗ | all |
-| `QWEN_3_4B_4BIT` | ✅ | ✅ | ✗ | oMLX, LM Studio ¶ |
-| `QWEN_3_4B_8BIT` | ✅ | ✅ | ✗ | oMLX, LM Studio ¶ |
-| `QWEN_3_4B_BF16` | ✅ | ✅ | ✗ | oMLX, LM Studio ¶ |
 | `QWEN_3_8B` | ✅ | ✅ | ✗ | all |
 | `QWEN_3_8B_4BIT` | ✅ | ✅ | ✗ | oMLX, LM Studio ¶ |
 | `QWEN_3_8B_8BIT` | ✅ | ✅ | ✗ | oMLX, LM Studio ¶ |
-| `QWEN_3_8B_BF16` | ✅ | ✅ | ✗ | oMLX, LM Studio ¶ |
-| `QWEN_3_32B` | ✅ | ✅ | ✗ | all |
-| `QWEN_3_32B_4BIT` | ✅ | ✅ | ✗ | oMLX, LM Studio ¶ |
-| `QWEN_3_32B_8BIT` | ✅ | ✅ | ✗ | oMLX, LM Studio ¶ |
-| `QWEN_3_32B_BF16` | ✅ | ✅ | ✗ | oMLX, LM Studio ¶ |
 | `QWEN_3_5_9B` | ✅ | ✅ | ✅ ※ | all |
 | `QWEN_3_5_9B_4BIT` | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
 | `QWEN_3_5_9B_8BIT` | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
-| `QWEN_3_5_9B_BF16` | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
-| `QWEN_3_6_27B` | ✅ | ✅ | ✅ ※ | all |
-| `QWEN_3_6_27B_4BIT` | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
-| `QWEN_3_6_27B_8BIT` | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
-| `QWEN_3_6_27B_BF16` | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
-| `QWEN_3_6_35B` | ✅ | ✅ | ✅ ※ | Ollama, LM Studio, vLLM, HF Serve, llama-server, SGLang, oMLX ¶ |
-| `QWEN_3_6_35B_4BIT` | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
-| `QWEN_3_6_35B_8BIT` | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
-| `QWEN_3_6_35B_BF16` | ✅ | ✅ | ✅ | oMLX ¶ |
 | `QWEN_3_8_27B` ◆ | ✅ | ✅ | ✅ ※ | Ollama, LM Studio, vLLM, HF Serve, llama-server, SGLang, oMLX ¶ |
 | `QWEN_3_8_27B_4BIT` ◆ | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
 | `QWEN_3_8_27B_8BIT` ◆ | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
-| `QWEN_3_8_27B_BF16` ◆ | ✅ | ✅ | ✅ | oMLX ¶ |
-| `DEEPSEEK_R1_7B` | ✗ | ✅ | ✗ | all except Ollama |
-| `DEEPSEEK_R1_7B_4BIT` | ✗ | ✅ | ✗ | oMLX, LM Studio ¶ |
-| `DEEPSEEK_R1_7B_8BIT` | ✗ | ✅ | ✗ | oMLX, LM Studio ¶ |
-| `DEEPSEEK_R1_7B_BF16` | ✗ | ✅ | ✗ | oMLX, LM Studio ¶ |
 | `DEEPSEEK_R1_8B` | ✗ | ✅ | ✗ | all |
 | `DEEPSEEK_R1_8B_4BIT` | ✗ | ✅ | ✗ | oMLX, LM Studio ¶ |
 | `DEEPSEEK_R1_8B_8BIT` | ✗ | ✅ | ✗ | oMLX, LM Studio ¶ |
-| `DEEPSEEK_R1_8B_BF16` | ✗ | ✅ | ✗ | oMLX, LM Studio ¶ |
-| `GEMMA_3_12B` | ✅ † | ✗ | ✅ ※ | all |
-| `GEMMA_3_12B_4BIT` | ✅ | ✗ | ✅ | oMLX, LM Studio ¶ |
-| `GEMMA_3_12B_8BIT` | ✅ | ✗ | ✅ | oMLX, LM Studio ¶ |
-| `GEMMA_3_12B_BF16` | ✅ | ✗ | ✅ | oMLX, LM Studio ¶ |
 | `GEMMA_4_E4B` | ✅ | ✅ | ✅ ※ | all |
 | `GEMMA_4_E4B_4BIT` | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
 | `GEMMA_4_E4B_8BIT` | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
-| `GEMMA_4_E4B_BF16` | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
 | `GEMMA_4_12B` | ✅ | ✅ | ✅ ※ | all |
 | `GEMMA_4_12B_4BIT` | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
 | `GEMMA_4_12B_8BIT` | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
-| `GEMMA_4_12B_BF16` | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
 | `GEMMA_4_26B` | ✅ | ✅ | ✅ ※ | all |
 | `GEMMA_4_26B_4BIT` | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
 | `GEMMA_4_26B_8BIT` | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
-| `GEMMA_4_26B_BF16` | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
 | `GEMMA_4_31B` | ✅ | ✅ | ✅ ※ | all |
 | `GEMMA_4_31B_4BIT` | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
 | `GEMMA_4_31B_8BIT` | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
-| `GEMMA_4_31B_BF16` | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
 | `NEMOTRON_CASCADE_2_30B` | ✅ | ✅ | ✗ | all |
 | `NEMOTRON_CASCADE_2_30B_4BIT` | ✅ | ✅ | ✗ | oMLX, LM Studio ¶ |
 | `NEMOTRON_CASCADE_2_30B_8BIT` | ✅ | ✅ | ✗ | oMLX, LM Studio ¶ |
-| `NEMOTRON_CASCADE_2_30B_BF16` | ✅ | ✅ | ✗ | oMLX, LM Studio ¶ |
-| `NEMOTRON_3_NANO_30B` | ✅ | ✅ | ✗ | all |
-| `NEMOTRON_3_NANO_30B_4BIT` | ✅ | ✅ | ✗ | oMLX, LM Studio ¶ |
-| `NEMOTRON_3_NANO_30B_8BIT` | ✅ | ✅ | ✗ | oMLX, LM Studio ¶ |
-| `NEMOTRON_3_NANO_30B_BF16` | ✅ | ✅ | ✗ | oMLX, LM Studio ¶ |
 | `NEMOTRON_3_5_LIGHTNING_30B` | ✅ | ✅ | ✗ | all |
 | `NEMOTRON_3_5_LIGHTNING_30B_4BIT` | ✅ | ✅ | ✗ | oMLX, LM Studio ¶ |
 | `NEMOTRON_3_5_LIGHTNING_30B_8BIT` | ✅ | ✅ | ✗ | oMLX, LM Studio ¶ |
-| `NEMOTRON_3_5_LIGHTNING_30B_BF16` | ✅ | ✅ | ✗ | oMLX, LM Studio ¶ |
 | `NEMOTRON_3_5_BOLT_E4B` | ✅ | ✅ | ✗ | all |
 | `NEMOTRON_3_5_BOLT_E4B_4BIT` | ✅ | ✅ | ✗ | oMLX, LM Studio ¶ |
 | `NEMOTRON_3_5_BOLT_E4B_8BIT` | ✅ | ✅ | ✗ | oMLX, LM Studio ¶ |
@@ -314,28 +245,23 @@ No `MUSE_GLIMMER_30B` here: llama-cpp-python runs the same llama.cpp engine as l
 | `GLM_4_7_FLASH_31B_Q4` | ✗ | ✅ | ✗ | all |
 | `GLM_4_7_FLASH_31B_Q4_4BIT` | ✗ | ✅ | ✗ | oMLX, LM Studio ¶ |
 | `GLM_4_7_FLASH_31B_Q4_8BIT` | ✗ | ✅ | ✗ | oMLX, LM Studio ¶ |
-| `GLM_4_7_FLASH_31B_Q4_BF16` | ✗ | ✅ | ✗ | oMLX, LM Studio ¶ |
 | `GPT_OSS_20B` | ✅ | ✅ | ✗ | all |
 | `GPT_OSS_20B_MXFP4_Q4` | ✅ | ✅ | ✗ | oMLX, LM Studio ¶ |
 | `GPT_OSS_20B_MXFP4_Q8` | ✅ | ✅ | ✗ | oMLX, LM Studio ¶ |
 | `INKLING_2_MINI` ◇ | ✅ | ✅ | ✅ ※ | Ollama, LM Studio, vLLM, SGLang |
-| `SMOLLM2_1_7B` | ✗ | ✗ | ✗ | all |
 | `MUSE_GLIMMER_30B` | ✅ | ✅ | ✅ | Ollama, vLLM, oMLX ‡ |
 | `MUSE_GLIMMER_30B_4BIT` | ✅ | ✅ | ✅ | oMLX ‡ ¶ |
 | `MUSE_GLIMMER_30B_8BIT` | ✅ | ✅ | ✅ | oMLX ‡ ¶ |
-| `MUSE_GLIMMER_30B_BF16` | ✅ | ✅ | ✅ | oMLX ‡ ¶ |
 | `QWEN_4_35B` ◆ | ✅ | ✅ | ✅ | Ollama, oMLX |
 | `QWEN_4_35B_4BIT` ◆ | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
 | `QWEN_4_35B_8BIT` ◆ | ✅ | ✅ | ✅ | oMLX, LM Studio ¶ |
 <!-- /generated -->
 
-¶ Every MLX-served model carries **per-quantization** members — each MLX quantization is a separate `mlx-community` repo (or, occasionally, an official publisher repo; see below), so each is a separate directory/key and therefore a separate id. Three families (Qwen 3.6 35B-A3B, Qwen 3.8 27B, Muse Glimmer 30B) additionally carry a *bare* member (`QWEN_3_6_35B`, `QWEN_3_8_27B`, `MUSE_GLIMMER_30B`): the quant-agnostic layout (one folder holding whichever quant was downloaded), the name shared with the Ollama catalogs. Every other MLX-served model below has **no bare oMLX/LM-Studio-MLX member** — mlx-community publishes no quant-agnostic full-precision folder for them (checked directly: the bare, unsuffixed repo segment 401s), so only `_4BIT` / `_8BIT` / `_BF16` (or the precision-specific suffix a model actually ships under; see below) are catalogued, for a machine holding one or several quants. Every id within an enum must stay distinct: two members sharing a `ModelSpec.id` silently become an enum **alias**, dropping the second from iteration and discarding its flags (guarded by `tests/test_model_catalog_consistency.py::test_no_silent_enum_aliases`). LM Studio's bare `QWEN_3_6_35B`/`QWEN_3_8_27B` members are the *GGUF* build (grouped into the "all" GGUF-server set above, not this MLX footnote) and no bf16 (impractical at 35B). Ollama needs no per-quant members at all: 0.19+ picks its MLX backend automatically on Apple Silicon behind an unchanged tag.
+¶ Every MLX-served model carries **per-quantization** members — each MLX quantization is a separate `mlx-community` repo (or, occasionally, an official publisher repo; see below), so each is a separate directory/key and therefore a separate id. Only `_4BIT` and `_8BIT` builds are catalogued: bf16 MLX weights are the largest downloads and rarely the practical choice on a Mac, and a bf16 folder stays reachable ad hoc (`omlx:<dir>;tools,thinking,vision`). Three families (Qwen 4 35B-A3B, Qwen 3.8 27B, Muse Glimmer 30B) additionally carry a *bare* oMLX member (`QWEN_4_35B`, `QWEN_3_8_27B`, `MUSE_GLIMMER_30B`): the quant-agnostic layout (one folder holding whichever quant was downloaded), the name shared with the Ollama catalogs. Every other MLX-served model below has **no bare oMLX/LM-Studio-MLX member** — mlx-community publishes no quant-agnostic full-precision folder for them (checked directly: the bare, unsuffixed repo segment 401s). Every id within an enum must stay distinct: two members sharing a `ModelSpec.id` silently become an enum **alias**, dropping the second from iteration and discarding its flags (guarded by `tests/test_model_catalog_consistency.py::test_no_silent_enum_aliases`). LM Studio's bare `QWEN_3_8_27B` member is the *GGUF* build (grouped into the "all" GGUF-server set above, not this MLX footnote). Ollama needs no per-quant members at all: 0.19+ picks its MLX backend automatically on Apple Silicon behind an unchanged tag.
 
-Several models ship under mlx-community naming that deviates from the plain `-4bit`/`-8bit`/`-bf16` convention, so their member suffixes follow the repo rather than the convention: `GPT_OSS_20B_MXFP4_Q4`/`_MXFP4_Q8` (gpt-oss ships natively quantized to mxfp4, so mlx-community's build is a Q4/Q8 requantization of that format, not a plain bit-width quantization; no bf16 exists), `PHI_4_MINI_3_8B_FP16` (the third precision is a distinctly-named `-mlx-fp16` build, not a plain bf16 repo), and `NEMOTRON_3_NANO_30B_4BIT`/`_8BIT`/`_BF16` (the confirmed matching trio carries an extra `-MLX-` infix and Titlecase quant token in the actual repo names, e.g. `NVIDIA-Nemotron-3-Nano-30B-A3B-MLX-4Bit`, though the member suffixes themselves stay the plain convention). Two models have fewer than three quantizations confirmed: `MAGISTRAL_SMALL_24B` ships only `_BF16` (a `4bit-DWQ` variant exists but DWQ is a distinct quantization method, out of scope for this plain-quant convention) and `MISTRAL_7B` ships only `_4BIT`/`_8BIT` (no bf16 build). `SMOLLM2_1_7B` has no MLX quant member at all: mlx-community publishes only its unquantized bare repo, no quantized build.
+`GPT_OSS_20B` ships under mlx-community naming that deviates from the plain `-4bit`/`-8bit` convention, so its member suffixes follow the repo: `GPT_OSS_20B_MXFP4_Q4`/`_MXFP4_Q8` (gpt-oss ships natively quantized to mxfp4, so mlx-community's build is a Q4/Q8 requantization of that format, not a plain bit-width quantization). `MAGISTRAL_SMALL_24B` has no MLX member: mlx-community's only plain-convention build is bf16 (a `4bit-DWQ` variant exists, but DWQ is a distinct quantization method).
 
 ‡ `MUSE_GLIMMER_30B` emits channel-scoped reasoning and ATEM-style XML tool calls instead of `<think>` tags and JSON, so a server needs dedicated parsers to surface either. Ollama parses both; vLLM does with `--tool-call-parser muse_glimmer --reasoning-parser muse_glimmer` (enable them together); and **oMLX** does as of **0.5.8.dev3**, which added Muse Glimmer with channel-scoped output parsing for ATEM tool calls. On oMLX, use an `mlx-community` checkpoint: oMLX's own `Jundot/Muse-Glimmer-30B-oQ4e` was quantized before the embedding-normalization fix and silently breaks tool calling (the model emits `<|eot|>` right after the reasoning block and never produces an `<atem:function_calls>` block, [jundot/omlx#2589](https://github.com/jundot/omlx/issues/2589)) — a stale-quantization bug, not a parser one. Still absent from the remaining server enums: SGLang support is only on a PR branch, and LM Studio's GGUF engine, llama-server, and llama-cpp all run the same llama.cpp engine, whose parsing of this format's channel-scoped reasoning and ATEM-style tool calls is undocumented, so entries there would mean guessing `tools`/`thinking`. (An `mlx-community` MLX build of the model does exist -- see the oMLX members above -- but LM Studio's GGUF path is a separate engine from its own MLX one, and the GGUF engine is what these three catalogs share.)
-
-† `GEMMA_3_12B` is marked `tools=✗` on the Ollama-backed server (`OllamaOpenAIModel`) — the in-process HuggingFace and native-Ollama clients have no tool-call parse format for Gemma 3 — but `tools=✅` everywhere else (vLLM, SGLang, HF Serve, llama-server, LM Studio, and oMLX, including the MLX quant members of all three), which parse Gemma 3 tool calls server-side. (`LLAMA_3_1_8B`/`LLAMA_3_2_3B` were formerly `tools=✗` on the Ollama/LM Studio builds; live testing confirmed reliable tool calling on current runtimes, so they are now `tools=✅` everywhere.)
 
 ※ Vision ✗ on the three GGUF-serving catalogs — `LlamaServerOpenAIModel`, `LMStudioOpenAIModel`, and (in its own table above) `LlamaCppModel` — despite ✅ here: none of the three loads an mmproj projector by default, so each overrides `vision=False` with that rationale rather than advertise a capability that fails at request time. The ✅ reflects the servers that do carry vision for this member: Ollama, vLLM, HF Serve, and SGLang (plus oMLX where noted). See `Wire(..., why=..., vision=False)` on the affected members and `tests/test_model_catalog_facts.py::test_gguf_catalogs_do_not_advertise_vision`.
 
@@ -366,7 +292,6 @@ Spec defaults are starting points: pass `num_inference_steps=`, `guidance_scale=
 | Enum member | Model id | Notes |
 |---|---|---|
 | `NANO_BANANA` | `gemini-2.5-flash-image` | GA channel. Aspect ratio via `aspect_ratio=` (e.g. `"1:1"`, `"16:9"`). |
-| `NANO_BANANA_PREVIEW` | `gemini-2.5-flash-image-preview` | Preview channel; kept for users who pinned it. |
 
 Short-name aliases like `"gemini:nano-banana"` resolve to the full model id at construction. Nano Banana's `generate_content` API returns one image per call; `num_images > 1` issues N requests.
 

@@ -102,22 +102,16 @@ class LlamaCppModel(Model):
     MINISTRAL_3_14B = Wire("ministral-3-14b")
     PHI_4_MINI_3_8B = Wire("phi-4-mini")
     PHI_4_14B = Wire("phi-4")
-    QWEN_3_4B = Wire("qwen3-4b")
     QWEN_3_8B = Wire("qwen3-8b")
-    QWEN_3_32B = Wire("qwen3-32b")
     # Qwen 3.5/3.6/3.8 are a unified vision-language family in the weights, but the default GGUF
     # path here loads no mmproj projector, so every member below overrides vision=False. See
     # _NO_MMPROJ above.
     QWEN_3_5_9B = Wire("qwen3.5-9b", why=_NO_MMPROJ, vision=False)
-    QWEN_3_6_27B = Wire("qwen3.6-27b", why=_NO_MMPROJ, vision=False)
-    QWEN_3_6_35B = Wire("qwen3.6-35b-a3b", why=_NO_MMPROJ, vision=False)
     # thinking_levels=True on every Qwen 3.8 member: verified against the model's own
     # chat_template.jinja, which validates reasoning_effort against {xhigh, medium, low}. See
     # providers/hf/text.py for the full note.
     QWEN_3_8_27B = Wire("qwen3.8-27b", why=_NO_MMPROJ, vision=False)
-    DEEPSEEK_R1_7B = Wire("deepseek-r1-7b")
     DEEPSEEK_R1_8B = Wire("deepseek-r1-8b")
-    GEMMA_3_12B = Wire("gemma-3-12b", why=_NO_MMPROJ, vision=False)
     # thinking=True matches every other Gemma 4 catalog entry; llama-cpp surfaces reasoning
     # via the shared <think> parser (same as QWEN_3_8B above). vision is overridden False on all
     # four for the same mmproj reason. Gemma 4 E4B/12B support audio natively, but llama-cpp has
@@ -127,7 +121,6 @@ class LlamaCppModel(Model):
     GEMMA_4_26B = Wire("gemma-4-26b-a4b", why=_NO_MMPROJ, vision=False)
     GEMMA_4_31B = Wire("gemma-4-31b", why=_NO_MMPROJ, vision=False)
     NEMOTRON_CASCADE_2_30B = Wire("nemotron-cascade-2-30b-a3b")
-    NEMOTRON_3_NANO_30B = Wire("nemotron-3-nano-30b-a3b")
     NEMOTRON_3_5_LIGHTNING_30B = Wire("nemotron-3.5-lightning-30b-a3b")
     NEMOTRON_3_5_BOLT_E4B = Wire("nemotron-3.5-bolt-e4b")
     NEMOTRON_3_5_BOLT_74B = Wire("nemotron-3.5-bolt-74b-a9b", why=_NO_MMPROJ, vision=False)
@@ -136,7 +129,6 @@ class LlamaCppModel(Model):
     # weights limitation, not a serving-path one, so no tools=True override here either.
     GLM_4_7_FLASH_31B_Q4 = Wire("glm-4.7-flash-q4")
     GPT_OSS_20B = Wire("gpt-oss-20b")
-    SMOLLM2_1_7B = Wire("smollm2-1.7b")
     # No MUSE_GLIMMER_30B here: llama-cpp-python runs the same llama.cpp engine as llama-server
     # and LM Studio, whose catalogs document why the model is omitted (undocumented parsing of
     # its channel-scoped reasoning and ATEM-style XML tool calls on this engine -- see

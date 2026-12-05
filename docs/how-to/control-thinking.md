@@ -47,12 +47,9 @@ The asymmetry is deliberate: this rule is what lets one call site serve a mixed 
 without a model-specific branch. `thinking=False` on a model that has no reasoning to disable is
 the one case that is silent rather than warned, because the statement is already true.
 
-`thinking=False` is a no-op (warned, not applied) against **every** Gemini thinking model today,
-since AIMU has no wire mechanism yet for Gemini's off-request over the OpenAI-compatible endpoint
-it uses (see the table below). `GEMINI_2_5_PRO` carries an additional, stronger fact on top of
-that gap: Google's own API will not let this specific model disable reasoning at all
-(`thinking_optional=False`), so even a future fix to AIMU's mechanism gap would not change its
-behavior. Either way, the call proceeds at full reasoning effort. If you need to confirm what
+`thinking=False` is a no-op (warned, not applied) against **every** Gemini model: Google's API
+will not let Gemini 3 or Gemini 4 models disable reasoning at all, so each declares
+`thinking_optional=False`. The call proceeds at the model's default reasoning effort. If you need to confirm what
 actually happened, check `client.last_usage` after the call; the reasoning tokens are billed even
 though the caller asked to skip them.
 
@@ -64,21 +61,18 @@ though the caller asked to skip them.
 | OpenAI-compat local servers (vLLM, SGLang, LM Studio, Ollama-OpenAI, oMLX, HF-Serve, llama-server) | `extra_body={"chat_template_kwargs": {"enable_thinking": False}}` | `reasoning_effort`, with `"high"` sent as Qwen's own `"xhigh"` |
 | HuggingFace (in-process) | `enable_thinking=False` template kwarg | `reasoning_effort` template kwarg |
 | Anthropic | `{"type": "disabled"}` on every model but Haiku 4.5, which omits the parameter | `output_config.effort` everywhere but Haiku 4.5, which takes `budget_tokens` (low 2048, medium 8000, high 16000) |
-| llama.cpp, OpenAI cloud, Gemini | nothing emitted | nothing emitted |
+| Gemini | nothing emitted (reasoning cannot be disabled) | `reasoning_effort`, in each model's own vocabulary; `"high"` is sent as `"xhigh"` on Gemini 4 Neon and Hydrogen |
+| llama.cpp, OpenAI cloud | nothing emitted | nothing emitted |
 
 **Among the providers that share Qwen's effort vocabulary** (Ollama, the OpenAI-compatible family,
 HuggingFace), only Qwen 3.8 declares effort-level support today; every other model on those
 providers accepts on/off (`True`/`False`) but treats a level as advisory (see above). Anthropic is
 a separate case: every `AnthropicModel` member declares effort-level support too, mapped to
 `output_config.effort`, or on Haiku 4.5 to `budget_tokens` (see the two Anthropic sections below).
-The last table row is a scope boundary rather than an absolute limitation for two of its
-three providers: OpenAI's o-series models never declare `thinking=True` in AIMU's catalog, so
-there is nothing to control on that path, and Google's OpenAI-compatible endpoint for Gemini does
-in fact document a `reasoning_effort` field (its vocabulary is `minimal`/`low`/`medium`/`high`,
-plus `none` to disable reasoning on `gemini-2.5-flash`). AIMU does not emit it yet because that
-vocabulary does not include the `"xhigh"` value the shared Qwen mapping sends for `"high"`, and
-doing this correctly needs a second, Gemini-specific effort vocabulary, which is a deferred
-follow-up. `llama.cpp` has no mechanism at all on either axis.
+Every `GeminiModel` member declares its own thinking levels as `effort_levels`, so a level is
+sent as `reasoning_effort` without passing through Qwen's vocabulary. The last table row is a scope
+boundary for OpenAI: none of its catalogued models reasons, so there is nothing to control on
+that path. `llama.cpp` has no mechanism at all on either axis.
 
 ## Anthropic: exact token budgets (Haiku 4.5 only)
 

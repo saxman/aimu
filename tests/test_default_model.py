@@ -367,9 +367,9 @@ def _fake_openai_serving(*ids):
 
 @pytest.mark.skipif(not aimu.models.HAS_OPENAI_COMPAT, reason="openai-compat providers not installed")
 def test_omlx_id_discovered_and_not_claimed_by_vllm(monkeypatch):
-    monkeypatch.setitem(sys.modules, "openai", _fake_openai_serving("Qwen3.6-35B-A3B-4bit"))
+    monkeypatch.setitem(sys.modules, "openai", _fake_openai_serving("Qwen4-35B-A3B-4bit"))
     found = {(type(m).__name__, m.name) for m in _defaults._openai_compat_members()}
-    assert ("OMLXOpenAIModel", "QWEN_3_6_35B_4BIT") in found
+    assert ("OMLXOpenAIModel", "QWEN_4_35B_4BIT") in found
     # An oMLX directory name is not a HuggingFace repo path, so the vLLM/HF-Serve probes on the
     # same port match nothing.
     assert not any(enum_name in ("VLLMOpenAIModel", "HFOpenAIModel") for enum_name, _ in found)

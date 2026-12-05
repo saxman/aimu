@@ -139,10 +139,10 @@ print("turns in history:", len([m for m in client.messages if m["role"] == "user
 Passing `audio=` to a non-audio model raises `ValueError` up front, before any API call.
 
 ```{python}
-from aimu.models.providers.openai.text import OpenAIModel
+from aimu.models.providers.anthropic import AnthropicModel
 
-# o4-mini has supports_audio=False.
-non_audio_client = ModelClient(OpenAIModel.O4_MINI)
+# Claude models have supports_audio=False.
+non_audio_client = ModelClient(AnthropicModel.CLAUDE_HAIKU_4_5)
 try:
     non_audio_client.chat("Transcribe this.", audio=[audio_bytes])
 except ValueError as e:
@@ -175,7 +175,7 @@ Gemini 2.x uses Google's OpenAI-compatible endpoint, so `input_audio` blocks pas
 ```{python}
 from aimu.models.providers.gemini.text import GeminiModel
 
-gemini_client = ModelClient(GeminiModel.GEMINI_2_5_FLASH)
+gemini_client = ModelClient(GeminiModel.GEMINI_3_8_FLASH)
 response = gemini_client.generate("Describe this audio clip.", audio=[str(audio_path)])
 print(response)
 ```

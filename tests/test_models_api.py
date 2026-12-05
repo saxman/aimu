@@ -1885,4 +1885,3 @@ def test_hf_load_profile_routes_nemotron_3_5_by_architecture():
     assert _load_profile(HuggingFaceModel.NEMOTRON_3_5_BOLT_74B) == "nemotron-omni"
     assert _load_profile(HuggingFaceModel.NEMOTRON_3_5_SUPER_120B) == "nemotron-omni"
     assert _load_profile(HuggingFaceModel.NEMOTRON_3_5_LIGHTNING_30B) == "causal-lm"
-    assert _load_profile(HuggingFaceModel.NEMOTRON_3_NANO_30B) == "causal-lm"

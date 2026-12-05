@@ -7,7 +7,7 @@ endpoint (Ollama, LM Studio, vLLM, HF-Serve, llama-server, SGLang, oMLX).
 
 The cloud-brand providers that also use this protocol live in their own provider
 subpackages, since they have multiple modalities and first-class identities:
-``aimu.models.providers.openai`` (GPT/o-series + TTS) and
+``aimu.models.providers.openai`` (GPT + TTS) and
 ``aimu.models.providers.gemini`` (text + image).
 """
 
@@ -546,8 +546,8 @@ class OllamaOpenAIModel(Model):
     # Alibaba
     # Qwen 3.5/3.6/3.8/4 are a unified vision-language family (vision is built into the base
     # weights, not a separate -VL variant); the Ollama tag serves image input over the
-    # OpenAI-compat endpoint too. (Qwen3 32B/8B/4B below are the older text-only generation and
-    # stay vision=False.)
+    # OpenAI-compat endpoint too. (Qwen3 8B below is the older text-only generation and stays
+    # vision=False.)
     #
     # Note the name spacing: QWEN_3_8_27B is Qwen *3.8* at 27B, while QWEN_3_8B further down is
     # Qwen *3* at 8B. Both follow the catalog's "version parts, then size" scheme.
@@ -556,25 +556,19 @@ class OllamaOpenAIModel(Model):
     # thinking_levels=True: Qwen 3.8's chat template accepts a reasoning_effort kwarg (see
     # aimu/models/providers/hf/text.py for the verification).
     QWEN_3_8_27B = Wire("qwen3.8:27b", structured_output=True)
-    # On Apple Silicon, Ollama 0.19+ runs qwen3.6 tags on its MLX backend automatically; that's
+    # On Apple Silicon, Ollama 0.19+ runs Qwen tags on its MLX backend automatically; that's
     # transparent to this client (the tag is unchanged), so there is nothing MLX-specific to
     # declare here.
-    QWEN_3_6_35B = Wire("qwen3.6:35b", structured_output=True)
-    QWEN_3_6_27B = Wire("qwen3.6:27b", structured_output=True)
     QWEN_3_5_9B = Wire("qwen3.5:9b", structured_output=True)
-    QWEN_3_32B = Wire("qwen3:32b", structured_output=True)
     QWEN_3_8B = Wire("qwen3:8b", structured_output=True)
-    QWEN_3_4B = Wire("qwen3:4b", structured_output=True)
     # Google: these weights support audio; add audio=True once Ollama API exposes audio input
     # (the native OllamaModel catalog omits it for the same reason).
     GEMMA_4_E4B = Wire("gemma4:e4b", structured_output=True)
     GEMMA_4_12B = Wire("gemma4:12b", structured_output=True)
     GEMMA_4_26B = Wire("gemma4:26b", structured_output=True)
     GEMMA_4_31B = Wire("gemma4:31b", structured_output=True)
-    GEMMA_3_12B = Wire("gemma3:12b", structured_output=True)
     # NVIDIA
     NEMOTRON_CASCADE_2_30B = Wire("nemotron-cascade-2:30b", structured_output=True)
-    NEMOTRON_3_NANO_30B = Wire("nemotron-3-nano:30b", structured_output=True)
     NEMOTRON_3_5_LIGHTNING_30B = Wire("nemotron-3.5-lightning:30b", structured_output=True)
     NEMOTRON_3_5_BOLT_E4B = Wire("nemotron-3.5-bolt:e4b", structured_output=True)
     NEMOTRON_3_5_BOLT_74B = Wire("nemotron-3.5-bolt:74b-a9b", structured_output=True)
@@ -594,8 +588,6 @@ class OllamaOpenAIModel(Model):
     PHI_4_14B = Wire("phi4:14b", structured_output=True)
     # DeepSeek
     DEEPSEEK_R1_8B = Wire("deepseek-r1:8b", structured_output=True)
-    # HuggingFace: tool call responses don't always look correct
-    SMOLLM2_1_7B = Wire("smollm2:1.7b", structured_output=True)
     # Meta: Muse Glimmer is a vision-language model whose perception encoder ships in the same
     # weights. It emits channel-scoped reasoning and ATEM-style XML tool calls, which Ollama
     # parses server-side, so reasoning arrives here as reasoning_content and tool calls in the
@@ -649,24 +641,6 @@ _NO_MMPROJ = (
     "pass images that fail at request time"
 )
 
-# Shared by GEMMA_3_12B's bare (GGUF) entry on both GGUF-serving catalogs below (LM Studio and
-# llama-server): combines the tools=True rationale (OpenAI-compat servers parse tool calls
-# server-side) with the vision=False rationale above (_NO_MMPROJ), since a GGUF Gemma 3 12B
-# member overrides both. Previously duplicated verbatim on each catalog; extracted here so the
-# two copies cannot drift.
-_GEMMA_3_12B_GGUF_WHY = (
-    "tools=True: OpenAI-compat servers parse tool calls server-side; the in-process HF and "
-    "native Ollama paths have no tool-parse format assigned for Gemma 3. vision=False: " + _NO_MMPROJ
-)
-
-# Shared by every MLX-served GEMMA_3_12B quantization (oMLX and LM Studio's MLX entries further
-# down): same tools rationale as above, but MLX serves vision directly (no mmproj limitation),
-# so only tools is overridden -- vision stays at MODEL_FACTS' intrinsic True.
-_GEMMA_3_12B_TOOLS_WHY = (
-    "OpenAI-compat servers parse tool calls server-side; the in-process HF and native Ollama "
-    "paths have no tool-parse format assigned for Gemma 3"
-)
-
 
 LMSTUDIO_BASE_URL = "http://localhost:1234/v1"
 
@@ -680,31 +654,22 @@ class LMStudioOpenAIModel(Model):
     MISTRAL_7B = Wire("mistral-7b-instruct-v0.3")
     PHI_4_MINI_3_8B = Wire("phi-4-mini-instruct")
     PHI_4_14B = Wire("phi-4")
-    QWEN_3_4B = Wire("qwen3-4b")
     QWEN_3_8B = Wire("qwen3-8b")
-    QWEN_3_32B = Wire("qwen3-32b")
     # Qwen 3.5/3.6/3.8 are a unified vision-language family in the weights (image input is built
     # into the base model, not a separate -VL variant), but LM Studio's GGUF path loads no mmproj
     # projector by default, so every bare (GGUF) member below overrides vision=False. See
     # _NO_MMPROJ above and the MLX quant siblings further down, which stay vision=True.
     QWEN_3_5_9B = Wire("qwen3.5-9b", why=_NO_MMPROJ, vision=False)
-    QWEN_3_6_27B = Wire("qwen3.6-27b", why=_NO_MMPROJ, vision=False)
-    # Bare GGUF build of Qwen 3.6 35B-A3B, distinct from the MLX-quantized _4BIT/_8BIT members
-    # below: a quant-free LM Studio key resolves to the GGUF build, those quant-suffixed keys to
-    # an mlx-community download.
-    QWEN_3_6_35B = Wire("qwen3.6-35b-a3b", why=_NO_MMPROJ, vision=False)
     # LM Studio ships an MLX engine alongside llama.cpp and picks it automatically for MLX weights
     # on Apple Silicon. The loaded-model key derives from the downloaded repo, so an mlx-community
     # download keeps its quant suffix -- unlike the GGUF entries above, whose keys are quant-free.
     # Member names match OMLXOpenAIModel's so the cross-provider consistency guard covers the pair.
-    # Qwen 3.6 35B-A3B is a unified vision-language MoE (matching OllamaModel.QWEN_3_6_35B); MLX
-    # inference is a separate path from the GGUF one this catalog's vision override targets, so
-    # these quant-suffixed members are left vision=True (Task 11's business, not this one's). No
-    # bf16 -- a 35B unquantized is impractical here.
-    QWEN_3_6_35B_4BIT = Wire("qwen3.6-35b-a3b-4bit")
-    QWEN_3_6_35B_8BIT = Wire("qwen3.6-35b-a3b-8bit")
-    # Qwen 4 35B-A3B: MLX quants only (mlx-community/Qwen4-35B-A3B-4bit / -8bit), keyed the same
-    # way as the 3.6 quants above. No bare GGUF member: no official GGUF filename yet.
+    # MLX inference is a separate path from the GGUF one this catalog's vision override targets,
+    # so the quant-suffixed members stay vision=True. Only 4bit and 8bit builds are catalogued:
+    # bf16 MLX weights are the largest downloads and rarely the practical choice on a Mac; name
+    # one with the ad-hoc `lmstudio:<key>;flags` form.
+    # Qwen 4 35B-A3B: MLX quants only (mlx-community/Qwen4-35B-A3B-4bit / -8bit). No bare GGUF
+    # member: no official GGUF filename yet.
     QWEN_4_35B_4BIT = Wire("qwen4-35b-a3b-4bit")
     QWEN_4_35B_8BIT = Wire("qwen4-35b-a3b-8bit")
     # Bare GGUF build of Qwen 3.8 27B, distinct from the MLX-quantized _4BIT/_8BIT members below.
@@ -713,9 +678,7 @@ class LMStudioOpenAIModel(Model):
     # providers/hf/text.py for the full note.
     QWEN_3_8_27B = Wire("qwen3.8-27b", why=_NO_MMPROJ, vision=False)
     # Qwen 3.8 27B is dense rather than MoE, but the MLX story is identical: quant-suffixed keys
-    # from an mlx-community download, no bare member here (the bare GGUF build is catalogued
-    # above, separately from these MLX quants). At 27B dense, bf16 is impractical here too, so
-    # only the two practical quants are listed.
+    # from an mlx-community download, catalogued separately from the bare GGUF build above.
     QWEN_3_8_27B_4BIT = Wire("qwen3.8-27b-4bit")
     QWEN_3_8_27B_8BIT = Wire("qwen3.8-27b-8bit")
     # No MUSE_GLIMMER_30B here: an mlx-community MLX build does exist (see OMLXOpenAIModel's
@@ -725,7 +688,6 @@ class LMStudioOpenAIModel(Model):
     # tools/thinking on the GGUF path. See OMLXOpenAIModel for the MLX path that does parse them.
     # (The same reasoning excludes it from LlamaServerOpenAIModel and LlamaCppModel: both run the
     # same llama.cpp-derived engine as LM Studio's GGUF path.)
-    DEEPSEEK_R1_7B = Wire("deepseek-r1-distill-qwen-7b")
     DEEPSEEK_R1_8B = Wire("deepseek-r1-8b")
     # Zhipu AI: doesn't use tools reliably (matches OllamaModel's own note); this is an intrinsic
     # weights limitation, not a serving-path one, so no tools=True override here either.
@@ -735,19 +697,12 @@ class LMStudioOpenAIModel(Model):
     MAGISTRAL_SMALL_24B = Wire("magistral-small-24b")
     MINISTRAL_3_14B = Wire("ministral-3-14b")
     NEMOTRON_CASCADE_2_30B = Wire("nemotron-cascade-2-30b-a3b")
-    NEMOTRON_3_NANO_30B = Wire("nemotron-3-nano-30b-a3b")
     # lmstudio-community publishes a GGUF build of each; keys follow the quant-free GGUF
     # convention above.
     NEMOTRON_3_5_LIGHTNING_30B = Wire("nemotron-3.5-lightning-30b-a3b")
     NEMOTRON_3_5_BOLT_E4B = Wire("nemotron-3.5-bolt-e4b")
     NEMOTRON_3_5_BOLT_74B = Wire("nemotron-3.5-bolt-74b-a9b", why=_NO_MMPROJ, vision=False)
     NEMOTRON_3_5_SUPER_120B = Wire("nemotron-3.5-super-vl-120b-a12b", why=_NO_MMPROJ, vision=False)
-    SMOLLM2_1_7B = Wire("smollm2-1.7b-instruct")
-    # OpenAI-compat servers (LM Studio included) parse tool calls server-side; the in-process HF
-    # and native Ollama paths have no tool-parse format assigned for Gemma 3 (same override as
-    # HFOpenAIModel/LlamaServerOpenAIModel/SGLangOpenAIModel/VLLMOpenAIModel). vision=False for the
-    # same mmproj reason as every other member above.
-    GEMMA_3_12B = Wire("gemma-3-12b-it", why=_GEMMA_3_12B_GGUF_WHY, tools=True, vision=False)
     # Gemma 4 E4B/12B support audio natively, but LM Studio has no audio-input path (image-only);
     # leave audio=False. All four also override vision=False: see _NO_MMPROJ above.
     GEMMA_4_E4B = Wire("gemma-4-e4b-it", why=_NO_MMPROJ, vision=False)
@@ -763,49 +718,26 @@ class LMStudioOpenAIModel(Model):
     # LM Studio derives its loaded-model key from the downloaded repo name, case-folded.
     #
     # Alibaba (Qwen)
-    QWEN_3_32B_4BIT = Wire("qwen3-32b-4bit")
-    QWEN_3_32B_8BIT = Wire("qwen3-32b-8bit")
-    QWEN_3_32B_BF16 = Wire("qwen3-32b-bf16")
-    QWEN_3_4B_4BIT = Wire("qwen3-4b-4bit")
-    QWEN_3_4B_8BIT = Wire("qwen3-4b-8bit")
-    QWEN_3_4B_BF16 = Wire("qwen3-4b-bf16")
     QWEN_3_8B_4BIT = Wire("qwen3-8b-4bit")
     QWEN_3_8B_8BIT = Wire("qwen3-8b-8bit")
-    QWEN_3_8B_BF16 = Wire("qwen3-8b-bf16")
     QWEN_3_5_9B_4BIT = Wire("qwen3.5-9b-4bit")
     QWEN_3_5_9B_8BIT = Wire("qwen3.5-9b-8bit")
-    QWEN_3_5_9B_BF16 = Wire("qwen3.5-9b-bf16")
-    QWEN_3_6_27B_4BIT = Wire("qwen3.6-27b-4bit")
-    QWEN_3_6_27B_8BIT = Wire("qwen3.6-27b-8bit")
-    QWEN_3_6_27B_BF16 = Wire("qwen3.6-27b-bf16")
     # DeepSeek
-    DEEPSEEK_R1_7B_4BIT = Wire("deepseek-r1-distill-qwen-7b-4bit")
-    DEEPSEEK_R1_7B_8BIT = Wire("deepseek-r1-distill-qwen-7b-8bit")
-    DEEPSEEK_R1_7B_BF16 = Wire("deepseek-r1-distill-qwen-7b-bf16")
     DEEPSEEK_R1_8B_4BIT = Wire("deepseek-r1-distill-llama-8b-4bit")
     DEEPSEEK_R1_8B_8BIT = Wire("deepseek-r1-distill-llama-8b-8bit")
-    DEEPSEEK_R1_8B_BF16 = Wire("deepseek-r1-distill-llama-8b-bf16")
     # Google. Vision stays True (no override) for these MLX quants: unlike the bare GGUF members
     # above, LM Studio's MLX engine serves vision with no mmproj projector to load.
-    GEMMA_3_12B_4BIT = Wire("gemma-3-12b-it-4bit", why=_GEMMA_3_12B_TOOLS_WHY, tools=True)
-    GEMMA_3_12B_8BIT = Wire("gemma-3-12b-it-8bit", why=_GEMMA_3_12B_TOOLS_WHY, tools=True)
-    GEMMA_3_12B_BF16 = Wire("gemma-3-12b-it-bf16", why=_GEMMA_3_12B_TOOLS_WHY, tools=True)
     GEMMA_4_E4B_4BIT = Wire("gemma-4-e4b-it-4bit")
     GEMMA_4_E4B_8BIT = Wire("gemma-4-e4b-it-8bit")
-    GEMMA_4_E4B_BF16 = Wire("gemma-4-e4b-it-bf16")
     GEMMA_4_12B_4BIT = Wire("gemma-4-12b-it-4bit")
     GEMMA_4_12B_8BIT = Wire("gemma-4-12b-it-8bit")
-    GEMMA_4_12B_BF16 = Wire("gemma-4-12b-it-bf16")
     GEMMA_4_26B_4BIT = Wire("gemma-4-26b-a4b-it-4bit")
     GEMMA_4_26B_8BIT = Wire("gemma-4-26b-a4b-it-8bit")
-    GEMMA_4_26B_BF16 = Wire("gemma-4-26b-a4b-it-bf16")
     GEMMA_4_31B_4BIT = Wire("gemma-4-31b-it-4bit")
     GEMMA_4_31B_8BIT = Wire("gemma-4-31b-it-8bit")
-    GEMMA_4_31B_BF16 = Wire("gemma-4-31b-it-bf16")
     # Zhipu
     GLM_4_7_FLASH_31B_Q4_4BIT = Wire("glm-4.7-flash-4bit")
     GLM_4_7_FLASH_31B_Q4_8BIT = Wire("glm-4.7-flash-8bit")
-    GLM_4_7_FLASH_31B_Q4_BF16 = Wire("glm-4.7-flash-bf16")
     # OpenAI (open-weight). See OMLXOpenAIModel's comment: gpt-oss ships natively quantized to
     # mxfp4, so mlx-community's build is a Q4/Q8 requantization of that format, not a plain
     # 4bit/8bit build; no bf16 exists.
@@ -814,46 +746,28 @@ class LMStudioOpenAIModel(Model):
     # Meta
     LLAMA_3_2_3B_4BIT = Wire("llama-3.2-3b-instruct-4bit")
     LLAMA_3_2_3B_8BIT = Wire("llama-3.2-3b-instruct-8bit")
-    LLAMA_3_2_3B_BF16 = Wire("llama-3.2-3b-instruct-bf16")
-    # See OMLXOpenAIModel's comment: the confirmed matching trio uses mlx-community's
+    # See OMLXOpenAIModel's comment: the matching builds use mlx-community's
     # "Meta-Llama-3.1-..." naming, not "Llama-3.1-...".
     LLAMA_3_1_8B_4BIT = Wire("meta-llama-3.1-8b-instruct-4bit")
     LLAMA_3_1_8B_8BIT = Wire("meta-llama-3.1-8b-instruct-8bit")
-    LLAMA_3_1_8B_BF16 = Wire("meta-llama-3.1-8b-instruct-bf16")
-    # Mistral. Only bf16 confirmed for Magistral (see OMLXOpenAIModel's comment); only 4bit/8bit
-    # for Mistral 7B (no bf16 build).
-    MAGISTRAL_SMALL_24B_BF16 = Wire("magistral-small-2506-bf16")
+    # Mistral. No Magistral here: see OMLXOpenAIModel's comment.
     MINISTRAL_3_14B_4BIT = Wire("ministral-3-14b-instruct-2512-4bit")
     MINISTRAL_3_14B_8BIT = Wire("ministral-3-14b-instruct-2512-8bit")
-    MINISTRAL_3_14B_BF16 = Wire("ministral-3-14b-instruct-2512-bf16")
     MISTRAL_7B_4BIT = Wire("mistral-7b-instruct-v0.3-4bit")
     MISTRAL_7B_8BIT = Wire("mistral-7b-instruct-v0.3-8bit")
     # NVIDIA
     NEMOTRON_CASCADE_2_30B_4BIT = Wire("nemotron-cascade-2-30b-a3b-4bit")
     NEMOTRON_CASCADE_2_30B_8BIT = Wire("nemotron-cascade-2-30b-a3b-8bit")
-    NEMOTRON_CASCADE_2_30B_BF16 = Wire("nemotron-cascade-2-30b-a3b-bf16")
-    # See OMLXOpenAIModel's comment: the confirmed matching trio carries an extra "-mlx-" infix.
-    NEMOTRON_3_NANO_30B_4BIT = Wire("nvidia-nemotron-3-nano-30b-a3b-mlx-4bit")
-    NEMOTRON_3_NANO_30B_8BIT = Wire("nvidia-nemotron-3-nano-30b-a3b-mlx-8bit")
-    NEMOTRON_3_NANO_30B_BF16 = Wire("nvidia-nemotron-3-nano-30b-a3b-mlx-bf16")
-    # mlx-community's plain trio, unlike Nano's above, carries no "-mlx-" infix.
     NEMOTRON_3_5_LIGHTNING_30B_4BIT = Wire("nvidia-nemotron-3.5-lightning-30b-a3b-4bit")
     NEMOTRON_3_5_LIGHTNING_30B_8BIT = Wire("nvidia-nemotron-3.5-lightning-30b-a3b-8bit")
-    NEMOTRON_3_5_LIGHTNING_30B_BF16 = Wire("nvidia-nemotron-3.5-lightning-30b-a3b-bf16")
     # lmstudio-community's MLX builds (mlx-community has only an OptiQ 4bit); no bf16.
     NEMOTRON_3_5_BOLT_E4B_4BIT = Wire("nvidia-nemotron-3.5-bolt-e4b-mlx-4bit")
     NEMOTRON_3_5_BOLT_E4B_8BIT = Wire("nvidia-nemotron-3.5-bolt-e4b-mlx-8bit")
     # Microsoft
     PHI_4_14B_4BIT = Wire("phi-4-4bit")
     PHI_4_14B_8BIT = Wire("phi-4-8bit")
-    PHI_4_14B_BF16 = Wire("phi-4-bf16")
-    # See OMLXOpenAIModel's comment: the third precision is a distinctly-named "-mlx-fp16"
-    # build, not a plain bf16 repo.
     PHI_4_MINI_3_8B_4BIT = Wire("phi-4-mini-instruct-4bit")
     PHI_4_MINI_3_8B_8BIT = Wire("phi-4-mini-instruct-8bit")
-    PHI_4_MINI_3_8B_FP16 = Wire("phi-4-mini-instruct-mlx-fp16")
-    # No SMOLLM2_1_7B here either: no quantized mlx-community build exists (see
-    # OMLXOpenAIModel's comment).
 
 
 class LMStudioOpenAIClient(OpenAICompatClient):
@@ -895,24 +809,13 @@ class VLLMOpenAIModel(Model):
     PHI_4_14B = Wire("microsoft/phi-4")
     # Alibaba. Qwen 3.5/3.6/3.8 are a unified vision-language family: vision is built into the
     # base weights rather than shipped as a separate -VL variant, so this server serves image
-    # input directly from the plain repo. (Qwen3 32B/8B/4B below are the older text-only
-    # generation and stay vision=False.)
-    QWEN_3_4B = Wire("Qwen/Qwen3-4B")
+    # input directly from the plain repo. (Qwen3 8B below is the older text-only
+    # generation and stays vision=False.)
     QWEN_3_8B = Wire("Qwen/Qwen3-8B")
-    QWEN_3_32B = Wire("Qwen/Qwen3-32B")
     QWEN_3_5_9B = Wire("Qwen/Qwen3.5-9B")
-    QWEN_3_6_27B = Wire("Qwen/Qwen3.6-27B")
-    QWEN_3_6_35B = Wire("Qwen/Qwen3.6-35B-A3B")
     QWEN_3_8_27B = Wire("Qwen/Qwen3.8-27B")
     # DeepSeek
-    DEEPSEEK_R1_7B = Wire("deepseek-ai/DeepSeek-R1-Distill-Qwen-7B")
     DEEPSEEK_R1_8B = Wire("deepseek-ai/DeepSeek-R1-Distill-Llama-8B")
-    GEMMA_3_12B = Wire(
-        "google/gemma-3-12b-it",
-        why="OpenAI-compat servers parse tool calls server-side; the in-process HF and native "
-        "Ollama paths have no tool-parse format assigned for Gemma 3",
-        tools=True,
-    )
     GEMMA_4_E4B = Wire("google/gemma-4-E4B-it")
     GEMMA_4_12B = Wire("google/gemma-4-12b-it")
     GEMMA_4_26B = Wire("google/gemma-4-26B-A4B-it")
@@ -921,11 +824,8 @@ class VLLMOpenAIModel(Model):
     # unverified against these weights, so leave audio=False until confirmed. (26B/31B: no native audio.)
     # NVIDIA
     NEMOTRON_CASCADE_2_30B = Wire("nvidia/Nemotron-Cascade-2-30B-A3B")
-    # NVIDIA publishes no un-suffixed NVIDIA-Nemotron-3-Nano-30B-A3B repo (confirmed 401 on that
-    # path); only precision-suffixed repos exist. Use the -BF16 reference checkpoint id verbatim
-    # -- there is no shorter form to fall back to. Distinct from the multimodal
-    # Nemotron-3-Nano-Omni-30B-A3B-Reasoning line, which is a different model.
-    NEMOTRON_3_NANO_30B = Wire("nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16")
+    # NVIDIA's Nemotron 3.5 repo ids carry a precision suffix; these name the -BF16 reference
+    # checkpoints, like the HuggingFace catalog's entries for the same models.
     NEMOTRON_3_5_LIGHTNING_30B = Wire("nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16")
     NEMOTRON_3_5_BOLT_E4B = Wire("nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16")
     NEMOTRON_3_5_BOLT_74B = Wire("nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16")
@@ -943,8 +843,6 @@ class VLLMOpenAIModel(Model):
     # parser; vLLM ships `inkling` tool/reasoning parsers for first-gen Inkling. Not in
     # HFOpenAIModel: its `inkling2_loop` architecture is not in transformers (5.19).
     INKLING_2_MINI = Wire("thinkingmachines/Inkling-2-Mini")
-    # HuggingFace: tool call responses don't always look correct (matches OllamaModel's note)
-    SMOLLM2_1_7B = Wire("HuggingFaceTB/SmolLM2-1.7B-Instruct")
     # Muse Glimmer emits channel-scoped reasoning and ATEM-style XML tool calls instead of
     # <think> tags and JSON, so serving it needs vLLM's dedicated parsers, which must be
     # enabled together (they key off the same framing):
@@ -990,24 +888,13 @@ class HFOpenAIModel(Model):
     PHI_4_14B = Wire("microsoft/phi-4")
     # Alibaba. Qwen 3.5/3.6/3.8 are a unified vision-language family: vision is built into the
     # base weights rather than shipped as a separate -VL variant, so this server serves image
-    # input directly from the plain repo. (Qwen3 32B/8B/4B below are the older text-only
-    # generation and stay vision=False.)
-    QWEN_3_4B = Wire("Qwen/Qwen3-4B")
+    # input directly from the plain repo. (Qwen3 8B below is the older text-only
+    # generation and stays vision=False.)
     QWEN_3_8B = Wire("Qwen/Qwen3-8B")
-    QWEN_3_32B = Wire("Qwen/Qwen3-32B")
     QWEN_3_5_9B = Wire("Qwen/Qwen3.5-9B")
-    QWEN_3_6_27B = Wire("Qwen/Qwen3.6-27B")
-    QWEN_3_6_35B = Wire("Qwen/Qwen3.6-35B-A3B")
     QWEN_3_8_27B = Wire("Qwen/Qwen3.8-27B")
     # DeepSeek
-    DEEPSEEK_R1_7B = Wire("deepseek-ai/DeepSeek-R1-Distill-Qwen-7B")
     DEEPSEEK_R1_8B = Wire("deepseek-ai/DeepSeek-R1-Distill-Llama-8B")
-    GEMMA_3_12B = Wire(
-        "google/gemma-3-12b-it",
-        why="OpenAI-compat servers parse tool calls server-side; the in-process HF and native "
-        "Ollama paths have no tool-parse format assigned for Gemma 3",
-        tools=True,
-    )
     GEMMA_4_E4B = Wire("google/gemma-4-E4B-it")
     GEMMA_4_12B = Wire("google/gemma-4-12b-it")
     GEMMA_4_26B = Wire("google/gemma-4-26B-A4B-it")
@@ -1016,11 +903,8 @@ class HFOpenAIModel(Model):
     # endpoint is immature, so leave audio=False. (26B/31B: no native audio.)
     # NVIDIA
     NEMOTRON_CASCADE_2_30B = Wire("nvidia/Nemotron-Cascade-2-30B-A3B")
-    # NVIDIA publishes no un-suffixed NVIDIA-Nemotron-3-Nano-30B-A3B repo (confirmed 401 on that
-    # path); only precision-suffixed repos exist. Use the -BF16 reference checkpoint id verbatim
-    # -- there is no shorter form to fall back to. Distinct from the multimodal
-    # Nemotron-3-Nano-Omni-30B-A3B-Reasoning line, which is a different model.
-    NEMOTRON_3_NANO_30B = Wire("nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16")
+    # NVIDIA's Nemotron 3.5 repo ids carry a precision suffix; these name the -BF16 reference
+    # checkpoints, like the HuggingFace catalog's entries for the same models.
     NEMOTRON_3_5_LIGHTNING_30B = Wire("nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16")
     NEMOTRON_3_5_BOLT_E4B = Wire("nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16")
     NEMOTRON_3_5_BOLT_74B = Wire("nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16")
@@ -1033,8 +917,6 @@ class HFOpenAIModel(Model):
     GLM_4_7_FLASH_31B_Q4 = Wire("zai-org/GLM-4.7-Flash")
     # OpenAI (open-weight)
     GPT_OSS_20B = Wire("openai/gpt-oss-20b")
-    # HuggingFace: tool call responses don't always look correct (matches OllamaModel's note)
-    SMOLLM2_1_7B = Wire("HuggingFaceTB/SmolLM2-1.7B-Instruct")
 
 
 class HFOpenAIClient(OpenAICompatClient):
@@ -1058,22 +940,16 @@ class LlamaServerOpenAIModel(Model):
     MINISTRAL_3_14B = Wire("ministral-3-14b.gguf")
     PHI_4_MINI_3_8B = Wire("phi-4-mini-instruct.gguf")
     PHI_4_14B = Wire("phi-4.gguf")
-    QWEN_3_4B = Wire("qwen3-4b.gguf")
     QWEN_3_8B = Wire("qwen3-8b.gguf")
-    QWEN_3_32B = Wire("qwen3-32b.gguf")
     # Qwen 3.5/3.6/3.8 are a unified vision-language family in the weights, but the default GGUF
     # path llama-server loads has no mmproj projector, so every member below overrides
     # vision=False. See _NO_MMPROJ above.
     QWEN_3_5_9B = Wire("qwen3.5-9b.gguf", why=_NO_MMPROJ, vision=False)
-    QWEN_3_6_27B = Wire("qwen3.6-27b.gguf", why=_NO_MMPROJ, vision=False)
-    QWEN_3_6_35B = Wire("qwen3.6-35b-a3b.gguf", why=_NO_MMPROJ, vision=False)
     # thinking_levels=True on every Qwen 3.8 member: verified against the model's own
     # chat_template.jinja, which validates reasoning_effort against {xhigh, medium, low}. See
     # providers/hf/text.py for the full note.
     QWEN_3_8_27B = Wire("qwen3.8-27b.gguf", why=_NO_MMPROJ, vision=False)
-    DEEPSEEK_R1_7B = Wire("deepseek-r1-distill-qwen-7b.gguf")
     DEEPSEEK_R1_8B = Wire("deepseek-r1-8b.gguf")
-    GEMMA_3_12B = Wire("gemma-3-12b-it.gguf", why=_GEMMA_3_12B_GGUF_WHY, tools=True, vision=False)
     # Gemma 4 E4B/12B support audio natively, but llama-server (GGUF) has no audio-input path;
     # leave audio=False. All four also override vision=False: see _NO_MMPROJ above.
     GEMMA_4_E4B = Wire("gemma-4-e4b-it.gguf", why=_NO_MMPROJ, vision=False)
@@ -1082,7 +958,6 @@ class LlamaServerOpenAIModel(Model):
     GEMMA_4_31B = Wire("gemma-4-31b-it.gguf", why=_NO_MMPROJ, vision=False)
     # NVIDIA
     NEMOTRON_CASCADE_2_30B = Wire("nemotron-cascade-2-30b-a3b.gguf")
-    NEMOTRON_3_NANO_30B = Wire("nemotron-3-nano-30b-a3b.gguf")
     NEMOTRON_3_5_LIGHTNING_30B = Wire("nemotron-3.5-lightning-30b-a3b.gguf")
     NEMOTRON_3_5_BOLT_E4B = Wire("nemotron-3.5-bolt-e4b.gguf")
     NEMOTRON_3_5_BOLT_74B = Wire("nemotron-3.5-bolt-74b-a9b.gguf", why=_NO_MMPROJ, vision=False)
@@ -1092,8 +967,6 @@ class LlamaServerOpenAIModel(Model):
     GLM_4_7_FLASH_31B_Q4 = Wire("glm-4.7-flash-q4_k_m.gguf")
     # OpenAI (open-weight)
     GPT_OSS_20B = Wire("gpt-oss-20b.gguf")
-    # HuggingFace: tool call responses don't always look correct (matches OllamaModel's note)
-    SMOLLM2_1_7B = Wire("smollm2-1.7b-instruct.gguf")
     # No MUSE_GLIMMER_30B here: llama-server runs the same llama.cpp engine as LM Studio, whose
     # catalog documents why the model is omitted (undocumented parsing of its channel-scoped
     # reasoning and ATEM-style XML tool calls on this engine -- see LMStudioOpenAIModel).
@@ -1151,24 +1024,13 @@ class SGLangOpenAIModel(Model):
     PHI_4_14B = Wire("microsoft/phi-4")
     # Alibaba. Qwen 3.5/3.6/3.8 are a unified vision-language family: vision is built into the
     # base weights rather than shipped as a separate -VL variant, so this server serves image
-    # input directly from the plain repo. (Qwen3 32B/8B/4B below are the older text-only
-    # generation and stay vision=False.)
-    QWEN_3_4B = Wire("Qwen/Qwen3-4B")
+    # input directly from the plain repo. (Qwen3 8B below is the older text-only
+    # generation and stays vision=False.)
     QWEN_3_8B = Wire("Qwen/Qwen3-8B")
-    QWEN_3_32B = Wire("Qwen/Qwen3-32B")
     QWEN_3_5_9B = Wire("Qwen/Qwen3.5-9B")
-    QWEN_3_6_27B = Wire("Qwen/Qwen3.6-27B")
-    QWEN_3_6_35B = Wire("Qwen/Qwen3.6-35B-A3B")
     QWEN_3_8_27B = Wire("Qwen/Qwen3.8-27B")
     # DeepSeek
-    DEEPSEEK_R1_7B = Wire("deepseek-ai/DeepSeek-R1-Distill-Qwen-7B")
     DEEPSEEK_R1_8B = Wire("deepseek-ai/DeepSeek-R1-Distill-Llama-8B")
-    GEMMA_3_12B = Wire(
-        "google/gemma-3-12b-it",
-        why="OpenAI-compat servers parse tool calls server-side; the in-process HF and native "
-        "Ollama paths have no tool-parse format assigned for Gemma 3",
-        tools=True,
-    )
     GEMMA_4_E4B = Wire("google/gemma-4-E4B-it")
     GEMMA_4_12B = Wire("google/gemma-4-12b-it")
     GEMMA_4_26B = Wire("google/gemma-4-26B-A4B-it")
@@ -1177,11 +1039,8 @@ class SGLangOpenAIModel(Model):
     # unverified against these weights, so leave audio=False until confirmed. (26B/31B: no native audio.)
     # NVIDIA
     NEMOTRON_CASCADE_2_30B = Wire("nvidia/Nemotron-Cascade-2-30B-A3B")
-    # NVIDIA publishes no un-suffixed NVIDIA-Nemotron-3-Nano-30B-A3B repo (confirmed 401 on that
-    # path); only precision-suffixed repos exist. Use the -BF16 reference checkpoint id verbatim
-    # -- there is no shorter form to fall back to. Distinct from the multimodal
-    # Nemotron-3-Nano-Omni-30B-A3B-Reasoning line, which is a different model.
-    NEMOTRON_3_NANO_30B = Wire("nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16")
+    # NVIDIA's Nemotron 3.5 repo ids carry a precision suffix; these name the -BF16 reference
+    # checkpoints, like the HuggingFace catalog's entries for the same models.
     NEMOTRON_3_5_LIGHTNING_30B = Wire("nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16")
     NEMOTRON_3_5_BOLT_E4B = Wire("nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16")
     # No NEMOTRON_3_5_BOLT_74B: its card documents vLLM only, with a custom `ultra_v3`
@@ -1197,8 +1056,6 @@ class SGLangOpenAIModel(Model):
     GPT_OSS_20B = Wire("openai/gpt-oss-20b")
     # Server-side parser required; see VLLMOpenAIModel.INKLING_2_MINI.
     INKLING_2_MINI = Wire("thinkingmachines/Inkling-2-Mini")
-    # HuggingFace: tool call responses don't always look correct (matches OllamaModel's note)
-    SMOLLM2_1_7B = Wire("HuggingFaceTB/SmolLM2-1.7B-Instruct")
 
 
 class SGLangOpenAIClient(OpenAICompatClient):
@@ -1223,47 +1080,42 @@ class OMLXOpenAIModel(Model):
     # subdirectories automatically, so the id is whatever the user named the folder. These entries
     # follow the convention "directory name == the mlx-community repo's model segment", which is
     # what a copy-pasted download produces:
-    #     hf download mlx-community/Qwen3.6-35B-A3B-4bit --local-dir $MODEL_DIR/Qwen3.6-35B-A3B-4bit
+    #     hf download mlx-community/Qwen4-35B-A3B-4bit --local-dir $MODEL_DIR/Qwen4-35B-A3B-4bit
     # Like LlamaServerOpenAIModel's GGUF filenames these are conventions, not contracts; a folder
     # named anything else is reachable ad hoc via `omlx:<dir>;tools,thinking,vision` (omlx is in
     # model_client._ADHOC_PROVIDERS). oMLX also accepts a `<model>:<profile>` alias form, e.g.
-    # `omlx:Qwen3.6-35B-A3B:fast`; the extra colon survives because only the first ':' splits the
+    # `omlx:Qwen4-35B-A3B:fast`; the extra colon survives because only the first ':' splits the
     # provider off, the same way an Ollama `name:tag` does.
     #
-    # Qwen 3.6 35B-A3B is a unified vision-language MoE (Qwen3_5MoeForConditionalGeneration, with an
+    # Qwen 4 35B-A3B is a unified vision-language MoE (Qwen4MoeForConditionalGeneration, with an
     # image_token_id and an image-text-to-text pipeline tag), so vision lives in the base weights,
-    # matching OllamaModel.QWEN_3_6_35B. oMLX emits OpenAI-shaped tool_calls and separates
+    # matching OllamaModel.QWEN_4_35B. oMLX emits OpenAI-shaped tool_calls and separates
     # reasoning-model output, so tools and thinking are both live on this path.
     #
     # The bare member is the quant-agnostic layout (one folder holding whichever quant the user
-    # downloaded) and carries the cross-provider name that resolve_model_enum("QWEN_3_6_35B") and
+    # downloaded) and carries the cross-provider name that resolve_model_enum("QWEN_4_35B") and
     # tests/test_model_catalog_consistency.py match on. The suffixed members are for a machine
     # holding several quants side by side. Every id here is distinct on purpose: two members sharing
     # a ModelSpec.id silently become an enum ALIAS (Model.__init__ assigns _value_ = spec.id before
     # enum's duplicate scan runs), which drops the second member from iteration and discards its
     # flags. tests/test_model_catalog_consistency.py::test_no_silent_enum_aliases guards this.
-    QWEN_3_6_35B = Wire("Qwen3.6-35B-A3B")
-    QWEN_3_6_35B_4BIT = Wire("Qwen3.6-35B-A3B-4bit")
-    QWEN_3_6_35B_8BIT = Wire("Qwen3.6-35B-A3B-8bit")
-    QWEN_3_6_35B_BF16 = Wire("Qwen3.6-35B-A3B-bf16")
-    # Qwen 4 35B-A3B is a unified vision-language MoE (Qwen4MoeForConditionalGeneration), laid out
-    # like 3.6 above. mlx-community publishes 3bit/4bit/6bit/8bit (plus text-only "-text" builds)
-    # but no bf16, so only the two quants every other Qwen entry here lists are catalogued.
+    #
+    # Only 4bit and 8bit builds are catalogued, here and in LMStudioOpenAIModel: bf16 MLX weights
+    # are the largest downloads and rarely the practical choice on a Mac. A bf16 folder is still
+    # reachable ad hoc, e.g. `omlx:Qwen3.8-27B-bf16;tools,thinking,vision`.
+    # Qwen 4: mlx-community also publishes 3bit/6bit and text-only "-text" builds, not catalogued.
     QWEN_4_35B = Wire("Qwen4-35B-A3B")
     QWEN_4_35B_4BIT = Wire("Qwen4-35B-A3B-4bit")
     QWEN_4_35B_8BIT = Wire("Qwen4-35B-A3B-8bit")
     # Qwen 3.8 27B is a dense unified vision-language model (Qwen3_5ForConditionalGeneration, with
     # an image_token_id and an image-text-to-text pipeline tag), so the same tools/thinking/vision
-    # reasoning as 3.6 above applies. mlx-community publishes 4bit, 8bit, and bf16; at 27B dense the
-    # bf16 checkpoint is large but still tractable on a high-memory Mac, so it is listed here (it is
-    # omitted from the LM Studio catalog, which lists only the two practical quants).
+    # reasoning as Qwen 4 above applies.
     QWEN_3_8_27B = Wire("Qwen3.8-27B")
     # thinking_levels=True on the Qwen 3.8 members: verified against the model's own
     # chat_template.jinja, which validates reasoning_effort against {xhigh, medium, low}.
     # See providers/hf/text.py for the full note.
     QWEN_3_8_27B_4BIT = Wire("Qwen3.8-27B-4bit")
     QWEN_3_8_27B_8BIT = Wire("Qwen3.8-27B-8bit")
-    QWEN_3_8_27B_BF16 = Wire("Qwen3.8-27B-bf16")
     # Meta's Muse Glimmer emits channel-scoped reasoning and ATEM-style XML tool calls
     # (`<atem:function_calls>`) rather than `<think>` tags and JSON, so a serving path only exposes
     # those capabilities if it parses that framing. oMLX does: 0.5.8.dev3 added Muse Glimmer 30B
@@ -1283,7 +1135,6 @@ class OMLXOpenAIModel(Model):
     MUSE_GLIMMER_30B = Wire("Muse-Glimmer-30B")
     MUSE_GLIMMER_30B_4BIT = Wire("Muse-Glimmer-30B-4bit")
     MUSE_GLIMMER_30B_8BIT = Wire("Muse-Glimmer-30B-8bit")
-    MUSE_GLIMMER_30B_BF16 = Wire("Muse-Glimmer-30B-bf16")
 
     # Task 11: every other model with a confirmed mlx-community build. Unlike the three families
     # above, none of these has a genuine quant-agnostic full-precision mlx-community folder to
@@ -1291,57 +1142,34 @@ class OMLXOpenAIModel(Model):
     # one of them), so only quant-suffixed members are catalogued here -- no bare id is invented.
     # Each id below is a directory name confirmed to exist as `mlx-community/<id>` (HTTP 200)
     # before being added; see the Task 11 report for the full per-id verification table. Most
-    # follow the plain -4bit/-8bit/-bf16 convention; a few deviate because that is what
+    # follow the plain -4bit/-8bit convention; a few deviate because that is what
     # mlx-community actually published, called out inline below.
     #
     # Alibaba (Qwen)
-    QWEN_3_32B_4BIT = Wire("Qwen3-32B-4bit")
-    QWEN_3_32B_8BIT = Wire("Qwen3-32B-8bit")
-    QWEN_3_32B_BF16 = Wire("Qwen3-32B-bf16")
-    QWEN_3_4B_4BIT = Wire("Qwen3-4B-4bit")
-    QWEN_3_4B_8BIT = Wire("Qwen3-4B-8bit")
-    QWEN_3_4B_BF16 = Wire("Qwen3-4B-bf16")
     QWEN_3_8B_4BIT = Wire("Qwen3-8B-4bit")
     QWEN_3_8B_8BIT = Wire("Qwen3-8B-8bit")
-    QWEN_3_8B_BF16 = Wire("Qwen3-8B-bf16")
     QWEN_3_5_9B_4BIT = Wire("Qwen3.5-9B-4bit")
     QWEN_3_5_9B_8BIT = Wire("Qwen3.5-9B-8bit")
-    QWEN_3_5_9B_BF16 = Wire("Qwen3.5-9B-bf16")
-    QWEN_3_6_27B_4BIT = Wire("Qwen3.6-27B-4bit")
-    QWEN_3_6_27B_8BIT = Wire("Qwen3.6-27B-8bit")
-    QWEN_3_6_27B_BF16 = Wire("Qwen3.6-27B-bf16")
     # DeepSeek
-    DEEPSEEK_R1_7B_4BIT = Wire("DeepSeek-R1-Distill-Qwen-7B-4bit")
-    DEEPSEEK_R1_7B_8BIT = Wire("DeepSeek-R1-Distill-Qwen-7B-8bit")
-    DEEPSEEK_R1_7B_BF16 = Wire("DeepSeek-R1-Distill-Qwen-7B-bf16")
     DEEPSEEK_R1_8B_4BIT = Wire("DeepSeek-R1-Distill-Llama-8B-4bit")
     DEEPSEEK_R1_8B_8BIT = Wire("DeepSeek-R1-Distill-Llama-8B-8bit")
-    DEEPSEEK_R1_8B_BF16 = Wire("DeepSeek-R1-Distill-Llama-8B-bf16")
     # Google. Vision stays at MODEL_FACTS' intrinsic True for all of these -- unlike the GGUF
     # catalogs (LM Studio's bare members, llama-server, llama-cpp), MLX serves vision directly
     # with no mmproj projector to load, so _NO_MMPROJ does not apply here.
-    GEMMA_3_12B_4BIT = Wire("gemma-3-12b-it-4bit", why=_GEMMA_3_12B_TOOLS_WHY, tools=True)
-    GEMMA_3_12B_8BIT = Wire("gemma-3-12b-it-8bit", why=_GEMMA_3_12B_TOOLS_WHY, tools=True)
-    GEMMA_3_12B_BF16 = Wire("gemma-3-12b-it-bf16", why=_GEMMA_3_12B_TOOLS_WHY, tools=True)
     GEMMA_4_E4B_4BIT = Wire("gemma-4-e4b-it-4bit")
     GEMMA_4_E4B_8BIT = Wire("gemma-4-e4b-it-8bit")
-    GEMMA_4_E4B_BF16 = Wire("gemma-4-e4b-it-bf16")
     # mlx-community's actual repo casing for this one keeps "12B" capitalized, unlike the other
     # three Gemma 4 sizes (which are fully lowercase) -- confirmed via the Hub API's redirect
     # target, not guessed.
     GEMMA_4_12B_4BIT = Wire("gemma-4-12B-it-4bit")
     GEMMA_4_12B_8BIT = Wire("gemma-4-12B-it-8bit")
-    GEMMA_4_12B_BF16 = Wire("gemma-4-12B-it-bf16")
     GEMMA_4_26B_4BIT = Wire("gemma-4-26b-a4b-it-4bit")
     GEMMA_4_26B_8BIT = Wire("gemma-4-26b-a4b-it-8bit")
-    GEMMA_4_26B_BF16 = Wire("gemma-4-26b-a4b-it-bf16")
     GEMMA_4_31B_4BIT = Wire("gemma-4-31b-it-4bit")
     GEMMA_4_31B_8BIT = Wire("gemma-4-31b-it-8bit")
-    GEMMA_4_31B_BF16 = Wire("gemma-4-31b-it-bf16")
     # Zhipu
     GLM_4_7_FLASH_31B_Q4_4BIT = Wire("GLM-4.7-Flash-4bit")
     GLM_4_7_FLASH_31B_Q4_8BIT = Wire("GLM-4.7-Flash-8bit")
-    GLM_4_7_FLASH_31B_Q4_BF16 = Wire("GLM-4.7-Flash-bf16")
     # OpenAI (open-weight). gpt-oss ships natively quantized to mxfp4, so mlx-community
     # re-packages it as Q4/Q8 requantizations of that native format (repo names
     # gpt-oss-20b-MXFP4-Q4/-Q8) rather than plain 4bit/8bit builds -- hence the member names
@@ -1351,39 +1179,24 @@ class OMLXOpenAIModel(Model):
     # Meta
     LLAMA_3_2_3B_4BIT = Wire("Llama-3.2-3B-Instruct-4bit")
     LLAMA_3_2_3B_8BIT = Wire("Llama-3.2-3B-Instruct-8bit")
-    LLAMA_3_2_3B_BF16 = Wire("Llama-3.2-3B-Instruct-bf16")
-    # mlx-community's confirmed matching 4bit/8bit/bf16 trio for this model carries Meta's older
+    # mlx-community's matching 4bit/8bit builds for this model carry Meta's older
     # "Meta-Llama-3.1-..." repo naming rather than the canonical "Llama-3.1-..." (a
-    # "Llama-3.1-8B-Instruct-4bit" repo also exists but has no 8bit/bf16 siblings, so the
-    # Meta-prefixed family is used for all three quants).
+    # "Llama-3.1-8B-Instruct-4bit" repo also exists but has no 8bit sibling, so the
+    # Meta-prefixed family is used for both).
     LLAMA_3_1_8B_4BIT = Wire("Meta-Llama-3.1-8B-Instruct-4bit")
     LLAMA_3_1_8B_8BIT = Wire("Meta-Llama-3.1-8B-Instruct-8bit")
-    LLAMA_3_1_8B_BF16 = Wire("Meta-Llama-3.1-8B-Instruct-bf16")
-    # Mistral. Only a bf16 build exists under the plain naming convention (a 4bit-DWQ variant
-    # also exists, but DWQ is a distinct quantization method, not this catalog's plain
-    # 4bit/8bit/bf16 vocabulary, so it is not catalogued here).
-    MAGISTRAL_SMALL_24B_BF16 = Wire("Magistral-Small-2506-bf16")
+    # Mistral. No Magistral Small 24B: mlx-community's only plain-convention build is bf16 (a
+    # 4bit-DWQ variant also exists, but DWQ is a distinct quantization method, not this
+    # catalog's plain 4bit/8bit vocabulary).
     MINISTRAL_3_14B_4BIT = Wire("Ministral-3-14B-Instruct-2512-4bit")
     MINISTRAL_3_14B_8BIT = Wire("Ministral-3-14B-Instruct-2512-8bit")
-    MINISTRAL_3_14B_BF16 = Wire("Ministral-3-14B-Instruct-2512-bf16")
-    # Only 4bit/8bit exist for this model (no bf16 build confirmed).
     MISTRAL_7B_4BIT = Wire("Mistral-7B-Instruct-v0.3-4bit")
     MISTRAL_7B_8BIT = Wire("Mistral-7B-Instruct-v0.3-8bit")
     # NVIDIA
     NEMOTRON_CASCADE_2_30B_4BIT = Wire("Nemotron-Cascade-2-30B-A3B-4bit")
     NEMOTRON_CASCADE_2_30B_8BIT = Wire("Nemotron-Cascade-2-30B-A3B-8bit")
-    NEMOTRON_CASCADE_2_30B_BF16 = Wire("Nemotron-Cascade-2-30B-A3B-bf16")
-    # This model's confirmed matching 4bit/8bit/bf16 trio carries an extra "-MLX-" infix and
-    # Titlecase quant token in mlx-community's own repo naming (a differently-named, unmatched
-    # "-4bit" repo also exists but has no 8bit/bf16 siblings, so the "-MLX-"-infixed family is
-    # used for all three quants, matching the pattern used for LLAMA_3_1_8B above).
-    NEMOTRON_3_NANO_30B_4BIT = Wire("NVIDIA-Nemotron-3-Nano-30B-A3B-MLX-4Bit")
-    NEMOTRON_3_NANO_30B_8BIT = Wire("NVIDIA-Nemotron-3-Nano-30B-A3B-MLX-8Bit")
-    NEMOTRON_3_NANO_30B_BF16 = Wire("NVIDIA-Nemotron-3-Nano-30B-A3B-MLX-BF16")
-    # mlx-community's plain trio, without Nano's "-MLX-" infix.
     NEMOTRON_3_5_LIGHTNING_30B_4BIT = Wire("NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit")
     NEMOTRON_3_5_LIGHTNING_30B_8BIT = Wire("NVIDIA-Nemotron-3.5-Lightning-30B-A3B-8bit")
-    NEMOTRON_3_5_LIGHTNING_30B_BF16 = Wire("NVIDIA-Nemotron-3.5-Lightning-30B-A3B-bf16")
     # lmstudio-community's MLX builds: mlx-community publishes only an OptiQ 4bit, a distinct
     # quantization method rather than this catalog's plain convention. No bf16 build.
     NEMOTRON_3_5_BOLT_E4B_4BIT = Wire("NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-4bit")
@@ -1391,15 +1204,8 @@ class OMLXOpenAIModel(Model):
     # Microsoft
     PHI_4_14B_4BIT = Wire("phi-4-4bit")
     PHI_4_14B_8BIT = Wire("phi-4-8bit")
-    PHI_4_14B_BF16 = Wire("phi-4-bf16")
-    # mlx-community publishes 4bit/8bit plus a distinctly-named "-mlx-fp16" build (no plain bf16
-    # repo), hence the FP16 (not BF16) member suffix.
     PHI_4_MINI_3_8B_4BIT = Wire("Phi-4-mini-instruct-4bit")
     PHI_4_MINI_3_8B_8BIT = Wire("Phi-4-mini-instruct-8bit")
-    PHI_4_MINI_3_8B_FP16 = Wire("Phi-4-mini-instruct-mlx-fp16")
-    # No SMOLLM2_1_7B here: mlx-community publishes only the unquantized bare repo for this
-    # model (confirmed present) but no quantized -4bit/-8bit/-bf16 build, so there is nothing to
-    # catalogue under this task's quant-suffixed fill.
 
     # structured_output stays False across every OpenAI-compat local-server catalog (only the native
     # Ollama path grammar-enforces JSON), so `schema=` falls back to prompt-and-parse. audio stays

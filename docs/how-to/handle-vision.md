@@ -57,7 +57,7 @@ Each `Model` enum exposes a `VISION_MODELS` classproperty listing members where 
 
 Common vision-capable models:
 
-- **OpenAI**: GPT-4o, GPT-4.1, o3, o4-mini
+- **OpenAI**: GPT-4o, GPT-4.1
 - **Anthropic**: Claude 4.x (Sonnet, Opus, Haiku)
 - **Google Gemini**: 1.5 Pro/Flash, 2.0 Flash, 2.5 Pro/Flash
 - **Ollama**: Gemma 3, Gemma 4

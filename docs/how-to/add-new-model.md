@@ -26,10 +26,10 @@ Two flags stay **outside** `MODEL_FACTS` and are declared per catalog, because t
 
 An *intrinsic* flag may still legitimately differ when a specific serving path cannot expose the capability, even though the model has it. Two live examples:
 
-- `GEMMA_3_12B` has `tools=False` on the in-process HuggingFace and native-Ollama clients (they parse tool calls via a per-model format, and Gemma 3 has none assigned) but `tools=True` on the OpenAI-compat servers (they parse tool calls server-side).
+- `PHI_4_MINI_3_8B` has `tools=True` as its intrinsic fact (its chat template is trained for function calling) but `tools=False` on the in-process HuggingFace client, which parses tool calls via a per-model `ToolCallFormat` and has none assigned for it. Ollama and the OpenAI-compat servers parse tool calls server-side, so they keep `tools=True`.
 - `GEMMA_4_12B` has `vision=False` on LlamaCpp (the default GGUF path loads no `mmproj` projector; vision needs one passed via `chat_handler=`) but `vision=True` on every other provider.
 
-When you introduce a divergence like these, override the flag on that catalog's `Wire` with a `why=` naming what the serving path can (or can't) deliver relative to the shared fact -- e.g. `GEMMA_3_12B`'s intrinsic fact is `tools=False` (no `ToolCallFormat` assigned for the in-process HF path), so the OpenAI-compat server catalogs override it: `Wire("google/gemma-3-12b-it", why="OpenAI-compat servers parse tool calls server-side", tools=True)`. `Wire` **enforces this at import time**: overriding an intrinsic flag without `why=` raises `ValueError` before the module even finishes loading, so a silent capability mismatch can't ship. `tests/test_model_catalog_consistency.py::test_overrides_are_explained` additionally pins the exact set of overrides in `EXPECTED_OVERRIDES`, so a new one is a reviewed, deliberate addition to that set rather than something that just starts passing.
+When you introduce a divergence like these, override the flag on that catalog's `Wire` with a `why=` naming what the serving path can (or can't) deliver relative to the shared fact -- e.g. `PHI_4_MINI_3_8B`'s intrinsic fact is `tools=True`, so the HuggingFace catalog overrides it: `Wire("microsoft/Phi-4-mini-instruct", why="HF in-process client has no tool-call parse path for this model", tools=False)`. `Wire` **enforces this at import time**: overriding an intrinsic flag without `why=` raises `ValueError` before the module even finishes loading, so a silent capability mismatch can't ship. `tests/test_model_catalog_consistency.py::test_overrides_are_explained` additionally pins the exact set of overrides in `EXPECTED_OVERRIDES`, so a new one is a reviewed, deliberate addition to that set rather than something that just starts passing.
 
 ## Basic case
 
@@ -154,11 +154,11 @@ MODEL_FACTS: dict[str, ModelFacts] = {
   this.** A missing declaration degrades to a warning and a correct answer, because the
   resolver drops the level and the model answers at its default effort. A wrong declaration
   risks emitting a value the backend rejects: Qwen 3.8's chat template calls
-  `raise_exception` on an effort outside `{xhigh, medium, low}`, and Google's endpoint accepts
-  `minimal/low/medium/high/none` but not `xhigh`. Set it only once you have checked what the
+  `raise_exception` on an effort outside `{xhigh, medium, low}`, and Gemini 3.8 Flash rejects
+  `minimal` while Gemini 3.5 Flash-Lite accepts it. Set it only once you have checked what the
   model's template or API actually accepts.
 - **`thinking_optional`** (default `True`): set `False` when the model *always* reasons and
-  cannot be turned off, as `GEMINI_2_5_PRO` cannot. `thinking=False` against such a model
+  cannot be turned off, as no current Gemini model can. `thinking=False` against such a model
   warns and proceeds, so the caller is billed for reasoning they asked to skip.
 - **`nonthinking_generation_kwargs`** (default `None`): the sampling profile the model card
   specifies for instruct mode, selected automatically when thinking resolves off. When it is
