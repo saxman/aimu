@@ -4765,10 +4765,9 @@ Connection errors are re-raised as :class:<code>MCPConnectionError</code> with t
     <div class="doc doc-contents ">
 
         <p>Close the MCP connection and release the blocking portal. Idempotent.</p>
-<p>Call this when the client is held for the life of the process. Leaving teardown to <code>__del__</code>
-does not work there: by the time the interpreter is finalizing, the portal's event loop is gone,
-and the cross-thread call that closes the connection blocks forever, hanging the process on exit.
-Closing explicitly happens while the portal can still answer.</p>
+<p>A client still open at interpreter exit is closed by an <code>atexit</code> hook (see <code>aimu._portal</code>),
+since once the interpreter is finalizing, the cross-thread call that closes it never returns.
+Call this to release the connection sooner.</p>
 
 
     </div>
