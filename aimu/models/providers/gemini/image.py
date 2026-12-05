@@ -40,14 +40,11 @@ class GeminiImageModel(ImageModel):
 
     # "Nano Banana": Gemini 2.5 Flash Image (GA).
     NANO_BANANA = GeminiImageSpec("gemini-2.5-flash-image")
-    # The preview channel, retained for users who pinned it earlier.
-    NANO_BANANA_PREVIEW = GeminiImageSpec("gemini-2.5-flash-image-preview")
 
 
 # Short-name aliases users can pass via "gemini:<alias>".
 _ALIASES = {
     "nano-banana": "gemini-2.5-flash-image",
-    "nano-banana-preview": "gemini-2.5-flash-image-preview",
 }
 
 

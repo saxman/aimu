@@ -124,8 +124,7 @@ def apply_kwarg_support(
     Runs on the base, between the tier merge and the provider's :meth:`_rewrite_generate_kwargs` hook,
     because dropping a key is a rule that must hold on every provider and an opt-in hook cannot carry
     one. A hook still owns the reshapes that are not a rename: where a surviving key *goes* (the
-    OpenAI-compatible ``extra_body``), and a rename that depends on the model rather than the client
-    (the o-series ``max_completion_tokens``).
+    OpenAI-compatible ``extra_body``), and a rename that depends on the model rather than the client.
 
     ``caller_keys`` is what the caller's own two tiers set (``client.default_generate_kwargs`` and the
     per-call dict). Only those warn: a model card's profile carries ``min_p`` and ``repetition_penalty``
@@ -204,7 +203,7 @@ class _GenerateKwargsMixin:
         overrides this hook to:
 
         - **rename** a standard key (``max_tokens`` becomes ``num_predict`` on Ollama,
-          ``max_new_tokens`` on HuggingFace, ``max_completion_tokens`` on OpenAI's o-series);
+          ``max_new_tokens`` on HuggingFace);
         - **drop** a key the provider rejects (Transformers' ``generate()`` raises on
           ``presence_penalty``; the Anthropic API rejects HuggingFace-specific keys);
         - **override** a value the API mandates (Anthropic forces ``temperature=1`` and drops

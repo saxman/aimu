@@ -58,9 +58,7 @@ def _load_profile(model: "HuggingFaceModel") -> str:
     # structured-token output, so it needs the same processor.parse_response() path.
     if mid.startswith(("google/gemma-4", "nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B")):
         return "gemma4"
-    if mid.startswith("google/gemma-3"):
-        return "gemma3"
-    if mid.startswith(("Qwen/Qwen3.5", "Qwen/Qwen3.6", "Qwen/Qwen3.8")):
+    if mid.startswith(("Qwen/Qwen3.5", "Qwen/Qwen3.8")):
         return "qwen-multimodal"
     # Nemotron-H Omni (Bolt 74B, Super VL): the language model and vision encoder are one
     # checkpoint that transformers maps only to AutoModelForImageTextToText.
@@ -210,21 +208,15 @@ class HuggingFaceModel(Model):
         self.think_opener_in_prompt = think_opener_in_prompt
 
     # Alibaba
-    # Qwen 3.8 27B is dense (not MoE) but otherwise the same shape as the 3.6 pair below: one
-    # repo holding language model + vision tower, XML tool calls, and a chat template that
-    # appends the `<think>` opener to the prompt -- hence think_opener_in_prompt=True, matching
-    # Qwen 3.5. FP8 is a separate member for the same hardware-gating reason as 3.6-FP8.
-    # thinking_levels=True: Qwen/Qwen3.8-27B's chat_template.jinja reads a `reasoning_effort`
-    # kwarg (default "xhigh", validated against {"xhigh", "medium", "low"}), verified 2026-08-17.
-    QWEN_3_8_27B = (Wire("Qwen/Qwen3.8-27B"), ToolCallFormat.XML, True)
-    QWEN_3_8_27B_FP8 = (Wire("Qwen/Qwen3.8-27B-FP8"), ToolCallFormat.XML, True)
-    # Qwen 3.5/3.6/3.8 are natively multimodal (unified vision-language foundation): one HF
+    # Qwen 3.5/3.8 are natively multimodal (unified vision-language foundation): one HF
     # repo holds both the language model and the vision tower, loaded together via
     # AutoModelForImageTextToText (see __init__ -- the FP8 checkpoint's quant skip-list
     # only matches that module tree). The vision encoder loads regardless, so each model
     # is a single vision=True entry; there is no separate text-only flavor to maintain.
+    # Both use XML tool calls and a chat template that appends the bare `<think>` opener to the
+    # prompt, hence think_opener_in_prompt=True.
     # The bare member is the unquantized checkpoint, so the enum name describes the model rather
-    # than a serving choice, and it stays interchangeable with OllamaModel.QWEN_3_6_27B (which the
+    # than a serving choice, and it stays interchangeable with OllamaModel.QWEN_3_8_27B (which the
     # cross-provider consistency guard links by name). FP8 is a separate member because it is a
     # deliberate, hardware-gated choice, not a default: the checkpoint is e4m3 with dynamic
     # activation scaling, which needs Ada/Hopper-class tensor cores (compute capability >= 8.9), so
@@ -232,10 +224,10 @@ class HuggingFaceModel(Model):
     # instead of hiding it in the repo id. Both ids must stay distinct: two members sharing a
     # Wire.id silently alias (Wire's equality/hash are id-only, same as ModelSpec; see
     # tests/test_model_catalog_consistency.py).
-    # Both carry think_opener_in_prompt=True: 3.6's chat template appends the bare `<think>` opener
-    # exactly as 3.5's and 3.8's do (the tails are byte-identical in that respect).
-    QWEN_3_6_27B = (Wire("Qwen/Qwen3.6-27B"), ToolCallFormat.XML, True)
-    QWEN_3_6_27B_FP8 = (Wire("Qwen/Qwen3.6-27B-FP8"), ToolCallFormat.XML, True)
+    # thinking_levels=True: Qwen/Qwen3.8-27B's chat_template.jinja reads a `reasoning_effort`
+    # kwarg (default "xhigh", validated against {"xhigh", "medium", "low"}), verified 2026-08-17.
+    QWEN_3_8_27B = (Wire("Qwen/Qwen3.8-27B"), ToolCallFormat.XML, True)
+    QWEN_3_8_27B_FP8 = (Wire("Qwen/Qwen3.8-27B-FP8"), ToolCallFormat.XML, True)
     QWEN_3_5_9B = (Wire("Qwen/Qwen3.5-9B"), ToolCallFormat.XML, True)
     QWEN_3_8B = (Wire("Qwen/Qwen3-8B"), ToolCallFormat.XML)
 
@@ -244,22 +236,14 @@ class HuggingFaceModel(Model):
     # emits reasoning the same way as the other thinking models here (no think_opener needed).
     GEMMA_4_E4B = (Wire("google/gemma-4-E4B-it", audio=True), ToolCallFormat.NA)
     GEMMA_4_12B = (Wire("google/gemma-4-12b-it", audio=True), ToolCallFormat.NA)
-    # tools=False here is deliberate, not an oversight: the in-process HF client parses
-    # tool calls via a ToolCallFormat, and Gemma 3 has no format assigned (ToolCallFormat.NA),
-    # so it cannot surface tool calls on this path. OpenAI-compat servers (vLLM/SGLang/etc.)
-    # parse tool calls server-side, so they set tools=True for the same model. See
-    # tests/test_model_catalog_consistency.py.
-    GEMMA_3_12B = Wire("google/gemma-3-12b-it")
 
     # NVIDIA: Nemotron-H is the multimodal Hybrid series (Mamba + Transformer)
     NEMOTRON_H_8B = (Wire("nvidia/Nemotron-H-8B-Instruct-HF", audio=True), ToolCallFormat.XML)
-    # Nemotron 3 Nano and 3.5 Lightning / Bolt 74B / Super VL are Nemotron-H MoE hybrids
-    # (native in transformers, so no trust_remote_code despite the Nano repo's auto_map). All
-    # four templates emit Qwen-style <tool_call><function=...> markup and prefill a bare
+    # Nemotron 3.5 Lightning / Bolt 74B / Super VL are Nemotron-H MoE hybrids (native in
+    # transformers, so no trust_remote_code). All three templates emit Qwen-style <tool_call><function=...> markup and prefill a bare
     # `<think>\n` when thinking is on. Bolt 74B and Super VL route to the processor branch
     # (see _load_profile) so vision input reaches the model. BF16 checkpoints, like every
     # other repo-id catalog's entry for these models.
-    NEMOTRON_3_NANO_30B = (Wire("nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16"), ToolCallFormat.XML, True)
     NEMOTRON_3_5_LIGHTNING_30B = (Wire("nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16"), ToolCallFormat.XML, True)
     NEMOTRON_3_5_BOLT_74B = (Wire("nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16"), ToolCallFormat.XML, True)
     NEMOTRON_3_5_SUPER_120B = (Wire("nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16"), ToolCallFormat.XML, True)
@@ -273,7 +257,6 @@ class HuggingFaceModel(Model):
 
     # Mistral
     MAGISTRAL_SMALL = (Wire("mistralai/Magistral-Small-2509"), ToolCallFormat.BRACKETED)
-    MISTRAL_NEMO_12B = (Wire("mistralai/Mistral-Nemo-Instruct-2407"), ToolCallFormat.JSON_ARRAY)
     MISTRAL_7B = (Wire("mistralai/Mistral-7B-Instruct-v0.3"), ToolCallFormat.JSON_ARRAY)
 
     # Microsoft
@@ -367,8 +350,8 @@ class HuggingFaceClient(BaseModelClient):
         self._parsed_tool_calls = None
         self._parsed_content = ""  # prose emitted alongside a tool call (processor path)
         # Gemma 4 emits structured-token output (channels, tool calls) that requires
-        # processor.parse_response() to extract. Other processor-loaded models (Gemma 3,
-        # Qwen 3.5/3.6/3.8) emit standard <think>...</think> + tool-call text and use the
+        # processor.parse_response() to extract. Other processor-loaded models (Qwen 3.5/3.8,
+        # Nemotron-H Omni) emit standard <think>...</think> + tool-call text and use the
         # same parsing path as non-processor models.
         self._uses_processor_parse_response = False
 
@@ -394,10 +377,6 @@ class HuggingFaceClient(BaseModelClient):
             self._hf_tokenizer = self._hf_processor.tokenizer
             self._hf_model = AutoModelForCausalLM.from_pretrained(model.value, **model_kwargs)
             self._uses_processor_parse_response = True
-        elif load_profile == "gemma3":
-            self._hf_processor = AutoProcessor.from_pretrained(model.value)
-            self._hf_tokenizer = self._hf_processor.tokenizer
-            self._hf_model = AutoModelForCausalLM.from_pretrained(model.value, **model_kwargs)
         elif load_profile in ("qwen-multimodal", "nemotron-omni"):
             # Qwen 3.5/3.6/3.8 are unified multimodal checkpoints and must ALWAYS load via
             # AutoModelForImageTextToText -- even for the text-only enum members (which

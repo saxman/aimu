@@ -11,7 +11,7 @@ new dependency.
 live from the catalogs (aimu/models/providers/*, aimu/models/_catalog.py) -- that is the parity
 concern this script exists to prevent from drifting again. A handful of footnote *symbols* in the
 "OpenAI-compatible local servers" table point at prose paragraphs a generator cannot write (why
-GEMMA_3_12B's tools flag differs on Ollama, why Muse Glimmer needs its own parser, why MLX ships
+a flag differs between servers, why Muse Glimmer needs its own parser, why MLX ships
 per-quantization ids): those symbols are attached by small, explicit rules below (see
 "_servers_markers" and "_canonical_and_marker"), not by re-deriving the prose itself. Where the
 catalog data disagrees with the previously hand-maintained doc (see the task-12 report), this
@@ -81,9 +81,9 @@ SERVER_ENUMS = {
 NON_MLX_SERVERS = [s for s in SERVER_ENUMS if s != "oMLX"]
 
 # Suffixes that mark a per-quantization MLX sibling (oMLX / LM Studio's MLX engine), in the order
-# they are listed when a base model has more than one. See the "GPT_OSS_20B_MXFP4_Q4" /
-# "PHI_4_MINI_3_8B_FP16" footnote in the doc for why these aren't a uniform "-4bit/-8bit/-bf16".
-_QUANT_SUFFIXES = ["_4BIT", "_8BIT", "_BF16", "_FP16", "_MXFP4_Q4", "_MXFP4_Q8"]
+# they are listed when a base model has more than one. See the "GPT_OSS_20B_MXFP4_Q4" footnote
+# in the doc for why these aren't a uniform "-4bit/-8bit".
+_QUANT_SUFFIXES = ["_4BIT", "_8BIT", "_MXFP4_Q4", "_MXFP4_Q8"]
 
 BLOCK = re.compile(r"(<!-- generated:(?P<id>[\w-]+) -->\n).*?(\n<!-- /generated -->)", re.DOTALL)
 
@@ -219,8 +219,7 @@ def _canonical_and_marker(carriers: dict[str, object], attr: str, symbol: str) -
     """Majority-vote a flag across the servers that actually carry this member.
 
     Returns the tick, with the disagreement symbol appended when the servers don't all agree
-    (e.g. GEMMA_3_12B: Ollama's in-process tool-call parser can't handle Gemma 3, everything
-    else can). A tie has no established convention, so it raises rather than guessing.
+    (e.g. a model whose tool calls one server cannot parse and the rest can). A tie has no established convention, so it raises rather than guessing.
     """
     values = {label: getattr(member, attr) for label, member in carriers.items()}
     distinct = set(values.values())

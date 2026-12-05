@@ -30,8 +30,8 @@ class OllamaModel(Model):
     # Alibaba
     # Qwen 3.5/3.6/3.8/4 are a unified vision-language family (vision is built into the base
     # weights, not a separate -VL variant), so the plain tags serve image input. The Ollama
-    # registry lists these tags with "Text, Image" capability. (Qwen3 32B/8B/4B below are the
-    # older text-only generation and stay vision=False.)
+    # registry lists these tags with "Text, Image" capability. (Qwen3 8B below is the older
+    # text-only generation and stays vision=False.)
     #
     # Note the name spacing: QWEN_3_8_27B is Qwen *3.8* at 27B, while QWEN_3_8B further down is
     # Qwen *3* at 8B. Both follow the catalog's "version parts, then size" scheme.
@@ -39,21 +39,15 @@ class OllamaModel(Model):
     # Qwen 4 needs Ollama 0.40.21 or newer; an older server refuses the pull.
     QWEN_4_35B = Wire("qwen4:35b-a3b", structured_output=True)
     QWEN_3_8_27B = Wire("qwen3.8:27b", structured_output=True)
-    QWEN_3_6_35B = Wire("qwen3.6:35b", structured_output=True)
-    QWEN_3_6_27B = Wire("qwen3.6:27b", structured_output=True)
     QWEN_3_5_9B = Wire("qwen3.5:9b", structured_output=True)
-    QWEN_3_32B = Wire("qwen3:32b", structured_output=True)
     QWEN_3_8B = Wire("qwen3:8b", structured_output=True)
-    QWEN_3_4B = Wire("qwen3:4b", structured_output=True)
     # Google: these weights support audio; add audio=True once Ollama API exposes audio input
     GEMMA_4_E4B = Wire("gemma4:e4b", structured_output=True)
     GEMMA_4_12B = Wire("gemma4:12b", structured_output=True)
     GEMMA_4_26B = Wire("gemma4:26b", structured_output=True)
     GEMMA_4_31B = Wire("gemma4:31b", structured_output=True)
-    GEMMA_3_12B = Wire("gemma3:12b", structured_output=True)
     # NVIDIA
     NEMOTRON_CASCADE_2_30B = Wire("nemotron-cascade-2:30b", structured_output=True)
-    NEMOTRON_3_NANO_30B = Wire("nemotron-3-nano:30b", structured_output=True)
     NEMOTRON_3_5_LIGHTNING_30B = Wire("nemotron-3.5-lightning:30b", structured_output=True)
     NEMOTRON_3_5_BOLT_E4B = Wire("nemotron-3.5-bolt:e4b", structured_output=True)
     NEMOTRON_3_5_BOLT_74B = Wire("nemotron-3.5-bolt:74b-a9b", structured_output=True)
@@ -73,8 +67,6 @@ class OllamaModel(Model):
     PHI_4_14B = Wire("phi4:14b", structured_output=True)
     # DeepSeek
     DEEPSEEK_R1_8B = Wire("deepseek-r1:8b", structured_output=True)
-    # HuggingFace: tool call responses don't always look correct
-    SMOLLM2_1_7B = Wire("smollm2:1.7b", structured_output=True)
     # Meta: Muse Glimmer is an agentic vision-language model (a ViT-G/14 perception encoder
     # ships in the same weights, so the plain tag serves image input) that emits channel-scoped
     # reasoning and ATEM-style XML tool calls rather than <think> tags and JSON. Ollama parses

@@ -1,4 +1,4 @@
-"""Async OpenAI cloud text client (GPT / o-series).
+"""Async OpenAI cloud text client (GPT models, over Chat Completions).
 
 Mirrors ``aimu.models.providers.openai.text.OpenAIClient`` using ``openai.AsyncOpenAI``
 (via the shared :class:`AsyncOpenAICompatClient` base).
@@ -51,13 +51,3 @@ class AsyncOpenAIClient(AsyncOpenAICompatClient):
             timeout=timeout,
             max_retries=max_retries,
         )
-
-    def _rewrite_generate_kwargs(self, kwargs: dict) -> dict:
-        kwargs = super()._rewrite_generate_kwargs(kwargs)
-        # o-series models: rename max_tokens, force temperature=1.
-        model_id = self.model.value
-        if any(model_id.startswith(prefix) for prefix in ("o1", "o3", "o4")):
-            if "max_tokens" in kwargs:
-                kwargs["max_completion_tokens"] = kwargs.pop("max_tokens")
-            kwargs["temperature"] = 1
-        return kwargs

@@ -91,10 +91,10 @@ total downloaded. A model that was already up to date logs only at DEBUG.
 ## When a model is not installed
 
 ```python
-client = aimu.client("ollama:qwen3:4b")
+client = aimu.client("ollama:qwen3:8b")
 client.chat("hi")
-# aimu.ModelNotInstalledError: Model 'qwen3:4b' is not installed on the Ollama server at
-# http://127.0.0.1:11434. Install it with aimu.pull("ollama:qwen3:4b") (or `ollama pull qwen3:4b`
+# aimu.ModelNotInstalledError: Model 'qwen3:8b' is not installed on the Ollama server at
+# http://127.0.0.1:11434. Install it with aimu.pull("ollama:qwen3:8b") (or `ollama pull qwen3:8b`
 # on that server), or construct the client with pull=True.
 ```
 

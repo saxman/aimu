@@ -72,19 +72,9 @@ def test_non_optional_without_thinking_is_rejected():
         ModelSpec("m", thinking=False, thinking_optional=False)
 
 
-def test_qwen_3_6_thinking_profile_matches_its_card():
-    """Regression guard: the card specifies presence_penalty=0.0 in thinking mode. Ollama
-    carried 0.9 and HuggingFace carried 1.5 (the instruct value) before this fix."""
-    from aimu.models.providers.hf.text import HuggingFaceModel
-    from aimu.models.providers.ollama import OllamaModel
-
-    assert OllamaModel.QWEN_3_6_27B.generation_kwargs["presence_penalty"] == 0.0
-    assert HuggingFaceModel.QWEN_3_6_27B.generation_kwargs["presence_penalty"] == 0.0
-
-
 @pytest.mark.parametrize(
     "member",
-    ["QWEN_3_5_9B", "QWEN_3_6_27B", "QWEN_3_8_27B"],
+    ["QWEN_3_5_9B", "QWEN_3_8_27B"],
 )
 def test_qwen_models_carry_an_instruct_profile(member):
     from aimu.models.providers.ollama import OllamaModel
@@ -100,15 +90,13 @@ def test_only_qwen_3_8_declares_effort_levels():
     from aimu.models.providers.ollama import OllamaModel
 
     assert OllamaModel.QWEN_3_8_27B.thinking_levels is True
-    assert OllamaModel.QWEN_3_6_27B.thinking_levels is False
     assert OllamaModel.QWEN_3_5_9B.thinking_levels is False
 
 
-def test_gemini_2_5_pro_cannot_disable_reasoning():
+def test_no_gemini_model_can_disable_reasoning():
     from aimu.models.providers.gemini.text import GeminiModel
 
-    assert GeminiModel.GEMINI_2_5_PRO.thinking_optional is False
-    assert GeminiModel.GEMINI_2_5_FLASH.thinking_optional is True
+    assert all(model.thinking_optional is False for model in GeminiModel)
 
 
 class _Model:
@@ -520,27 +508,49 @@ def test_openai_cloud_never_sends_template_kwargs(monkeypatch):
     assert THINKING_KWARG not in calls[0]
 
 
-def test_gemini_cloud_gate_blocks_chat_template_kwargs_and_warns(monkeypatch, caplog):
-    """GPT_4O above never reaches the gate at all (it isn't a thinking model, so resolution
-    short-circuits to None before ``_SUPPORTS_CHAT_TEMPLATE_KWARGS`` is ever consulted). This
-    test exercises the gate itself: GEMINI_2_5_FLASH is thinking=True and thinking_optional=True,
-    so ``thinking=False`` reaches ``_apply_resolved_thinking`` and must be rejected by the False
-    override rather than silently sent as a Qwen/vLLM template kwarg Google's endpoint doesn't
-    understand. If ``_SUPPORTS_CHAT_TEMPLATE_KWARGS`` were flipped back to True on GeminiClient,
-    this would fail: ``extra_body`` would appear in the request and no warning would be logged.
+def test_gemini_sends_a_level_as_reasoning_effort_and_no_template_kwargs(monkeypatch):
+    """A level reaches Google's endpoint as ``reasoning_effort`` and nothing else. If
+    ``_SUPPORTS_CHAT_TEMPLATE_KWARGS`` were flipped back to True on GeminiClient, ``extra_body``
+    would carry a Qwen/vLLM ``enable_thinking`` template kwarg Google's endpoint doesn't understand.
     """
     from aimu.models.providers.gemini.text import GeminiClient, GeminiModel
 
     monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
-    client, calls = _openai_compat_client(monkeypatch, GeminiClient, GeminiModel.GEMINI_2_5_FLASH)
+    client, calls = _openai_compat_client(monkeypatch, GeminiClient, GeminiModel.GEMINI_3_8_FLASH)
+
+    client.chat("hi", thinking="low")
+
+    assert calls[0]["reasoning_effort"] == "low"
+    assert "extra_body" not in calls[0]
+    assert THINKING_KWARG not in calls[0]
+
+
+def test_gemini_high_reaches_xhigh_only_where_the_model_has_it(monkeypatch):
+    """Neon and Hydrogen default to "high", so a portable "high" sent literally would be a no-op."""
+    from aimu.models.providers.gemini.text import GeminiClient, GeminiModel
+
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
+    sent = {}
+    for model in (GeminiModel.GEMINI_4_NEON, GeminiModel.GEMINI_4_CARBON):
+        client, calls = _openai_compat_client(monkeypatch, GeminiClient, model)
+        client.chat("hi", thinking="high")
+        sent[model] = calls[0]["reasoning_effort"]
+
+    assert sent == {GeminiModel.GEMINI_4_NEON: "xhigh", GeminiModel.GEMINI_4_CARBON: "high"}
+
+
+def test_gemini_thinking_false_warns_and_sends_nothing(monkeypatch, caplog):
+    from aimu.models.providers.gemini.text import GeminiClient, GeminiModel
+
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
+    client, calls = _openai_compat_client(monkeypatch, GeminiClient, GeminiModel.GEMINI_3_8_FLASH)
 
     with caplog.at_level("WARNING"):
         client.chat("hi", thinking=False)
 
     assert "extra_body" not in calls[0]
     assert "reasoning_effort" not in calls[0]
-    assert THINKING_KWARG not in calls[0]
-    assert any("has no way to disable reasoning" in r.message for r in caplog.records)
+    assert any("gemini-3.8-flash" in r.message for r in caplog.records)
 
 
 def _anthropic_kwargs(monkeypatch, model, thinking, generate_kwargs=None):
@@ -1028,9 +1038,9 @@ def _hf_tokenizer_recorder(model):
     """A stand-in HuggingFaceClient exposing only what _apply_chat_template touches on the
     plain-tokenizer branch. This is the branch QWEN_3_8_27B (the only HF models with
     thinking_levels=True) actually takes in production: its id, "Qwen/Qwen3.8-27B", does not
-    match any of the processor-branch prefixes ("Qwen/Qwen3.5", "Qwen/Qwen3.6", "google/gemma-3",
-    "google/gemma-4"), so _hf_processor is None for it and _apply_chat_template falls through to
-    the tokenizer branches below.
+    match any of the processor-branch prefixes ("Qwen/Qwen3.5", "google/gemma-4"), so
+    _hf_processor is None for it and _apply_chat_template falls through to the tokenizer
+    branches below.
     """
     from aimu.models.providers.hf.text import HuggingFaceClient, HuggingFaceModel
 
@@ -1127,9 +1137,9 @@ def test_hf_sends_no_effort_kwarg_when_the_model_has_no_levels():
     from aimu.models._internal.thinking import ResolvedThinking
     from aimu.models.providers.hf.text import HuggingFaceModel
 
-    assert HuggingFaceModel.QWEN_3_6_27B.thinking_levels is False
+    assert HuggingFaceModel.QWEN_3_5_9B.thinking_levels is False
 
-    cls, client, calls = _hf_template_recorder(HuggingFaceModel.QWEN_3_6_27B)
+    cls, client, calls = _hf_template_recorder(HuggingFaceModel.QWEN_3_5_9B)
 
     cls._apply_chat_template(client, [], thinking=ResolvedThinking(enabled=True, level="high"))
 
@@ -1234,15 +1244,13 @@ def test_non_thinking_warning_does_not_claim_a_reasoning_model_cannot_reason():
     assert something false about a well-known reasoning family. A user who reads
     "o3 is not a thinking model" has been told a falsehood and will distrust the rest.
     """
-    from aimu.models.providers.openai.text import OpenAIModel
-
     warn, seen = _collect()
 
-    resolve_thinking(_Model(value=OpenAIModel.O3.value, thinking=False), True, warn=warn)
+    resolve_thinking(_Model(value="o3", thinking=False), True, warn=warn)
 
     assert len(seen) == 1
     assert "is not a thinking model" not in seen[0]
-    assert OpenAIModel.O3.value in seen[0]
+    assert "o3" in seen[0]
 
 
 @pytest.mark.parametrize("bad", ["xhigh", 3])

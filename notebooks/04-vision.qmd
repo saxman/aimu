@@ -16,7 +16,7 @@ AIMU's `ModelClient.chat()` accepts an optional `images=` argument for vision-ca
 
 ## Setup
 
-API-key-based providers read `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, and `GOOGLE_API_KEY` from your environment (or a `.env` file in the project root). Ollama needs a vision-capable model pulled locally (e.g. `ollama pull gemma3:12b`).
+API-key-based providers read `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, and `GOOGLE_API_KEY` from your environment (or a `.env` file in the project root). Ollama needs a vision-capable model pulled locally (e.g. `ollama pull gemma4:12b`).
 
 
 ```{python}
@@ -122,19 +122,19 @@ Gemini uses Google's OpenAI-compatible endpoint, so image_url blocks pass throug
 ```{python}
 from aimu.models.openai_compat.gemini_client import GeminiModel
 
-client = ModelClient(GeminiModel.GEMINI_2_5_FLASH)
+client = ModelClient(GeminiModel.GEMINI_3_8_FLASH)
 response = client.chat("What color is this image?", images=[image_bytes])
 print(response)
 ```
 
 ## 8. Ollama (native API)
 
-AIMU rewrites image_url content blocks to Ollama's message-level `images=` field at request time. Requires a vision-capable model pulled locally (Gemma 3, Gemma 4, etc.).
+AIMU rewrites image_url content blocks to Ollama's message-level `images=` field at request time. Requires a vision-capable model pulled locally (Gemma 4, Qwen 3.5, etc.).
 
 ```{python}
 from aimu.models.ollama.ollama_client import OllamaModel
 
-client = ModelClient(OllamaModel.GEMMA_3_12B)  # pull first: ollama pull gemma3:12b
+client = ModelClient(OllamaModel.GEMMA_4_12B)  # pull first: ollama pull gemma4:12b
 response = client.chat("What color is this image?", images=[image_bytes])
 print(response)
 ```

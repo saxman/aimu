@@ -1,33 +1,69 @@
 import os
+from datetime import date
 from typing import Optional
 
 from dotenv import load_dotenv
 
+from ..._internal.deprecations import DeprecatedModel, register_deprecated
 from ...base import Model, ModelSpec
 from ..openai_compat import CLOUD_DEFAULT_GENERATE_KWARGS, CLOUD_OPENAI_GENERATE_KWARGS, OpenAICompatClient
 
 OPENAI_BASE_URL = "https://api.openai.com/v1"
 
-# o-series models reject max_tokens and require max_completion_tokens + temperature=1
-_O_SERIES_PREFIXES = ("o1", "o3", "o4")
-
 
 class OpenAIModel(Model):
-    # Standard GPT models: GPT-4o and GPT-4.1 accept audio via input_audio blocks
+    # Every member here is deprecated by OpenAI and shuts down 2027-01-14
+    # (https://developers.openai.com/docs/deprecations, verified 2026-12-04). They stay catalogued,
+    # against the usual rule of retiring a model when its provider deprecates it, because OpenAI's
+    # replacements (the GPT-6 family) need the Responses API for tool calling and this client uses
+    # Chat Completions. Until it moves, these are the only OpenAI models an Agent can use tools with.
+    # GPT-4o and GPT-4.1 accept audio via input_audio blocks.
     GPT_4O_MINI = ModelSpec("gpt-4o-mini", tools=True, vision=True, audio=True, structured_output=True)
     GPT_4O = ModelSpec("gpt-4o", tools=True, vision=True, audio=True, structured_output=True)
     GPT_4_1 = ModelSpec("gpt-4.1", tools=True, vision=True, audio=True, structured_output=True)
     GPT_4_1_MINI = ModelSpec("gpt-4.1-mini", tools=True, vision=True, audio=True, structured_output=True)
-    GPT_4_1_NANO = ModelSpec("gpt-4.1-nano", tools=True, vision=True, audio=True, structured_output=True)
-    # o-series reasoning models: reasoning tokens not accessible as text chunks,
-    # so thinking=False; pass reasoning_effort via generate_kwargs if needed
-    O4_MINI = ModelSpec("o4-mini", tools=True, vision=True, structured_output=True)
-    O3 = ModelSpec("o3", tools=True, vision=True, structured_output=True)
-    O3_MINI = ModelSpec("o3-mini", tools=True, structured_output=True)
+
+
+# OpenAI's published shutdowns (https://developers.openai.com/docs/deprecations, verified
+# 2026-12-04). OpenAI names GPT-5.6 / GPT-6 models as replacements; those are not catalogued (see
+# above), so each entry points at the nearest still-working, tool-capable member instead.
+register_deprecated(
+    OpenAIModel,
+    (
+        DeprecatedModel(
+            "O3",
+            ("o3", "o3-2025-04-16"),
+            "GPT_4_1",
+            deprecated_on=date(2026, 6, 11),
+            retires_on=date(2026, 12, 11),
+        ),
+        DeprecatedModel(
+            "O3_MINI",
+            ("o3-mini", "o3-mini-2025-01-31"),
+            "GPT_4_1_MINI",
+            deprecated_on=date(2026, 4, 22),
+            retires_on=date(2026, 10, 23),
+        ),
+        DeprecatedModel(
+            "O4_MINI",
+            ("o4-mini", "o4-mini-2025-04-16"),
+            "GPT_4_1_MINI",
+            deprecated_on=date(2026, 4, 22),
+            retires_on=date(2026, 10, 23),
+        ),
+        DeprecatedModel(
+            "GPT_4_1_NANO",
+            ("gpt-4.1-nano", "gpt-4.1-nano-2025-04-14"),
+            "GPT_4_1_MINI",
+            deprecated_on=date(2026, 4, 22),
+            retires_on=date(2026, 10, 23),
+        ),
+    ),
+)
 
 
 class OpenAIClient(OpenAICompatClient):
-    """Client for the OpenAI API (GPT and o-series models).
+    """Client for the OpenAI API (GPT models, over Chat Completions).
 
     Reads OPENAI_API_KEY from the environment (or a .env file).
     """
@@ -61,13 +97,3 @@ class OpenAIClient(OpenAICompatClient):
             timeout=timeout,
             max_retries=max_retries,
         )
-
-    def _rewrite_generate_kwargs(self, kwargs: dict) -> dict:
-        kwargs = super()._rewrite_generate_kwargs(kwargs)
-        if any(self.model.value.startswith(p) for p in _O_SERIES_PREFIXES):
-            # o-series requires max_completion_tokens instead of max_tokens,
-            # and temperature must be 1 (no sampling control)
-            kwargs["max_completion_tokens"] = kwargs.pop("max_tokens", 1024)
-            kwargs["temperature"] = 1
-            kwargs.pop("top_p", None)
-        return kwargs

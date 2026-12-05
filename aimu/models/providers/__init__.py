@@ -6,7 +6,7 @@ subclasses (Ollama-OpenAI, LM Studio, vLLM, HF-Serve, llama-server, SGLang). Pro
 with several standalone modality clients get a subpackage named by modality:
 
 - ``hf/{text,image,audio,speech}``   -- HuggingFace in-process clients
-- ``openai/{text,speech}``           -- OpenAI cloud (GPT/o-series + TTS)
+- ``openai/{text,speech}``           -- OpenAI cloud (GPT + TTS)
 - ``gemini/{text,image}``            -- Google Gemini (text via the OpenAI-compat endpoint, image via google-genai)
 
 The factory modules (``aimu.models.model_client`` etc.) import the leaf modules lazily,

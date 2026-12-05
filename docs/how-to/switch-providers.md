@@ -170,15 +170,15 @@ llama.cpp Metal backend. Three providers reach MLX-optimized weights:
 import aimu
 
 # 1. oMLX -- a dedicated MLX server. `omlx serve --model-dir ~/models` first.
-aimu.client("omlx:Qwen3.6-35B-A3B-4bit")
+aimu.client("omlx:Qwen4-35B-A3B-4bit")
 aimu.client("omlx:Muse-Glimmer-30B-4bit")  # needs oMLX >= 0.5.8.dev3 for its ATEM parsers
 
 # 2. LM Studio's MLX engine (picked automatically for MLX weights).
-aimu.client("lmstudio:qwen3.6-35b-a3b-4bit")
+aimu.client("lmstudio:qwen4-35b-a3b-4bit")
 
 # 3. Ollama 0.19+ uses MLX automatically on Apple Silicon. Nothing to configure, and the
 #    tag is unchanged -- this is the same call you'd make on a Linux box.
-aimu.client("ollama:qwen3.6:35b")
+aimu.client("ollama:qwen4:35b-a3b")
 ```
 
 **`hf` and `llamacpp` are not MLX paths.** `HuggingFaceClient` is torch/`transformers` and
@@ -191,7 +191,7 @@ For any other layout, declare the model ad hoc — flags default to `False`, so 
 
 ```python
 aimu.client("omlx:my-own-conversion-4bit;tools,thinking,vision")
-aimu.client("omlx:Qwen3.6-35B-A3B-4bit@http://mac-studio:8000/v1")  # headless Mac on the LAN
+aimu.client("omlx:Qwen4-35B-A3B-4bit@http://mac-studio:8000/v1")  # headless Mac on the LAN
 ```
 
 oMLX's default port (8000) is shared with vLLM and HF Transformers Serve, so pass `@<base_url>`

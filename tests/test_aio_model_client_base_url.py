@@ -38,8 +38,8 @@ def test_generic_prefix():
 
 
 def test_omlx_known_id_default_localhost():
-    c = AsyncModelClient("omlx:Qwen3.6-35B-A3B-4bit")
-    assert c.model.value == "Qwen3.6-35B-A3B-4bit"
+    c = AsyncModelClient("omlx:Qwen4-35B-A3B-4bit")
+    assert c.model.value == "Qwen4-35B-A3B-4bit"
     assert c.model.supports_vision is True
     assert "localhost:8000" in _openai_base_url(c)
 
@@ -55,5 +55,5 @@ def test_omlx_adhoc_directory_id():
 
 
 def test_omlx_base_url_override():
-    c = AsyncModelClient("omlx:Qwen3.6-35B-A3B-4bit@http://mac-studio:8000/v1")
+    c = AsyncModelClient("omlx:Qwen4-35B-A3B-4bit@http://mac-studio:8000/v1")
     assert "mac-studio:8000" in _openai_base_url(c)

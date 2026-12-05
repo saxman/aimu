@@ -343,7 +343,6 @@ def test_hf_model_value_is_repo_id():
 
 def test_gemini_model_value_is_api_id():
     assert GeminiImageModel.NANO_BANANA.value == "gemini-2.5-flash-image"
-    assert GeminiImageModel.NANO_BANANA_PREVIEW.value == "gemini-2.5-flash-image-preview"
 
 
 # ---------------------------------------------------------------------------

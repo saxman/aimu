@@ -107,7 +107,7 @@ def test_no_silent_enum_aliases(enum_name):
     its own ``ModelSpec`` -- including its capability flags -- is discarded. Nothing warns.
 
     The failure mode this guards is a catalog that carries both a bare and a per-quantization
-    member for one model (e.g. ``OMLXOpenAIModel``'s ``QWEN_3_6_35B`` / ``QWEN_3_6_35B_4BIT``):
+    member for one model (e.g. ``OMLXOpenAIModel``'s ``QWEN_4_35B`` / ``QWEN_4_35B_4BIT``):
     giving the bare member the quantized member's id would delete the latter outright.
     """
     enum = _text_model_enums()[enum_name]
@@ -179,43 +179,27 @@ def test_overrides_are_explained():
 
 
 EXPECTED_OVERRIDES = {
-    ("HFOpenAIModel", "GEMMA_3_12B", "tools"),
-    ("LlamaServerOpenAIModel", "GEMMA_3_12B", "tools"),
-    ("SGLangOpenAIModel", "GEMMA_3_12B", "tools"),
-    ("VLLMOpenAIModel", "GEMMA_3_12B", "tools"),
     ("LlamaCppModel", "GEMMA_4_12B", "vision"),
     ("HuggingFaceModel", "PHI_4_MINI_3_8B", "tools"),
     # Task 10: no GGUF path (llama-server, LM Studio, llama-cpp) loads an mmproj projector by
     # default, so every intrinsically vision-capable member on those three catalogs overrides
-    # vision=False. LMStudioOpenAIModel.GEMMA_3_12B additionally overrides tools=True, for the
-    # same OpenAI-compat-servers-parse-tool-calls-server-side reason as the four catalogs above.
-    ("LlamaServerOpenAIModel", "GEMMA_3_12B", "vision"),
     ("LlamaServerOpenAIModel", "GEMMA_4_E4B", "vision"),
     ("LlamaServerOpenAIModel", "GEMMA_4_12B", "vision"),
     ("LlamaServerOpenAIModel", "GEMMA_4_26B", "vision"),
     ("LlamaServerOpenAIModel", "GEMMA_4_31B", "vision"),
     ("LlamaServerOpenAIModel", "QWEN_3_5_9B", "vision"),
-    ("LlamaServerOpenAIModel", "QWEN_3_6_27B", "vision"),
-    ("LlamaServerOpenAIModel", "QWEN_3_6_35B", "vision"),
     ("LlamaServerOpenAIModel", "QWEN_3_8_27B", "vision"),
-    ("LMStudioOpenAIModel", "GEMMA_3_12B", "tools"),
-    ("LMStudioOpenAIModel", "GEMMA_3_12B", "vision"),
     ("LMStudioOpenAIModel", "GEMMA_4_E4B", "vision"),
     ("LMStudioOpenAIModel", "GEMMA_4_12B", "vision"),
     ("LMStudioOpenAIModel", "INKLING_2_MINI", "vision"),
     ("LMStudioOpenAIModel", "GEMMA_4_26B", "vision"),
     ("LMStudioOpenAIModel", "GEMMA_4_31B", "vision"),
     ("LMStudioOpenAIModel", "QWEN_3_5_9B", "vision"),
-    ("LMStudioOpenAIModel", "QWEN_3_6_27B", "vision"),
-    ("LMStudioOpenAIModel", "QWEN_3_6_35B", "vision"),
     ("LMStudioOpenAIModel", "QWEN_3_8_27B", "vision"),
-    ("LlamaCppModel", "GEMMA_3_12B", "vision"),
     ("LlamaCppModel", "GEMMA_4_E4B", "vision"),
     ("LlamaCppModel", "GEMMA_4_26B", "vision"),
     ("LlamaCppModel", "GEMMA_4_31B", "vision"),
     ("LlamaCppModel", "QWEN_3_5_9B", "vision"),
-    ("LlamaCppModel", "QWEN_3_6_27B", "vision"),
-    ("LlamaCppModel", "QWEN_3_6_35B", "vision"),
     ("LlamaCppModel", "QWEN_3_8_27B", "vision"),
     # The two vision-capable Nemotron 3.5 models, on the same three GGUF catalogs.
     ("LlamaServerOpenAIModel", "NEMOTRON_3_5_BOLT_74B", "vision"),
@@ -224,17 +208,6 @@ EXPECTED_OVERRIDES = {
     ("LMStudioOpenAIModel", "NEMOTRON_3_5_SUPER_120B", "vision"),
     ("LlamaCppModel", "NEMOTRON_3_5_BOLT_74B", "vision"),
     ("LlamaCppModel", "NEMOTRON_3_5_SUPER_120B", "vision"),
-    # Task 11: GEMMA_3_12B's MLX quantizations on both MLX-serving catalogs (oMLX and LM
-    # Studio's MLX entries) carry the same tools=True override as every other OpenAI-compat
-    # catalog's GEMMA_3_12B, for the same reason (server-side tool-call parsing). Unlike the
-    # GGUF-serving catalogs' bare GEMMA_3_12B, these do not also override vision: MLX serves
-    # vision directly, with no mmproj projector to load.
-    ("OMLXOpenAIModel", "GEMMA_3_12B_4BIT", "tools"),
-    ("OMLXOpenAIModel", "GEMMA_3_12B_8BIT", "tools"),
-    ("OMLXOpenAIModel", "GEMMA_3_12B_BF16", "tools"),
-    ("LMStudioOpenAIModel", "GEMMA_3_12B_4BIT", "tools"),
-    ("LMStudioOpenAIModel", "GEMMA_3_12B_8BIT", "tools"),
-    ("LMStudioOpenAIModel", "GEMMA_3_12B_BF16", "tools"),
 }
 
 
@@ -306,8 +279,6 @@ def test_cloud_names_do_not_collide_with_local_runtime():
 _EXPECTED_THINK_OPENER: dict[str, bool] = {
     "QWEN_3_8_27B": True,  # template tail: {{- '<think>\n' }}
     "QWEN_3_8_27B_FP8": True,
-    "QWEN_3_6_27B": True,  # same template shape as 3.5/3.8; was False until v0.13.2
-    "QWEN_3_6_27B_FP8": True,
     "QWEN_3_5_9B": True,
     "QWEN_3_8B": False,  # closed <think>\n\n</think>\n\n only, and only when thinking is off
     "GEMMA_4_E4B": False,  # <|channel>thought framing
@@ -316,7 +287,6 @@ _EXPECTED_THINK_OPENER: dict[str, bool] = {
     "DEEPSEEK_R1_8B": True,  # template tail: {{'<｜Assistant｜><think>\n'}}
     "SMOLLM3_3B": False,  # closed <think>\n\n</think>\n in non-think mode
     # Nemotron-H templates, thinking on: {{- '<|im_start|>assistant\n<think>\n' }}
-    "NEMOTRON_3_NANO_30B": True,
     "NEMOTRON_3_5_LIGHTNING_30B": True,
     "NEMOTRON_3_5_BOLT_74B": True,
     "NEMOTRON_3_5_SUPER_120B": True,

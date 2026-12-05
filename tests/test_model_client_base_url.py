@@ -46,15 +46,15 @@ def test_default_localhost_when_no_url():
 
 
 def test_omlx_known_id_default_localhost():
-    c = ModelClient("omlx:Qwen3.6-35B-A3B-4bit")
-    assert c.model.value == "Qwen3.6-35B-A3B-4bit"
+    c = ModelClient("omlx:Qwen4-35B-A3B-4bit")
+    assert c.model.value == "Qwen4-35B-A3B-4bit"
     assert c.model.supports_vision is True
     assert "localhost:8000" in _openai_base_url(c)
 
 
 def test_omlx_base_url_override():
     # The canonical oMLX deployment is a headless Mac on the LAN driven from a laptop.
-    c = ModelClient("omlx:Qwen3.6-35B-A3B-4bit@http://mac-studio:8000/v1")
+    c = ModelClient("omlx:Qwen4-35B-A3B-4bit@http://mac-studio:8000/v1")
     assert "mac-studio:8000" in _openai_base_url(c)
 
 
