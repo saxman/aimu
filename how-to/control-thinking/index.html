@@ -3585,12 +3585,9 @@ ceiling). A level string turns reasoning on <strong>and</strong> requests that s
 <p>The asymmetry is deliberate: this rule is what lets one call site serve a mixed fleet of models
 without a model-specific branch. <code>thinking=False</code> on a model that has no reasoning to disable is
 the one case that is silent rather than warned, because the statement is already true.</p>
-<p><code>thinking=False</code> is a no-op (warned, not applied) against <strong>every</strong> Gemini thinking model today,
-since AIMU has no wire mechanism yet for Gemini's off-request over the OpenAI-compatible endpoint
-it uses (see the table below). <code>GEMINI_2_5_PRO</code> carries an additional, stronger fact on top of
-that gap: Google's own API will not let this specific model disable reasoning at all
-(<code>thinking_optional=False</code>), so even a future fix to AIMU's mechanism gap would not change its
-behavior. Either way, the call proceeds at full reasoning effort. If you need to confirm what
+<p><code>thinking=False</code> is a no-op (warned, not applied) against <strong>every</strong> Gemini model: Google's API
+will not let Gemini 3 or Gemini 4 models disable reasoning at all, so each declares
+<code>thinking_optional=False</code>. The call proceeds at the model's default reasoning effort. If you need to confirm what
 actually happened, check <code>client.last_usage</code> after the call; the reasoning tokens are billed even
 though the caller asked to skip them.</p>
 <h2 id="per-provider-mechanism">Per-provider mechanism<a class="headerlink" href="#per-provider-mechanism" title="Permanent link">&para;</a></h2>
@@ -3624,7 +3621,12 @@ though the caller asked to skip them.</p>
 <td><code>output_config.effort</code> everywhere but Haiku 4.5, which takes <code>budget_tokens</code> (low 2048, medium 8000, high 16000)</td>
 </tr>
 <tr>
-<td>llama.cpp, OpenAI cloud, Gemini</td>
+<td>Gemini</td>
+<td>nothing emitted (reasoning cannot be disabled)</td>
+<td><code>reasoning_effort</code>, in each model's own vocabulary; <code>"high"</code> is sent as <code>"xhigh"</code> on Gemini 4 Neon and Hydrogen</td>
+</tr>
+<tr>
+<td>llama.cpp, OpenAI cloud</td>
 <td>nothing emitted</td>
 <td>nothing emitted</td>
 </tr>
@@ -3635,14 +3637,10 @@ HuggingFace), only Qwen 3.8 declares effort-level support today; every other mod
 providers accepts on/off (<code>True</code>/<code>False</code>) but treats a level as advisory (see above). Anthropic is
 a separate case: every <code>AnthropicModel</code> member declares effort-level support too, mapped to
 <code>output_config.effort</code>, or on Haiku 4.5 to <code>budget_tokens</code> (see the two Anthropic sections below).
-The last table row is a scope boundary rather than an absolute limitation for two of its
-three providers: OpenAI's o-series models never declare <code>thinking=True</code> in AIMU's catalog, so
-there is nothing to control on that path, and Google's OpenAI-compatible endpoint for Gemini does
-in fact document a <code>reasoning_effort</code> field (its vocabulary is <code>minimal</code>/<code>low</code>/<code>medium</code>/<code>high</code>,
-plus <code>none</code> to disable reasoning on <code>gemini-2.5-flash</code>). AIMU does not emit it yet because that
-vocabulary does not include the <code>"xhigh"</code> value the shared Qwen mapping sends for <code>"high"</code>, and
-doing this correctly needs a second, Gemini-specific effort vocabulary, which is a deferred
-follow-up. <code>llama.cpp</code> has no mechanism at all on either axis.</p>
+Every <code>GeminiModel</code> member declares its own thinking levels as <code>effort_levels</code>, so a level is
+sent as <code>reasoning_effort</code> without passing through Qwen's vocabulary. The last table row is a scope
+boundary for OpenAI: none of its catalogued models reasons, so there is nothing to control on
+that path. <code>llama.cpp</code> has no mechanism at all on either axis.</p>
 <h2 id="anthropic-exact-token-budgets-haiku-45-only">Anthropic: exact token budgets (Haiku 4.5 only)<a class="headerlink" href="#anthropic-exact-token-budgets-haiku-45-only" title="Permanent link">&para;</a></h2>
 <p>Haiku 4.5 is the last model on the <code>ENABLED</code> request shape, where a level maps to <code>budget_tokens</code>
 2048 / 8000 / 16000. If you need an exact number, pass <code>thinking_budget_tokens</code> directly in

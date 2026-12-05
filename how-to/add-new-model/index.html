@@ -3705,10 +3705,10 @@
 </ul>
 <p>An <em>intrinsic</em> flag may still legitimately differ when a specific serving path cannot expose the capability, even though the model has it. Two live examples:</p>
 <ul>
-<li><code>GEMMA_3_12B</code> has <code>tools=False</code> on the in-process HuggingFace and native-Ollama clients (they parse tool calls via a per-model format, and Gemma 3 has none assigned) but <code>tools=True</code> on the OpenAI-compat servers (they parse tool calls server-side).</li>
+<li><code>PHI_4_MINI_3_8B</code> has <code>tools=True</code> as its intrinsic fact (its chat template is trained for function calling) but <code>tools=False</code> on the in-process HuggingFace client, which parses tool calls via a per-model <code>ToolCallFormat</code> and has none assigned for it. Ollama and the OpenAI-compat servers parse tool calls server-side, so they keep <code>tools=True</code>.</li>
 <li><code>GEMMA_4_12B</code> has <code>vision=False</code> on LlamaCpp (the default GGUF path loads no <code>mmproj</code> projector; vision needs one passed via <code>chat_handler=</code>) but <code>vision=True</code> on every other provider.</li>
 </ul>
-<p>When you introduce a divergence like these, override the flag on that catalog's <code>Wire</code> with a <code>why=</code> naming what the serving path can (or can't) deliver relative to the shared fact -- e.g. <code>GEMMA_3_12B</code>'s intrinsic fact is <code>tools=False</code> (no <code>ToolCallFormat</code> assigned for the in-process HF path), so the OpenAI-compat server catalogs override it: <code>Wire("google/gemma-3-12b-it", why="OpenAI-compat servers parse tool calls server-side", tools=True)</code>. <code>Wire</code> <strong>enforces this at import time</strong>: overriding an intrinsic flag without <code>why=</code> raises <code>ValueError</code> before the module even finishes loading, so a silent capability mismatch can't ship. <code>tests/test_model_catalog_consistency.py::test_overrides_are_explained</code> additionally pins the exact set of overrides in <code>EXPECTED_OVERRIDES</code>, so a new one is a reviewed, deliberate addition to that set rather than something that just starts passing.</p>
+<p>When you introduce a divergence like these, override the flag on that catalog's <code>Wire</code> with a <code>why=</code> naming what the serving path can (or can't) deliver relative to the shared fact -- e.g. <code>PHI_4_MINI_3_8B</code>'s intrinsic fact is <code>tools=True</code>, so the HuggingFace catalog overrides it: <code>Wire("microsoft/Phi-4-mini-instruct", why="HF in-process client has no tool-call parse path for this model", tools=False)</code>. <code>Wire</code> <strong>enforces this at import time</strong>: overriding an intrinsic flag without <code>why=</code> raises <code>ValueError</code> before the module even finishes loading, so a silent capability mismatch can't ship. <code>tests/test_model_catalog_consistency.py::test_overrides_are_explained</code> additionally pins the exact set of overrides in <code>EXPECTED_OVERRIDES</code>, so a new one is a reviewed, deliberate addition to that set rather than something that just starts passing.</p>
 <h2 id="basic-case">Basic case<a class="headerlink" href="#basic-case" title="Permanent link">&para;</a></h2>
 <p>Cloud catalogs (<code>AnthropicModel</code>, <code>OpenAIModel</code>, <code>GeminiModel</code>) are single-provider, so each enum value is a plain <code>ModelSpec</code> carrying the id and every capability flag directly:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># aimu/models/providers/anthropic.py</span>
@@ -3828,11 +3828,11 @@ They are intrinsic (properties of the weights), so on a local-runtime catalog th
   this.</strong> A missing declaration degrades to a warning and a correct answer, because the
   resolver drops the level and the model answers at its default effort. A wrong declaration
   risks emitting a value the backend rejects: Qwen 3.8's chat template calls
-  <code>raise_exception</code> on an effort outside <code>{xhigh, medium, low}</code>, and Google's endpoint accepts
-  <code>minimal/low/medium/high/none</code> but not <code>xhigh</code>. Set it only once you have checked what the
+  <code>raise_exception</code> on an effort outside <code>{xhigh, medium, low}</code>, and Gemini 3.8 Flash rejects
+  <code>minimal</code> while Gemini 3.5 Flash-Lite accepts it. Set it only once you have checked what the
   model's template or API actually accepts.</li>
 <li><strong><code>thinking_optional</code></strong> (default <code>True</code>): set <code>False</code> when the model <em>always</em> reasons and
-  cannot be turned off, as <code>GEMINI_2_5_PRO</code> cannot. <code>thinking=False</code> against such a model
+  cannot be turned off, as no current Gemini model can. <code>thinking=False</code> against such a model
   warns and proceeds, so the caller is billed for reasoning they asked to skip.</li>
 <li><strong><code>nonthinking_generation_kwargs</code></strong> (default <code>None</code>): the sampling profile the model card
   specifies for instruct mode, selected automatically when thinking resolves off. When it is

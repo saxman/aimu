@@ -3604,10 +3604,10 @@ size of the layer. Ollama has no way to ask "is there an update?" before pulling
 comes when bytes start moving, not before. Progress follows at INFO, and a completion line gives the
 total downloaded. A model that was already up to date logs only at DEBUG.</p>
 <h2 id="when-a-model-is-not-installed">When a model is not installed<a class="headerlink" href="#when-a-model-is-not-installed" title="Permanent link">&para;</a></h2>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">client</span> <span class="o">=</span> <span class="n">aimu</span><span class="o">.</span><span class="n">client</span><span class="p">(</span><span class="s2">"ollama:qwen3:4b"</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">client</span> <span class="o">=</span> <span class="n">aimu</span><span class="o">.</span><span class="n">client</span><span class="p">(</span><span class="s2">"ollama:qwen3:8b"</span><span class="p">)</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">client</span><span class="o">.</span><span class="n">chat</span><span class="p">(</span><span class="s2">"hi"</span><span class="p">)</span>
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="c1"># aimu.ModelNotInstalledError: Model 'qwen3:4b' is not installed on the Ollama server at</span>
-</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="c1"># http://127.0.0.1:11434. Install it with aimu.pull("ollama:qwen3:4b") (or `ollama pull qwen3:4b`</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="c1"># aimu.ModelNotInstalledError: Model 'qwen3:8b' is not installed on the Ollama server at</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="c1"># http://127.0.0.1:11434. Install it with aimu.pull("ollama:qwen3:8b") (or `ollama pull qwen3:8b`</span>
 </span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="c1"># on that server), or construct the client with pull=True.</span>
 </span></code></pre></div>
 <p><code>ModelNotInstalledError</code> is a distinct type, so it can go in <code>FallbackClient(retry_on=...)</code> to fall

@@ -3938,39 +3938,11 @@ the per-provider mechanisms.</p>
 <td style="text-align: center;">✗</td>
 <td style="text-align: center;">✅</td>
 </tr>
-<tr>
-<td><code>GPT_4_1_NANO</code></td>
-<td><code>gpt-4.1-nano</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✅</td>
-</tr>
-<tr>
-<td><code>O4_MINI</code></td>
-<td><code>o4-mini</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✅</td>
-</tr>
-<tr>
-<td><code>O3</code></td>
-<td><code>o3</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✅</td>
-</tr>
-<tr>
-<td><code>O3_MINI</code></td>
-<td><code>o3-mini</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✗</td>
-</tr>
 </tbody>
 </table>
 <!-- /generated -->
 
-<p>o-series models emit reasoning tokens that aren't exposed via the API, so <code>thinking=False</code> even though they reason internally. Pass <code>reasoning_effort</code> via <code>generate_kwargs</code> if needed.</p>
+<p>Every model here is deprecated by OpenAI and shuts down 2027-01-14. They stay catalogued because OpenAI's replacements need the Responses API for tool calling, and <code>OpenAIClient</code> uses Chat Completions. Pass <code>reasoning_effort</code> via <code>generate_kwargs</code> if needed.</p>
 <h2 id="google-gemini-geminimodel">Google Gemini (<code>GeminiModel</code>)<a class="headerlink" href="#google-gemini-geminimodel" title="Permanent link">&para;</a></h2>
 <!-- generated:GeminiModel -->
 <table>
@@ -3985,43 +3957,36 @@ the per-provider mechanisms.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>GEMINI_2_0_FLASH</code></td>
-<td><code>gemini-2.0-flash</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✅</td>
-</tr>
-<tr>
-<td><code>GEMINI_2_0_FLASH_LITE</code></td>
-<td><code>gemini-2.0-flash-lite</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✅</td>
-</tr>
-<tr>
-<td><code>GEMINI_1_5_PRO</code></td>
-<td><code>gemini-1.5-pro</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✅</td>
-</tr>
-<tr>
-<td><code>GEMINI_1_5_FLASH</code></td>
-<td><code>gemini-1.5-flash</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✅</td>
-</tr>
-<tr>
-<td><code>GEMINI_2_5_PRO</code> ◇</td>
-<td><code>gemini-2.5-pro</code></td>
+<td><code>GEMINI_4_CARBON</code> ◆ ◇</td>
+<td><code>gemini-4-carbon</code></td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
 </tr>
 <tr>
-<td><code>GEMINI_2_5_FLASH</code></td>
-<td><code>gemini-2.5-flash</code></td>
+<td><code>GEMINI_4_NEON</code> ◆ ◇</td>
+<td><code>gemini-4-neon</code></td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+</tr>
+<tr>
+<td><code>GEMINI_4_HYDROGEN</code> ◆ ◇</td>
+<td><code>gemini-4-hydrogen</code></td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+</tr>
+<tr>
+<td><code>GEMINI_3_8_FLASH</code> ◆ ◇</td>
+<td><code>gemini-3.8-flash</code></td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+</tr>
+<tr>
+<td><code>GEMINI_3_5_FLASH_LITE</code> ◆ ◇</td>
+<td><code>gemini-3.5-flash-lite</code></td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
@@ -4030,7 +3995,7 @@ the per-provider mechanisms.</p>
 </table>
 <!-- /generated -->
 
-<p>Gemini 2.5 thinking models emit <code>&lt;think&gt;</code> tags on Google's OpenAI-compatible endpoint.</p>
+<p>Every Gemini model always reasons and takes its own thinking levels as <code>reasoning_effort</code>. Thought text is not requested on Google's OpenAI-compatible endpoint, so these models produce no <code>THINKING</code> chunks.</p>
 <h2 id="ollama-native-ollamamodel">Ollama native (<code>OllamaModel</code>)<a class="headerlink" href="#ollama-native-ollamamodel" title="Permanent link">&para;</a></h2>
 <!-- generated:OllamaModel -->
 <table>
@@ -4059,20 +4024,6 @@ the per-provider mechanisms.</p>
 <td style="text-align: center;">✅</td>
 </tr>
 <tr>
-<td><code>QWEN_3_6_35B</code></td>
-<td><code>qwen3.6:35b</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-</tr>
-<tr>
-<td><code>QWEN_3_6_27B</code></td>
-<td><code>qwen3.6:27b</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-</tr>
-<tr>
 <td><code>QWEN_3_5_9B</code></td>
 <td><code>qwen3.5:9b</code></td>
 <td style="text-align: center;">✅</td>
@@ -4080,22 +4031,8 @@ the per-provider mechanisms.</p>
 <td style="text-align: center;">✅</td>
 </tr>
 <tr>
-<td><code>QWEN_3_32B</code></td>
-<td><code>qwen3:32b</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-</tr>
-<tr>
 <td><code>QWEN_3_8B</code></td>
 <td><code>qwen3:8b</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-</tr>
-<tr>
-<td><code>QWEN_3_4B</code></td>
-<td><code>qwen3:4b</code></td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✗</td>
@@ -4129,22 +4066,8 @@ the per-provider mechanisms.</p>
 <td style="text-align: center;">✅</td>
 </tr>
 <tr>
-<td><code>GEMMA_3_12B</code></td>
-<td><code>gemma3:12b</code></td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✅</td>
-</tr>
-<tr>
 <td><code>NEMOTRON_CASCADE_2_30B</code></td>
 <td><code>nemotron-cascade-2:30b</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-</tr>
-<tr>
-<td><code>NEMOTRON_3_NANO_30B</code></td>
-<td><code>nemotron-3-nano:30b</code></td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✗</td>
@@ -4241,13 +4164,6 @@ the per-provider mechanisms.</p>
 <td style="text-align: center;">✗</td>
 </tr>
 <tr>
-<td><code>SMOLLM2_1_7B</code></td>
-<td><code>smollm2:1.7b</code></td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✗</td>
-</tr>
-<tr>
 <td><code>MUSE_GLIMMER_30B</code></td>
 <td><code>muse-glimmer:30b</code></td>
 <td style="text-align: center;">✅</td>
@@ -4301,20 +4217,6 @@ the per-provider mechanisms.</p>
 <td style="text-align: center;">✅</td>
 </tr>
 <tr>
-<td><code>QWEN_3_6_27B</code></td>
-<td><code>Qwen/Qwen3.6-27B</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-</tr>
-<tr>
-<td><code>QWEN_3_6_27B_FP8</code> §</td>
-<td><code>Qwen/Qwen3.6-27B-FP8</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-</tr>
-<tr>
 <td><code>QWEN_3_5_9B</code></td>
 <td><code>Qwen/Qwen3.5-9B</code></td>
 <td style="text-align: center;">✅</td>
@@ -4343,24 +4245,10 @@ the per-provider mechanisms.</p>
 <td style="text-align: center;">✅</td>
 </tr>
 <tr>
-<td><code>GEMMA_3_12B</code></td>
-<td><code>google/gemma-3-12b-it</code></td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✅</td>
-</tr>
-<tr>
 <td><code>NEMOTRON_H_8B</code></td>
 <td><code>nvidia/Nemotron-H-8B-Instruct-HF</code></td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✗</td>
-<td style="text-align: center;">✗</td>
-</tr>
-<tr>
-<td><code>NEMOTRON_3_NANO_30B</code></td>
-<td><code>nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
 <td style="text-align: center;">✗</td>
 </tr>
 <tr>
@@ -4401,13 +4289,6 @@ the per-provider mechanisms.</p>
 <tr>
 <td><code>MAGISTRAL_SMALL</code></td>
 <td><code>mistralai/Magistral-Small-2509</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✗</td>
-</tr>
-<tr>
-<td><code>MISTRAL_NEMO_12B</code></td>
-<td><code>mistralai/Mistral-Nemo-Instruct-2407</code></td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✗</td>
 <td style="text-align: center;">✗</td>
@@ -4530,22 +4411,8 @@ the per-provider mechanisms.</p>
 <td style="text-align: center;">✗</td>
 </tr>
 <tr>
-<td><code>QWEN_3_4B</code></td>
-<td><code>qwen3-4b</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-</tr>
-<tr>
 <td><code>QWEN_3_8B</code></td>
 <td><code>qwen3-8b</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-</tr>
-<tr>
-<td><code>QWEN_3_32B</code></td>
-<td><code>qwen3-32b</code></td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✗</td>
@@ -4558,30 +4425,9 @@ the per-provider mechanisms.</p>
 <td style="text-align: center;">✗</td>
 </tr>
 <tr>
-<td><code>QWEN_3_6_27B</code> *</td>
-<td><code>qwen3.6-27b</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-</tr>
-<tr>
-<td><code>QWEN_3_6_35B</code> *</td>
-<td><code>qwen3.6-35b-a3b</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-</tr>
-<tr>
 <td><code>QWEN_3_8_27B</code> ◆ *</td>
 <td><code>qwen3.8-27b</code></td>
 <td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-</tr>
-<tr>
-<td><code>DEEPSEEK_R1_7B</code></td>
-<td><code>deepseek-r1-7b</code></td>
-<td style="text-align: center;">✗</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✗</td>
 </tr>
@@ -4590,13 +4436,6 @@ the per-provider mechanisms.</p>
 <td><code>deepseek-r1-8b</code></td>
 <td style="text-align: center;">✗</td>
 <td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-</tr>
-<tr>
-<td><code>GEMMA_3_12B</code> *</td>
-<td><code>gemma-3-12b</code></td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✗</td>
 <td style="text-align: center;">✗</td>
 </tr>
 <tr>
@@ -4630,13 +4469,6 @@ the per-provider mechanisms.</p>
 <tr>
 <td><code>NEMOTRON_CASCADE_2_30B</code></td>
 <td><code>nemotron-cascade-2-30b-a3b</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-</tr>
-<tr>
-<td><code>NEMOTRON_3_NANO_30B</code></td>
-<td><code>nemotron-3-nano-30b-a3b</code></td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✗</td>
@@ -4683,13 +4515,6 @@ the per-provider mechanisms.</p>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✗</td>
 </tr>
-<tr>
-<td><code>SMOLLM2_1_7B</code></td>
-<td><code>smollm2-1.7b</code></td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✗</td>
-</tr>
 </tbody>
 </table>
 <!-- /generated -->
@@ -4734,13 +4559,6 @@ the per-provider mechanisms.</p>
 <td>oMLX, LM Studio ¶</td>
 </tr>
 <tr>
-<td><code>LLAMA_3_1_8B_BF16</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✗</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
 <td><code>LLAMA_3_2_3B</code></td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✗</td>
@@ -4756,13 +4574,6 @@ the per-provider mechanisms.</p>
 </tr>
 <tr>
 <td><code>LLAMA_3_2_3B_8BIT</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✗</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>LLAMA_3_2_3B_BF16</code></td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✗</td>
 <td style="text-align: center;">✗</td>
@@ -4797,13 +4608,6 @@ the per-provider mechanisms.</p>
 <td>all</td>
 </tr>
 <tr>
-<td><code>MAGISTRAL_SMALL_24B_BF16</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
 <td><code>MINISTRAL_3_14B</code></td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✗</td>
@@ -4819,13 +4623,6 @@ the per-provider mechanisms.</p>
 </tr>
 <tr>
 <td><code>MINISTRAL_3_14B_8BIT</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✗</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>MINISTRAL_3_14B_BF16</code></td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✗</td>
 <td style="text-align: center;">✗</td>
@@ -4853,13 +4650,6 @@ the per-provider mechanisms.</p>
 <td>oMLX, LM Studio ¶</td>
 </tr>
 <tr>
-<td><code>PHI_4_MINI_3_8B_FP16</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✗</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
 <td><code>PHI_4_14B</code></td>
 <td style="text-align: center;">✗</td>
 <td style="text-align: center;">✗</td>
@@ -4881,41 +4671,6 @@ the per-provider mechanisms.</p>
 <td>oMLX, LM Studio ¶</td>
 </tr>
 <tr>
-<td><code>PHI_4_14B_BF16</code></td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✗</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>QWEN_3_4B</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td>all</td>
-</tr>
-<tr>
-<td><code>QWEN_3_4B_4BIT</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>QWEN_3_4B_8BIT</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>QWEN_3_4B_BF16</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
 <td><code>QWEN_3_8B</code></td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
@@ -4931,41 +4686,6 @@ the per-provider mechanisms.</p>
 </tr>
 <tr>
 <td><code>QWEN_3_8B_8BIT</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>QWEN_3_8B_BF16</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>QWEN_3_32B</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td>all</td>
-</tr>
-<tr>
-<td><code>QWEN_3_32B_4BIT</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>QWEN_3_32B_8BIT</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>QWEN_3_32B_BF16</code></td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✗</td>
@@ -4993,69 +4713,6 @@ the per-provider mechanisms.</p>
 <td>oMLX, LM Studio ¶</td>
 </tr>
 <tr>
-<td><code>QWEN_3_5_9B_BF16</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>QWEN_3_6_27B</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅ ※</td>
-<td>all</td>
-</tr>
-<tr>
-<td><code>QWEN_3_6_27B_4BIT</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>QWEN_3_6_27B_8BIT</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>QWEN_3_6_27B_BF16</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>QWEN_3_6_35B</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅ ※</td>
-<td>Ollama, LM Studio, vLLM, HF Serve, llama-server, SGLang, oMLX ¶</td>
-</tr>
-<tr>
-<td><code>QWEN_3_6_35B_4BIT</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>QWEN_3_6_35B_8BIT</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>QWEN_3_6_35B_BF16</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td>oMLX ¶</td>
-</tr>
-<tr>
 <td><code>QWEN_3_8_27B</code> ◆</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
@@ -5074,41 +4731,6 @@ the per-provider mechanisms.</p>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>QWEN_3_8_27B_BF16</code> ◆</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td>oMLX ¶</td>
-</tr>
-<tr>
-<td><code>DEEPSEEK_R1_7B</code></td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td>all except Ollama</td>
-</tr>
-<tr>
-<td><code>DEEPSEEK_R1_7B_4BIT</code></td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>DEEPSEEK_R1_7B_8BIT</code></td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>DEEPSEEK_R1_7B_BF16</code></td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
 <td>oMLX, LM Studio ¶</td>
 </tr>
 <tr>
@@ -5133,41 +4755,6 @@ the per-provider mechanisms.</p>
 <td>oMLX, LM Studio ¶</td>
 </tr>
 <tr>
-<td><code>DEEPSEEK_R1_8B_BF16</code></td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>GEMMA_3_12B</code></td>
-<td style="text-align: center;">✅ †</td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✅ ※</td>
-<td>all</td>
-</tr>
-<tr>
-<td><code>GEMMA_3_12B_4BIT</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✅</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>GEMMA_3_12B_8BIT</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✅</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>GEMMA_3_12B_BF16</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✅</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
 <td><code>GEMMA_4_E4B</code></td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
@@ -5183,13 +4770,6 @@ the per-provider mechanisms.</p>
 </tr>
 <tr>
 <td><code>GEMMA_4_E4B_8BIT</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>GEMMA_4_E4B_BF16</code></td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
@@ -5217,13 +4797,6 @@ the per-provider mechanisms.</p>
 <td>oMLX, LM Studio ¶</td>
 </tr>
 <tr>
-<td><code>GEMMA_4_12B_BF16</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
 <td><code>GEMMA_4_26B</code></td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
@@ -5239,13 +4812,6 @@ the per-provider mechanisms.</p>
 </tr>
 <tr>
 <td><code>GEMMA_4_26B_8BIT</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>GEMMA_4_26B_BF16</code></td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
@@ -5273,13 +4839,6 @@ the per-provider mechanisms.</p>
 <td>oMLX, LM Studio ¶</td>
 </tr>
 <tr>
-<td><code>GEMMA_4_31B_BF16</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
 <td><code>NEMOTRON_CASCADE_2_30B</code></td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
@@ -5301,41 +4860,6 @@ the per-provider mechanisms.</p>
 <td>oMLX, LM Studio ¶</td>
 </tr>
 <tr>
-<td><code>NEMOTRON_CASCADE_2_30B_BF16</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>NEMOTRON_3_NANO_30B</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td>all</td>
-</tr>
-<tr>
-<td><code>NEMOTRON_3_NANO_30B_4BIT</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>NEMOTRON_3_NANO_30B_8BIT</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>NEMOTRON_3_NANO_30B_BF16</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
 <td><code>NEMOTRON_3_5_LIGHTNING_30B</code></td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
@@ -5351,13 +4875,6 @@ the per-provider mechanisms.</p>
 </tr>
 <tr>
 <td><code>NEMOTRON_3_5_LIGHTNING_30B_8BIT</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
-<td><code>NEMOTRON_3_5_LIGHTNING_30B_BF16</code></td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✗</td>
@@ -5420,13 +4937,6 @@ the per-provider mechanisms.</p>
 <td>oMLX, LM Studio ¶</td>
 </tr>
 <tr>
-<td><code>GLM_4_7_FLASH_31B_Q4_BF16</code></td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✗</td>
-<td>oMLX, LM Studio ¶</td>
-</tr>
-<tr>
 <td><code>GPT_OSS_20B</code></td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
@@ -5455,13 +4965,6 @@ the per-provider mechanisms.</p>
 <td>Ollama, LM Studio, vLLM, SGLang</td>
 </tr>
 <tr>
-<td><code>SMOLLM2_1_7B</code></td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✗</td>
-<td style="text-align: center;">✗</td>
-<td>all</td>
-</tr>
-<tr>
 <td><code>MUSE_GLIMMER_30B</code></td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
@@ -5477,13 +4980,6 @@ the per-provider mechanisms.</p>
 </tr>
 <tr>
 <td><code>MUSE_GLIMMER_30B_8BIT</code></td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td style="text-align: center;">✅</td>
-<td>oMLX ‡ ¶</td>
-</tr>
-<tr>
-<td><code>MUSE_GLIMMER_30B_BF16</code></td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
 <td style="text-align: center;">✅</td>
@@ -5514,10 +5010,9 @@ the per-provider mechanisms.</p>
 </table>
 <!-- /generated -->
 
-<p>¶ Every MLX-served model carries <strong>per-quantization</strong> members — each MLX quantization is a separate <code>mlx-community</code> repo (or, occasionally, an official publisher repo; see below), so each is a separate directory/key and therefore a separate id. Three families (Qwen 3.6 35B-A3B, Qwen 3.8 27B, Muse Glimmer 30B) additionally carry a <em>bare</em> member (<code>QWEN_3_6_35B</code>, <code>QWEN_3_8_27B</code>, <code>MUSE_GLIMMER_30B</code>): the quant-agnostic layout (one folder holding whichever quant was downloaded), the name shared with the Ollama catalogs. Every other MLX-served model below has <strong>no bare oMLX/LM-Studio-MLX member</strong> — mlx-community publishes no quant-agnostic full-precision folder for them (checked directly: the bare, unsuffixed repo segment 401s), so only <code>_4BIT</code> / <code>_8BIT</code> / <code>_BF16</code> (or the precision-specific suffix a model actually ships under; see below) are catalogued, for a machine holding one or several quants. Every id within an enum must stay distinct: two members sharing a <code>ModelSpec.id</code> silently become an enum <strong>alias</strong>, dropping the second from iteration and discarding its flags (guarded by <code>tests/test_model_catalog_consistency.py::test_no_silent_enum_aliases</code>). LM Studio's bare <code>QWEN_3_6_35B</code>/<code>QWEN_3_8_27B</code> members are the <em>GGUF</em> build (grouped into the "all" GGUF-server set above, not this MLX footnote) and no bf16 (impractical at 35B). Ollama needs no per-quant members at all: 0.19+ picks its MLX backend automatically on Apple Silicon behind an unchanged tag.</p>
-<p>Several models ship under mlx-community naming that deviates from the plain <code>-4bit</code>/<code>-8bit</code>/<code>-bf16</code> convention, so their member suffixes follow the repo rather than the convention: <code>GPT_OSS_20B_MXFP4_Q4</code>/<code>_MXFP4_Q8</code> (gpt-oss ships natively quantized to mxfp4, so mlx-community's build is a Q4/Q8 requantization of that format, not a plain bit-width quantization; no bf16 exists), <code>PHI_4_MINI_3_8B_FP16</code> (the third precision is a distinctly-named <code>-mlx-fp16</code> build, not a plain bf16 repo), and <code>NEMOTRON_3_NANO_30B_4BIT</code>/<code>_8BIT</code>/<code>_BF16</code> (the confirmed matching trio carries an extra <code>-MLX-</code> infix and Titlecase quant token in the actual repo names, e.g. <code>NVIDIA-Nemotron-3-Nano-30B-A3B-MLX-4Bit</code>, though the member suffixes themselves stay the plain convention). Two models have fewer than three quantizations confirmed: <code>MAGISTRAL_SMALL_24B</code> ships only <code>_BF16</code> (a <code>4bit-DWQ</code> variant exists but DWQ is a distinct quantization method, out of scope for this plain-quant convention) and <code>MISTRAL_7B</code> ships only <code>_4BIT</code>/<code>_8BIT</code> (no bf16 build). <code>SMOLLM2_1_7B</code> has no MLX quant member at all: mlx-community publishes only its unquantized bare repo, no quantized build.</p>
+<p>¶ Every MLX-served model carries <strong>per-quantization</strong> members — each MLX quantization is a separate <code>mlx-community</code> repo (or, occasionally, an official publisher repo; see below), so each is a separate directory/key and therefore a separate id. Only <code>_4BIT</code> and <code>_8BIT</code> builds are catalogued: bf16 MLX weights are the largest downloads and rarely the practical choice on a Mac, and a bf16 folder stays reachable ad hoc (<code>omlx:&lt;dir&gt;;tools,thinking,vision</code>). Three families (Qwen 4 35B-A3B, Qwen 3.8 27B, Muse Glimmer 30B) additionally carry a <em>bare</em> oMLX member (<code>QWEN_4_35B</code>, <code>QWEN_3_8_27B</code>, <code>MUSE_GLIMMER_30B</code>): the quant-agnostic layout (one folder holding whichever quant was downloaded), the name shared with the Ollama catalogs. Every other MLX-served model below has <strong>no bare oMLX/LM-Studio-MLX member</strong> — mlx-community publishes no quant-agnostic full-precision folder for them (checked directly: the bare, unsuffixed repo segment 401s). Every id within an enum must stay distinct: two members sharing a <code>ModelSpec.id</code> silently become an enum <strong>alias</strong>, dropping the second from iteration and discarding its flags (guarded by <code>tests/test_model_catalog_consistency.py::test_no_silent_enum_aliases</code>). LM Studio's bare <code>QWEN_3_8_27B</code> member is the <em>GGUF</em> build (grouped into the "all" GGUF-server set above, not this MLX footnote). Ollama needs no per-quant members at all: 0.19+ picks its MLX backend automatically on Apple Silicon behind an unchanged tag.</p>
+<p><code>GPT_OSS_20B</code> ships under mlx-community naming that deviates from the plain <code>-4bit</code>/<code>-8bit</code> convention, so its member suffixes follow the repo: <code>GPT_OSS_20B_MXFP4_Q4</code>/<code>_MXFP4_Q8</code> (gpt-oss ships natively quantized to mxfp4, so mlx-community's build is a Q4/Q8 requantization of that format, not a plain bit-width quantization). <code>MAGISTRAL_SMALL_24B</code> has no MLX member: mlx-community's only plain-convention build is bf16 (a <code>4bit-DWQ</code> variant exists, but DWQ is a distinct quantization method).</p>
 <p>‡ <code>MUSE_GLIMMER_30B</code> emits channel-scoped reasoning and ATEM-style XML tool calls instead of <code>&lt;think&gt;</code> tags and JSON, so a server needs dedicated parsers to surface either. Ollama parses both; vLLM does with <code>--tool-call-parser muse_glimmer --reasoning-parser muse_glimmer</code> (enable them together); and <strong>oMLX</strong> does as of <strong>0.5.8.dev3</strong>, which added Muse Glimmer with channel-scoped output parsing for ATEM tool calls. On oMLX, use an <code>mlx-community</code> checkpoint: oMLX's own <code>Jundot/Muse-Glimmer-30B-oQ4e</code> was quantized before the embedding-normalization fix and silently breaks tool calling (the model emits <code>&lt;|eot|&gt;</code> right after the reasoning block and never produces an <code>&lt;atem:function_calls&gt;</code> block, <a href="https://github.com/jundot/omlx/issues/2589">jundot/omlx#2589</a>) — a stale-quantization bug, not a parser one. Still absent from the remaining server enums: SGLang support is only on a PR branch, and LM Studio's GGUF engine, llama-server, and llama-cpp all run the same llama.cpp engine, whose parsing of this format's channel-scoped reasoning and ATEM-style tool calls is undocumented, so entries there would mean guessing <code>tools</code>/<code>thinking</code>. (An <code>mlx-community</code> MLX build of the model does exist -- see the oMLX members above -- but LM Studio's GGUF path is a separate engine from its own MLX one, and the GGUF engine is what these three catalogs share.)</p>
-<p>† <code>GEMMA_3_12B</code> is marked <code>tools=✗</code> on the Ollama-backed server (<code>OllamaOpenAIModel</code>) — the in-process HuggingFace and native-Ollama clients have no tool-call parse format for Gemma 3 — but <code>tools=✅</code> everywhere else (vLLM, SGLang, HF Serve, llama-server, LM Studio, and oMLX, including the MLX quant members of all three), which parse Gemma 3 tool calls server-side. (<code>LLAMA_3_1_8B</code>/<code>LLAMA_3_2_3B</code> were formerly <code>tools=✗</code> on the Ollama/LM Studio builds; live testing confirmed reliable tool calling on current runtimes, so they are now <code>tools=✅</code> everywhere.)</p>
 <p>※ Vision ✗ on the three GGUF-serving catalogs — <code>LlamaServerOpenAIModel</code>, <code>LMStudioOpenAIModel</code>, and (in its own table above) <code>LlamaCppModel</code> — despite ✅ here: none of the three loads an mmproj projector by default, so each overrides <code>vision=False</code> with that rationale rather than advertise a capability that fails at request time. The ✅ reflects the servers that do carry vision for this member: Ollama, vLLM, HF Serve, and SGLang (plus oMLX where noted). See <code>Wire(..., why=..., vision=False)</code> on the affected members and <code>tests/test_model_catalog_facts.py::test_gguf_catalogs_do_not_advertise_vision</code>.</p>
 <p>Gemma 4 E4B/12B are natively audio-capable, but <code>audio</code> is left off for every OpenAI-compat server because audio input isn't reliably exposed by these local servers (see the inline comments in <code>openai_compat.py</code> for the per-server reason). 26B/31B have no native audio.</p>
 <h2 id="image-generation">Image generation<a class="headerlink" href="#image-generation" title="Permanent link">&para;</a></h2>
@@ -5609,11 +5104,6 @@ the per-provider mechanisms.</p>
 <td><code>NANO_BANANA</code></td>
 <td><code>gemini-2.5-flash-image</code></td>
 <td>GA channel. Aspect ratio via <code>aspect_ratio=</code> (e.g. <code>"1:1"</code>, <code>"16:9"</code>).</td>
-</tr>
-<tr>
-<td><code>NANO_BANANA_PREVIEW</code></td>
-<td><code>gemini-2.5-flash-image-preview</code></td>
-<td>Preview channel; kept for users who pinned it.</td>
 </tr>
 </tbody>
 </table>

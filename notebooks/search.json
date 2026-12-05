@@ -1401,7 +1401,7 @@
     "href": "04-vision.html#setup",
     "title": "Vision Input",
     "section": "Setup",
-    "text": "Setup\nAPI-key-based providers read OPENAI_API_KEY, ANTHROPIC_API_KEY, and GOOGLE_API_KEY from your environment (or a .env file in the project root). Ollama needs a vision-capable model pulled locally (e.g. ollama pull gemma3:12b).\n\nimport base64\nimport io\nfrom pathlib import Path\n\nfrom PIL import Image\n\n# Build a tiny test image we can use with any vision model.\nimg = Image.new(\"RGB\", (64, 64), color=(255, 128, 0))\nbuf = io.BytesIO()\nimg.save(buf, format=\"PNG\")\nimage_bytes = buf.getvalue()\n\nimage_path = Path(\"./test_image.png\")\nimage_path.write_bytes(image_bytes)\n\nimage_data_url = \"data:image/png;base64,\" + base64.b64encode(image_bytes).decode(\"ascii\")\nprint(\"file:\", image_path, \"bytes:\", len(image_bytes))",
+    "text": "Setup\nAPI-key-based providers read OPENAI_API_KEY, ANTHROPIC_API_KEY, and GOOGLE_API_KEY from your environment (or a .env file in the project root). Ollama needs a vision-capable model pulled locally (e.g. ollama pull gemma4:12b).\n\nimport base64\nimport io\nfrom pathlib import Path\n\nfrom PIL import Image\n\n# Build a tiny test image we can use with any vision model.\nimg = Image.new(\"RGB\", (64, 64), color=(255, 128, 0))\nbuf = io.BytesIO()\nimg.save(buf, format=\"PNG\")\nimage_bytes = buf.getvalue()\n\nimage_path = Path(\"./test_image.png\")\nimage_path.write_bytes(image_bytes)\n\nimage_data_url = \"data:image/png;base64,\" + base64.b64encode(image_bytes).decode(\"ascii\")\nprint(\"file:\", image_path, \"bytes:\", len(image_bytes))",
     "crumbs": [
       "Notebooks",
       "Vision Input"
@@ -1478,7 +1478,7 @@
     "href": "04-vision.html#google-gemini",
     "title": "Vision Input",
     "section": "7. Google Gemini",
-    "text": "7. Google Gemini\nGemini uses Google’s OpenAI-compatible endpoint, so image_url blocks pass through directly.\n\nfrom aimu.models.openai_compat.gemini_client import GeminiModel\n\nclient = ModelClient(GeminiModel.GEMINI_2_5_FLASH)\nresponse = client.chat(\"What color is this image?\", images=[image_bytes])\nprint(response)",
+    "text": "7. Google Gemini\nGemini uses Google’s OpenAI-compatible endpoint, so image_url blocks pass through directly.\n\nfrom aimu.models.openai_compat.gemini_client import GeminiModel\n\nclient = ModelClient(GeminiModel.GEMINI_3_8_FLASH)\nresponse = client.chat(\"What color is this image?\", images=[image_bytes])\nprint(response)",
     "crumbs": [
       "Notebooks",
       "Vision Input"
@@ -1489,7 +1489,7 @@
     "href": "04-vision.html#ollama-native-api",
     "title": "Vision Input",
     "section": "8. Ollama (native API)",
-    "text": "8. Ollama (native API)\nAIMU rewrites image_url content blocks to Ollama’s message-level images= field at request time. Requires a vision-capable model pulled locally (Gemma 3, Gemma 4, etc.).\n\nfrom aimu.models.ollama.ollama_client import OllamaModel\n\nclient = ModelClient(OllamaModel.GEMMA_3_12B)  # pull first: ollama pull gemma3:12b\nresponse = client.chat(\"What color is this image?\", images=[image_bytes])\nprint(response)",
+    "text": "8. Ollama (native API)\nAIMU rewrites image_url content blocks to Ollama’s message-level images= field at request time. Requires a vision-capable model pulled locally (Gemma 4, Qwen 3.5, etc.).\n\nfrom aimu.models.ollama.ollama_client import OllamaModel\n\nclient = ModelClient(OllamaModel.GEMMA_4_12B)  # pull first: ollama pull gemma4:12b\nresponse = client.chat(\"What color is this image?\", images=[image_bytes])\nprint(response)",
     "crumbs": [
       "Notebooks",
       "Vision Input"
@@ -1971,7 +1971,7 @@
     "href": "05-audio-input.html#capability-check",
     "title": "Audio Input",
     "section": "8. Capability check",
-    "text": "8. Capability check\nPassing audio= to a non-audio model raises ValueError up front, before any API call.\n\nfrom aimu.models.providers.openai.text import OpenAIModel\n\n# o4-mini has supports_audio=False.\nnon_audio_client = ModelClient(OpenAIModel.O4_MINI)\ntry:\n    non_audio_client.chat(\"Transcribe this.\", audio=[audio_bytes])\nexcept ValueError as e:\n    print(\"caught:\", e)",
+    "text": "8. Capability check\nPassing audio= to a non-audio model raises ValueError up front, before any API call.\n\nfrom aimu.models.providers.anthropic import AnthropicModel\n\n# Claude models have supports_audio=False.\nnon_audio_client = ModelClient(AnthropicModel.CLAUDE_HAIKU_4_5)\ntry:\n    non_audio_client.chat(\"Transcribe this.\", audio=[audio_bytes])\nexcept ValueError as e:\n    print(\"caught:\", e)",
     "crumbs": [
       "Notebooks",
       "Audio Input"
@@ -1993,7 +1993,7 @@
     "href": "05-audio-input.html#google-gemini",
     "title": "Audio Input",
     "section": "10. Google Gemini",
-    "text": "10. Google Gemini\nGemini 2.x uses Google’s OpenAI-compatible endpoint, so input_audio blocks pass through directly. Requires GOOGLE_API_KEY.\n\nfrom aimu.models.providers.gemini.text import GeminiModel\n\ngemini_client = ModelClient(GeminiModel.GEMINI_2_5_FLASH)\nresponse = gemini_client.generate(\"Describe this audio clip.\", audio=[str(audio_path)])\nprint(response)",
+    "text": "10. Google Gemini\nGemini 2.x uses Google’s OpenAI-compatible endpoint, so input_audio blocks pass through directly. Requires GOOGLE_API_KEY.\n\nfrom aimu.models.providers.gemini.text import GeminiModel\n\ngemini_client = ModelClient(GeminiModel.GEMINI_3_8_FLASH)\nresponse = gemini_client.generate(\"Describe this audio clip.\", audio=[str(audio_path)])\nprint(response)",
     "crumbs": [
       "Notebooks",
       "Audio Input"

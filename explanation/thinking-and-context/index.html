@@ -3703,14 +3703,19 @@
 <td><code>budget_tokens</code>: low 2048, medium 8000, high 16000 (<code>ThinkingStyle.ADAPTIVE</code> models warn and ignore a level, since that request shape carries no budget parameter)</td>
 </tr>
 <tr>
-<td>llama.cpp, OpenAI cloud, Gemini</td>
+<td>Gemini</td>
+<td>nothing emitted (reasoning cannot be disabled)</td>
+<td><code>reasoning_effort</code>, in each model's own vocabulary</td>
+</tr>
+<tr>
+<td>llama.cpp, OpenAI cloud</td>
 <td>nothing emitted</td>
 <td>nothing emitted</td>
 </tr>
 </tbody>
 </table>
-<p>Among the providers that share Qwen's effort vocabulary (Ollama, the OpenAI-compatible family, HuggingFace), only Qwen 3.8 declares <code>thinking_levels=True</code> today; Anthropic's six models declare it too, mapping a level to <code>budget_tokens</code> instead (see the table above). <code>GEMINI_2_5_PRO</code> is the only model with <code>thinking_optional=False</code>, recording that Google's own API will not let this specific model disable reasoning at all; <code>thinking=False</code> against it warns and the call proceeds at full reasoning effort anyway, billed as such, and <code>client.last_usage</code> is how to observe that after the fact.</p>
-<p>The last table row is a scope boundary, not an absence of any mechanism, for two of its three providers. OpenAI's o-series models never declare <code>thinking=True</code> in AIMU's catalog, so there is nothing for this parameter to reach on that path. Gemini is different: Google's OpenAI-compatible endpoint for Gemini does document a <code>reasoning_effort</code> field (<code>minimal</code>/<code>low</code>/<code>medium</code>/<code>high</code>, plus <code>none</code> to disable reasoning on <code>gemini-2.5-flash</code>), so a real mechanism exists there. AIMU emits nothing to it only because that vocabulary excludes the <code>"xhigh"</code> value the shared Qwen mapping sends for <code>"high"</code>; supporting Gemini correctly needs a second, provider-specific effort vocabulary, which is deferred rather than built here. Until then, <code>thinking=False</code> warns and is a no-op against <strong>every</strong> Gemini thinking model, not only <code>GEMINI_2_5_PRO</code>: the wire mechanism for the off-request is missing for the whole provider, and <code>GEMINI_2_5_PRO</code>'s <code>thinking_optional=False</code> is a stronger, independent fact on top of that gap (it could not disable reasoning even once the off-request mechanism exists). <code>llama.cpp</code> has no mechanism on either axis: neither the request API nor GGUF metadata carries an effort-level field.</p>
+<p>Among the providers that share Qwen's effort vocabulary (Ollama, the OpenAI-compatible family, HuggingFace), only Qwen 3.8 declares <code>thinking_levels=True</code> today; Anthropic's six models declare it too, mapping a level to <code>budget_tokens</code> instead (see the table above). Every <code>GeminiModel</code> member declares <code>thinking_optional=False</code>, recording that Google's API will not let Gemini 3 or Gemini 4 models disable reasoning at all; <code>thinking=False</code> against one warns and the call proceeds at the model's default effort, billed as such, and <code>client.last_usage</code> is how to observe that after the fact.</p>
+<p>The last table row is a scope boundary for OpenAI: none of its catalogued models reasons, so there is nothing for this parameter to reach on that path. <code>llama.cpp</code> has no mechanism on either axis: neither the request API nor GGUF metadata carries an effort-level field.</p>
 <p>See <a href="../../how-to/control-thinking/">Control thinking effort</a> for a runnable walkthrough, including the Anthropic <code>thinking_budget_tokens</code> escape hatch for exact token control.</p>
 <h2 id="how-this-compares-to-other-frameworks">How this compares to other frameworks<a class="headerlink" href="#how-this-compares-to-other-frameworks" title="Permanent link">&para;</a></h2>
 <p>For <strong>plain multi-turn chat</strong>, this matches what litellm and similar frameworks do for the same models: prior-turn reasoning is not resent.</p>
