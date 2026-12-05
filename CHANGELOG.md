@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.43.0 (2026-12-04): Qwen 4 35B-A3B, per-model reasoning effort, and no exit hang from an unclosed MCP or A2A client
 
 ### Models
 
@@ -11,6 +11,11 @@
   same as the Qwen 3.x cards' thinking and instruct rows. Not added:
   - **HuggingFace in-process and HF Serve:** transformers has no `qwen4_moe` architecture.
   - **vLLM, SGLang, llama.cpp and llama-server:** left out of this pass, although vLLM and SGLang publish recipes.
+
+  It is listed first in `OllamaModel`, and the default model (`aimu.client()` with no `model=`) is the first
+  installed, tool-capable catalog entry. So if `qwen4:35b-a3b` is pulled, it becomes the default in place of
+  whatever was chosen before. It needs about 33 GiB of GPU memory; pass `model=` or set `AIMU_LANGUAGE_MODEL`
+  to keep the previous choice.
 - **Change: portable thinking levels map into each model's own effort vocabulary.** Qwen 4 accepts
   `low` / `high` / `xhigh` and its chat template raises on `medium`, so `thinking="medium"` becomes `high` (its
   default) and `thinking="high"` becomes `xhigh`. The vocabulary is declared per model as `effort_levels`
