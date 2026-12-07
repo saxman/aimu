@@ -2,7 +2,8 @@
 
 `SemanticMemoryStore` stores natural-language facts and retrieves them by semantic similarity. Backed by [ChromaDB](https://www.trychroma.com/): cosine-similarity vector search, in-process, persisted to a directory.
 
-Requires the `memory` extra: `pip install aimu[memory]`.
+Requires the `memory` extra: `pip install aimu[memory]`. Until `onnxruntime` (a ChromaDB dependency) publishes
+Python 3.15 wheels, this extra installs only on Python 3.14.
 
 ## Basic usage
 

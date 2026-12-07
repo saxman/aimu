@@ -66,7 +66,8 @@ store = DocumentStore(
 )
 ```
 
-Vectors need the `[memory]` extra (`pip install "aimu[memory]"`) and, for an `hf:` model, the `[hf]` extra. They
+Vectors need the `[memory]` extra (`pip install "aimu[memory]"`, Python 3.14 only until `onnxruntime` ships
+Python 3.15 wheels) and, for an `hf:` model, the `[hf]` extra. They
 are imported on the first search, not at import, so a missing extra raises `ImportError` naming it there. Changing
 the embedding model re-embeds the folder on its own.
 
