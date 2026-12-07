@@ -3704,6 +3704,14 @@ folder's metadata (<code>DocumentStore.listing</code>), opening no file, and sho
 folders below the prefix with their sizes so the model can narrow. A file nothing has read yet is listed as a
 document; once a search has read it, an unreadable one is listed with its reason. <code>save_document</code> refuses to replace
 a file that exists but cannot be read. An agent carries either this set or <code>make_document_tools</code>', not both.</p>
+<p>If your folders can change while the agent runs (a user adding one mid-conversation), pass <code>stores</code>, and
+<code>descriptions</code> with it, as a function returning the current mapping instead of the mapping itself:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">agent</span><span class="o">.</span><span class="n">tools</span> <span class="o">+=</span> <span class="n">make_collection_tools</span><span class="p">(</span><span class="k">lambda</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">stores</span><span class="p">),</span> <span class="n">descriptions</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">described</span><span class="p">))</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="n">stores</span><span class="p">[</span><span class="s2">"papers"</span><span class="p">]</span> <span class="o">=</span> <span class="n">DocumentStore</span><span class="p">(</span><span class="s2">"~/Papers"</span><span class="p">)</span>  <span class="c1"># the agent's next tool call lists and searches it</span>
+</span></code></pre></div>
+<p>Each tool call reads the function once, so a collection added later is seen on the next call, even within the
+same run. It can only add to what is read: which collections may be written is fixed by <code>writable</code> when the
+tools are built, so a collection that arrives later is read-only.</p>
 <h2 id="the-folder-stays-the-source-of-truth">The folder stays the source of truth<a class="headerlink" href="#the-folder-stays-the-source-of-truth" title="Permanent link">&para;</a></h2>
 <p>The index is a derived cache. Everything in it is rebuilt from the files, so deleting <code>index_path</code> costs only
 rebuild time, and editing, adding, or removing a file in the folder is picked up on the next search. An index that

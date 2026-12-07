@@ -6024,7 +6024,7 @@ environment allowlist) instead of a process-wide singleton.</p>
 
 
 <a href="#aimu.tools.builtin.make_collection_tools" class="headerlink" title="Permanent link">&para;</a></h2>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">make_collection_tools</span><span class="p">(</span><span class="n">stores</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">DocumentStore</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">writable</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span> <span class="n">rerank</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">descriptions</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">make_collection_tools</span><span class="p">(</span><span class="n">stores</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">DocumentStore</span><span class="p">]</span> <span class="o">|</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">DocumentStore</span><span class="p">]],</span> <span class="o">*</span><span class="p">,</span> <span class="n">writable</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span> <span class="n">rerank</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">descriptions</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span>
 </span></code></pre></div>
 
     <div class="doc doc-contents first">
@@ -6045,6 +6045,13 @@ collections holds no tool that writes; a write naming a read-only collection is 
 read-before-replace guard on <code>save_document</code> is :func:<code>make_document_tools</code>' own, keyed by
 <code>(collection, content digest)</code> so a full read in one collection never permits replacing a copy of
 the same text in another. Every miss, including a failing search, is a returned message, not a raise.</p>
+<p>A host whose collections change while its agents run (a user adding a folder mid-session) passes
+<em>stores</em>, and <em>descriptions</em> with it, as a zero-argument callable instead of a mapping. Each tool call
+reads it once, on entry, and uses that one answer for the whole call, so tools built before a collection
+existed see it on their next call and no call sees the set change under it. A live source changes which
+collections are <em>read</em>, never which are <em>written</em>: the write tools exist or not by <em>writable</em> at build,
+and a collection that arrives later is read-only unless <em>writable</em> already named it. A mapping is copied
+once, at build, so changing it afterwards changes nothing.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -6063,12 +6070,12 @@ the same text in another. Every miss, including a failing search, is a returned 
                 <code>stores</code>
             </td>
             <td>
-                  <code><span title="collections.abc.Mapping">Mapping</span>[<span title="str">str</span>, <a class="autorefs autorefs-internal" title="aimu.memory.DocumentStore" href="../memory/#aimu.memory.DocumentStore">DocumentStore</a>]</code>
+                  <code><span title="collections.abc.Mapping">Mapping</span>[<span title="str">str</span>, <a class="autorefs autorefs-internal" title="aimu.memory.DocumentStore" href="../memory/#aimu.memory.DocumentStore">DocumentStore</a>] | <span title="typing.Callable">Callable</span>[[], <span title="collections.abc.Mapping">Mapping</span>[<span title="str">str</span>, <a class="autorefs autorefs-internal" title="aimu.memory.DocumentStore" href="../memory/#aimu.memory.DocumentStore">DocumentStore</a>]]</code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Collection name to store. Its order is the order collections are listed in, and breaks
-ranking ties in search.</p>
+                <p>Collection name to store, or a callable returning that mapping. Its order is the order
+collections are listed in, and breaks ranking ties in search.</p>
               </div>
             </td>
             <td>
@@ -6112,13 +6119,14 @@ ranking ties in search.</p>
                 <code>descriptions</code>
             </td>
             <td>
-                  <code><span title="collections.abc.Mapping">Mapping</span>[<span title="str">str</span>, <span title="str">str</span>] | None</code>
+                  <code><span title="collections.abc.Mapping">Mapping</span>[<span title="str">str</span>, <span title="str">str</span>] | <span title="typing.Callable">Callable</span>[[], <span title="collections.abc.Mapping">Mapping</span>[<span title="str">str</span>, <span title="str">str</span>]] | None</code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Collection name to what it holds, shown beside that collection in <code>list_documents</code>'
-overview (<code>- work (read-only): Quarterly plans.</code>), which is where the model decides which
-collection a question belongs to. Must be keys of <em>stores</em>; a collection left out has none.</p>
+                <p>Collection name to what it holds, or a callable returning that mapping, shown beside
+that collection in <code>list_documents</code>' overview (<code>- work (read-only): Quarterly plans.</code>), which
+is where the model decides which collection a question belongs to. Must be keys of <em>stores</em> at
+build; later, a description for a collection not held is ignored, and one left out has none.</p>
               </div>
             </td>
             <td>
@@ -6178,7 +6186,7 @@ collection a question belongs to. Must be keys of <em>stores</em>; a collection 
             <td>
               <div class="doc-md-description">
                 <p>If <em>stores</em> is empty, or <em>writable</em> or <em>descriptions</em> names a collection <em>stores</em> does
-not hold.</p>
+not hold, all as they stand at build.</p>
               </div>
             </td>
           </tr>
