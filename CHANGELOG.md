@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.45.0 (2026-12-06): collection tools that see a collection added mid-run
+
+### Tools
+
+- **New: `make_collection_tools` accepts a live collection source.** `stores`, and `descriptions` with it,
+  may each be a zero-argument callable returning the mapping instead of the mapping itself. Each tool call
+  reads it once, on entry, and uses that one answer for the whole call, so tools built before a collection
+  existed list, search, and read it on their next call, within the same run. A host whose user adds a
+  folder mid-conversation no longer has to rebuild an agent's tools for the agent to see it. A live source
+  grows only what is read: the write tools exist or not by `writable` at build, and a collection that
+  arrives later is read-only unless `writable` already named it. Build-time checks run against the
+  source's first answer; afterwards a description for a collection not held is ignored. A mapping is still
+  copied once at build, so existing callers see no change.
+
 ## v0.44.0 (2026-12-04): Gemini 4 and 3.x models, retired Gemini and OpenAI models, and a smaller local catalog
 
 ### Models
