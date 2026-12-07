@@ -158,6 +158,18 @@ folders below the prefix with their sizes so the model can narrow. A file nothin
 document; once a search has read it, an unreadable one is listed with its reason. `save_document` refuses to replace
 a file that exists but cannot be read. An agent carries either this set or `make_document_tools`', not both.
 
+If your folders can change while the agent runs (a user adding one mid-conversation), pass `stores`, and
+`descriptions` with it, as a function returning the current mapping instead of the mapping itself:
+
+```python
+agent.tools += make_collection_tools(lambda: dict(stores), descriptions=lambda: dict(described))
+stores["papers"] = DocumentStore("~/Papers")  # the agent's next tool call lists and searches it
+```
+
+Each tool call reads the function once, so a collection added later is seen on the next call, even within the
+same run. It can only add to what is read: which collections may be written is fixed by `writable` when the
+tools are built, so a collection that arrives later is read-only.
+
 ## The folder stays the source of truth
 
 The index is a derived cache. Everything in it is rebuilt from the files, so deleting `index_path` costs only

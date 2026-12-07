@@ -578,6 +578,68 @@ def test_descriptions_must_name_held_collections():
         make_collection_tools(_two_collections(), descriptions={"nowhere": "Not held."})
 
 
+def test_collection_tools_read_a_callable_source_on_every_call():
+    """A host whose collections grow mid-session passes a callable, so tools already built see the new one."""
+    stores = _two_collections()
+    tools = _collection_tools(lambda: dict(stores))
+    birds = DocumentStore()
+    birds.write("/note.md", "zebra finches sing")
+    stores["birds"] = birds
+
+    assert "- birds (read-only)" in tools["list_documents"]()
+    assert "[birds] /note.md" in tools["search_documents"]("zebra")
+    assert tools["read_document"]("/note.md", collection="birds") == "zebra finches sing"
+
+
+def test_collection_tools_copy_a_mapping_source_once():
+    stores = _two_collections()
+    tools = _collection_tools(stores)
+    stores["birds"] = DocumentStore()
+
+    assert "birds" not in tools["list_documents"]()
+
+
+def test_a_grown_source_stops_letting_collection_be_omitted():
+    """With one collection held, collection may be omitted; once a second arrives, it must be named."""
+    only = DocumentStore()
+    only.write("/x.md", "the only one")
+    stores = {"kokua": only}
+    tools = _collection_tools(lambda: dict(stores))
+    assert tools["read_document"]("/x.md") == "the only one"
+
+    stores["birds"] = DocumentStore()
+
+    assert tools["read_document"]("/x.md").startswith("Name a collection")
+
+
+def test_a_callable_descriptions_source_is_read_per_call():
+    stores = _two_collections()
+    described = {"personal": "Research notes."}
+    tools = _collection_tools(lambda: dict(stores), descriptions=lambda: dict(described))
+    stores["birds"] = DocumentStore()
+    described["birds"] = "Bird notes."
+
+    assert "- birds (read-only): Bird notes." in tools["list_documents"]()
+
+
+def test_writable_never_grows_with_a_live_source():
+    stores = _two_collections()
+    tools = _collection_tools(lambda: dict(stores), writable=["work"])
+    stores["birds"] = DocumentStore()
+
+    assert tools["save_document"]("/a.md", "x", collection="birds").startswith("Refusing")
+    assert "- birds (read-only)" in tools["list_documents"]()
+
+
+def test_a_callable_source_is_checked_at_build():
+    with pytest.raises(ValueError, match="at least one"):
+        make_collection_tools(lambda: {})
+    with pytest.raises(ValueError, match="nowhere"):
+        make_collection_tools(_two_collections, writable=["nowhere"])
+    with pytest.raises(ValueError, match="nowhere"):
+        make_collection_tools(_two_collections, descriptions=lambda: {"nowhere": "Not held."})
+
+
 def test_omitted_collection_resolves_when_only_one_is_held():
     store = DocumentStore()
     store.write("/a.md", "only one")

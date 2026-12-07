@@ -2603,11 +2603,11 @@ def make_document_tools(store):
 
 
 def make_collection_tools(
-    stores: Mapping[str, DocumentStore],
+    stores: Mapping[str, DocumentStore] | Callable[[], Mapping[str, DocumentStore]],
     *,
     writable: Collection[str] = (),
     rerank: bool = False,
-    descriptions: Mapping[str, str] | None = None,
+    descriptions: Mapping[str, str] | Callable[[], Mapping[str, str]] | None = None,
 ) -> list:
     """Build ``list_documents``, ``read_document``, and ``search_documents`` over several named document
     stores, plus ``save_document`` and ``edit_document`` when any of them is *writable*.
@@ -2628,14 +2628,23 @@ def make_collection_tools(
     ``(collection, content digest)`` so a full read in one collection never permits replacing a copy of
     the same text in another. Every miss, including a failing search, is a returned message, not a raise.
 
+    A host whose collections change while its agents run (a user adding a folder mid-session) passes
+    *stores*, and *descriptions* with it, as a zero-argument callable instead of a mapping. Each tool call
+    reads it once, on entry, and uses that one answer for the whole call, so tools built before a collection
+    existed see it on their next call and no call sees the set change under it. A live source changes which
+    collections are *read*, never which are *written*: the write tools exist or not by *writable* at build,
+    and a collection that arrives later is read-only unless *writable* already named it. A mapping is copied
+    once, at build, so changing it afterwards changes nothing.
+
     Args:
-        stores: Collection name to store. Its order is the order collections are listed in, and breaks
-            ranking ties in search.
+        stores: Collection name to store, or a callable returning that mapping. Its order is the order
+            collections are listed in, and breaks ranking ties in search.
         writable: Names of the collections the write tools may change. Must be keys of *stores*.
         rerank: Rerank each search's fused results with a cross-encoder (needs the ``[hf]`` extra).
-        descriptions: Collection name to what it holds, shown beside that collection in ``list_documents``'
-            overview (``- work (read-only): Quarterly plans.``), which is where the model decides which
-            collection a question belongs to. Must be keys of *stores*; a collection left out has none.
+        descriptions: Collection name to what it holds, or a callable returning that mapping, shown beside
+            that collection in ``list_documents``' overview (``- work (read-only): Quarterly plans.``), which
+            is where the model decides which collection a question belongs to. Must be keys of *stores* at
+            build; later, a description for a collection not held is ignored, and one left out has none.
 
     Returns:
         ``[list_documents, read_document, search_documents]``, then ``[save_document, edit_document]`` when
@@ -2643,25 +2652,37 @@ def make_collection_tools(
 
     Raises:
         ValueError: If *stores* is empty, or *writable* or *descriptions* names a collection *stores* does
-            not hold.
+            not hold, all as they stand at build.
     """
     # Late: aimu.memory imports aimu.tools, which is mid-import while this module loads.
     from aimu.memory import search_collections
 
-    stores = dict(stores)
+    def fixed(mapping: Mapping) -> Callable[[], Mapping]:
+        copied = dict(mapping)
+        return lambda: copied
+
+    current_stores = stores if callable(stores) else fixed(stores)
+    current_descriptions = descriptions if callable(descriptions) else fixed(descriptions or {})
     writable = frozenset(writable)
-    if not stores:
+    initial = dict(current_stores())
+    if not initial:
         raise ValueError("make_collection_tools needs at least one collection")
-    descriptions = dict(descriptions or {})
-    for argument, names in (("writable", writable), ("descriptions", descriptions.keys())):
-        unheld = sorted(set(names) - stores.keys())
+    for argument, names in (("writable", writable), ("descriptions", dict(current_descriptions()).keys())):
+        unheld = sorted(set(names) - initial.keys())
         if unheld:
             raise ValueError(f"{argument} names collections that are not in stores: {', '.join(unheld)}")
-    held = ", ".join(stores)
 
-    def reread(path: str, collection: str) -> str:
+    # Every helper below takes `held`, the one snapshot of the collections its tool call read on entry, rather
+    # than reading the source again: a call must not list one set of collections and resolve against another.
+    def snapshot() -> dict[str, DocumentStore]:
+        return dict(current_stores())
+
+    def names(held: Mapping[str, DocumentStore]) -> str:
+        return ", ".join(held)
+
+    def reread(path: str, collection: str, held: Mapping[str, DocumentStore]) -> str:
         """The read_document call a pointer names; collection may be left out only when it is the only one."""
-        return f"read_document({path!r}, collection={collection!r})" if len(stores) > 1 else "read_document"
+        return f"read_document({path!r}, collection={collection!r})" if len(held) > 1 else "read_document"
 
     # (collection, digest) of every document text shown to the model in full: make_document_tools'
     # read-before-replace guard, with the collection in the key because two collections can hold one text.
@@ -2673,28 +2694,28 @@ def make_collection_tools(
     def access(name: str) -> str:
         return "writable" if name in writable else "read-only"
 
-    def overview_line(name: str) -> str:
+    def overview_line(name: str, described: Mapping[str, str]) -> str:
         line = f"- {name} ({access(name)})"
-        return f"{line}: {descriptions[name]}" if descriptions.get(name) else line
+        return f"{line}: {described[name]}" if described.get(name) else line
 
-    def resolve(collection: str) -> tuple[str, DocumentStore] | str:
+    def resolve(collection: str, held: Mapping[str, DocumentStore]) -> tuple[str, DocumentStore] | str:
         """The named collection and its store, or the message that says why there is none."""
         if not collection:
-            if len(stores) == 1:
-                return next(iter(stores.items()))
-            return f"Name a collection: several are held ({held}), so pass collection as one of them."
-        if collection not in stores:
-            return f"No collection named '{collection}'. The collections held are: {held}."
-        return collection, stores[collection]
+            if len(held) == 1:
+                return next(iter(held.items()))
+            return f"Name a collection: several are held ({names(held)}), so pass collection as one of them."
+        if collection not in held:
+            return f"No collection named '{collection}'. The collections held are: {names(held)}."
+        return collection, held[collection]
 
-    def resolve_writable(collection: str) -> tuple[str, DocumentStore] | str:
-        resolved = resolve(collection)
+    def resolve_writable(collection: str, held: Mapping[str, DocumentStore]) -> tuple[str, DocumentStore] | str:
+        resolved = resolve(collection, held)
         if isinstance(resolved, str):
             return resolved
         if resolved[0] not in writable:
             return (
                 f"Refusing: the '{resolved[0]}' collection is read-only, so nothing was written. "
-                f"Writable collections: {', '.join(name for name in stores if name in writable)}."
+                f"Writable collections: {', '.join(name for name in held if name in writable)}."
             )
         return resolved
 
@@ -2711,15 +2732,17 @@ def make_collection_tools(
             collection: List only this collection. Omit to list them all.
             prefix: Only list paths starting with this, e.g. "/Papers/".
         """
+        held = snapshot()
         if collection:
-            resolved = resolve(collection)
+            resolved = resolve(collection, held)
             if isinstance(resolved, str):
                 return resolved
             listed = [resolved]
             sections = []
         else:
-            listed = list(stores.items())
-            sections = ["Collections:\n" + "\n".join(overview_line(name) for name in stores)]
+            listed = list(held.items())
+            described = dict(current_descriptions())
+            sections = ["Collections:\n" + "\n".join(overview_line(name, described) for name in held)]
         advise_export = False
         for name, store in listed:
             # From the folder's metadata: reading a vault's every file to list it would extract every PDF.
@@ -2766,7 +2789,8 @@ def make_collection_tools(
         complaint = _window_complaint(offset=offset, limit=max_lines, limit_name="max_lines", unit="line")
         if complaint:
             return complaint
-        resolved = resolve(collection)
+        held = snapshot()
+        resolved = resolve(collection, held)
         if isinstance(resolved, str):
             return resolved
         name, store = resolved
@@ -2785,7 +2809,7 @@ def make_collection_tools(
             shown_whole.add((name, digest(content)))
         else:
             shown_whole.discard((name, digest(content)))
-        return _window(lines, offset=offset, limit=max_lines, unit="line", tool=reread(path, name), join="\n")
+        return _window(lines, offset=offset, limit=max_lines, unit="line", tool=reread(path, name, held), join="\n")
 
     @tool
     def search_documents(query: str, collections: list[str] | None = None, n_results: int = 8) -> str:
@@ -2801,14 +2825,15 @@ def make_collection_tools(
             collections: Names of the collections to search. Omit to search them all.
             n_results: Maximum number of passages to return (default 8).
         """
+        held = snapshot()
         if collections:
-            unknown = [name for name in collections if name not in stores]
+            unknown = [name for name in collections if name not in held]
             if unknown:
                 named = ", ".join(f"'{name}'" for name in unknown)
-                return f"No collection named {named}. The collections held are: {held}."
-            selected = {name: store for name, store in stores.items() if name in collections}
+                return f"No collection named {named}. The collections held are: {names(held)}."
+            selected = {name: store for name, store in held.items() if name in collections}
         else:
-            selected = stores
+            selected = held
         if n_results < 1:
             return f"n_results must be 1 or greater, got {n_results}"
         failures: dict[str, Exception] = {}
@@ -2840,7 +2865,7 @@ def make_collection_tools(
             header = f"[{result.collection}] {passage.path}"
             if passage.location:
                 header += f" ({passage.location})"
-            call = reread(passage.path, result.collection) if len(stores) > 1 else ""
+            call = reread(passage.path, result.collection, held) if len(held) > 1 else ""
             block = f"{header}\n{_excerpt(passage.text.strip(), passage.path, call=call)}"
             if result.also_in:
                 block += "\nalso in: " + ", ".join(f"{name}:{path}" for name, path in result.also_in)
@@ -2896,7 +2921,7 @@ def make_collection_tools(
             content: The full text of the document.
             collection: The collection to save in. May be omitted only when one collection is held.
         """
-        resolved = resolve_writable(collection)
+        resolved = resolve_writable(collection, snapshot())
         if isinstance(resolved, str):
             return resolved
         name, store = resolved
@@ -2939,7 +2964,7 @@ def make_collection_tools(
             new_str: Text to replace it with. Pass an empty string to delete it.
             collection: The collection holding it. May be omitted only when one collection is held.
         """
-        resolved = resolve_writable(collection)
+        resolved = resolve_writable(collection, snapshot())
         if isinstance(resolved, str):
             return resolved
         name, store = resolved
