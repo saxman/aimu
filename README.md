@@ -59,10 +59,13 @@ Or install only what you need. AIMU's extras fall into two kinds:
 - `aimu[tuning]`: the prompt-tuning subsystem + the evals benchmark harness (pulls `pandas`/`tqdm`)
 - `aimu[evals]`: DeepEval metric adapters
 - `aimu[a2a]`: Agent-to-Agent protocol interop
+- `aimu[memory]`: vector-backed semantic memory and document-folder vector search (ChromaDB)
 
 `aimu[all]` is every provider backend plus every capability.
 
 **One temporary exception:** `[evals]` can't share an environment with `[hf]` for now due to a `click<8.4`. HF transformers requires a newer version click. Install `aimu[evals]` in its own environment until deepeval relaxes that pin.
+
+**`[memory]` needs Python 3.14 for now.** ChromaDB depends on `onnxruntime`, which doesn't yet publish Python 3.15 wheels, so `aimu[memory]` (and `aimu[all]`, which includes it) won't install on 3.15. Use Python 3.14 if you need it. Every other extra installs on 3.15.
 
 The PyPI release can lag behind what's availble in Github. Anything under **Unreleased** in the [CHANGELOG](CHANGELOG.md) ships on `main` but is **not yet on PyPI**. To use those features, install from source until the next release:
 

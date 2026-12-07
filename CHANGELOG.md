@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Dependencies
+
+- **Change: the lock file moves to torch 2.15.0 and torchvision 0.29.2.** torch 2.13, which the lock had pinned,
+  has no Python 3.15 wheels, so `uv sync` failed on 3.15. 2.15.0 is the first torch release with them.
+- **Docs: `[memory]` installs only on Python 3.14 for now.** ChromaDB depends on `onnxruntime`, which has no
+  Python 3.15 wheels yet, so `aimu[memory]` and `aimu[all]` fail to install on 3.15. The README's extras list
+  now names `[memory]` and states the limit; the semantic-memory and document-search how-tos repeat it.
+
 ## v0.45.0 (2026-12-06): collection tools that see a collection added mid-run
 
 ### Tools
