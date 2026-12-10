@@ -9,12 +9,15 @@ tool-call message a provider would have stored.
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from aimu.agents import Agent
 from aimu.agents._tool_loop import _ToolLoop
 from aimu.models import StreamChunk, StreamingContentType
 from aimu.tools import Denied, tool
+from aimu.tools.approval import current_tool_call_id
 from helpers import MockModelClient
 
 
@@ -343,3 +346,78 @@ def test_agent_tool_approval_field_denies_and_per_run_override_approves():
     assert ran == [1]
     tool_msgs2 = [m for m in client2.messages if m["role"] == "tool"]
     assert tool_msgs2[-1]["content"] == "ran"
+
+
+def _stage_ids(client, names_and_ids):
+    """Stage tool calls with caller-chosen ids, so a test can tell which call a policy judged."""
+    client.messages.append(
+        {
+            "role": "assistant",
+            "tool_calls": [
+                {"type": "function", "function": {"name": name, "arguments": {"a": 1, "b": 1}}, "id": call_id}
+                for name, call_id in names_and_ids
+            ],
+        }
+    )
+
+
+@tool
+def tool_one(a: int, b: int) -> str:
+    """First tool."""
+    return "1"
+
+
+@tool
+def tool_two(a: int, b: int) -> str:
+    """Second tool."""
+    return "2"
+
+
+def test_the_policy_reads_the_id_of_the_call_it_is_judging():
+    seen = []
+
+    def policy(name, arguments):
+        seen.append((name, current_tool_call_id.get()))
+        return True
+
+    client = MockModelClient([])
+    _stage_ids(client, [("tool_one", "call-a"), ("tool_two", "call-b")])
+    _ToolLoop(client, [tool_one, tool_two], tool_approval=policy)._dispatch()
+    assert sorted(seen) == [("tool_one", "call-a"), ("tool_two", "call-b")]
+    assert current_tool_call_id.get() is None
+
+
+def test_concurrent_dispatch_never_crosses_call_ids():
+    seen = []
+
+    def policy(name, arguments):
+        time.sleep(0.01)
+        seen.append((name, current_tool_call_id.get()))
+        return True
+
+    client = MockModelClient([])
+    _stage_ids(client, [("tool_one", "call-a"), ("tool_two", "call-b")])
+    _ToolLoop(client, [tool_one, tool_two], concurrent_tool_calls=True, tool_approval=policy)._dispatch()
+    assert dict(seen) == {"tool_one": "call-a", "tool_two": "call-b"}
+    assert current_tool_call_id.get() is None
+
+
+def test_a_streaming_tools_policy_sees_its_call_id():
+    seen = []
+
+    @tool
+    def streamer(x: int):
+        """A streaming tool."""
+        yield StreamChunk(StreamingContentType.GENERATING, "chunk")
+        return "done"
+
+    def policy(name, arguments):
+        seen.append(current_tool_call_id.get())
+        return True
+
+    client = MockModelClient([])
+    _stage_ids(client, [("streamer", "call-s")])
+    loop = _ToolLoop(client, [streamer], tool_approval=policy)
+    list(loop._dispatch_streamed(0))
+    assert seen == ["call-s"]
+    assert current_tool_call_id.get() is None

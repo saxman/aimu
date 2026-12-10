@@ -361,7 +361,7 @@ class _AsyncToolLoop(_BaseToolLoop):
         for tc, tc_id in prepared:
             fn = by_name.get(tc["name"])
             if fn is not None and getattr(fn, "__tool_is_streaming__", False):
-                verdict = await self._tool_call_approved(tc["name"], tc["arguments"])
+                verdict = await self._tool_call_approved(tc["name"], tc["arguments"], tc_id)
                 if not verdict:
                     result_msg = self._not_approved(tc, tc_id, iteration, reason=getattr(verdict, "reason", ""))
                     self._client._append_message(result_msg)
@@ -456,7 +456,7 @@ class _AsyncToolLoop(_BaseToolLoop):
                 f"Tool '{tc['name']}' is a generator (streaming) tool. Run the agent with stream=True "
                 "to dispatch it, or convert the tool to a plain function."
             )
-        verdict = await self._tool_call_approved(tc["name"], tc["arguments"])
+        verdict = await self._tool_call_approved(tc["name"], tc["arguments"], tc_id)
         if not verdict:
             return self._not_approved(tc, tc_id, iteration, reason=getattr(verdict, "reason", ""))
         started = time.monotonic()
@@ -489,7 +489,7 @@ class _AsyncToolLoop(_BaseToolLoop):
         )
         return self._tool_message(tc, tc_id, response)
 
-    async def _tool_call_approved(self, name: str, arguments: dict) -> "bool | Denied":
+    async def _tool_call_approved(self, name: str, arguments: dict, call_id: Optional[str]) -> "bool | Denied":
         """Run the approval policy, awaiting a coroutine one.
 
         Returns the verdict rather than a plain bool so a ``Denied(reason)`` reaches
@@ -498,10 +498,16 @@ class _AsyncToolLoop(_BaseToolLoop):
         """
         import inspect
 
-        from aimu.tools.approval import approve_all
+        from aimu.tools.approval import approve_all, current_tool_call_id
 
         policy = self._tool_approval or approve_all
-        result = policy(name, arguments)
-        if inspect.isawaitable(result):
-            result = await result
+        # Set here, inside the per-call task or worker thread, so concurrent calls keep their own id.
+        token = current_tool_call_id.set(call_id)
+        try:
+            result = policy(name, arguments)
+            # Awaited inside the set: a coroutine policy runs its body here, not at the call above.
+            if inspect.isawaitable(result):
+                result = await result
+        finally:
+            current_tool_call_id.reset(token)
         return result if isinstance(result, Denied) else bool(result)

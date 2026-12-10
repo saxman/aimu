@@ -10,12 +10,24 @@ On the async surface a policy may be a coroutine function (the dispatcher awaits
 surface it must be a plain function. Set it on a client (``client.tool_approval = policy``) for
 bare ``chat()``, or on an ``Agent`` (``Agent(tool_approval=policy)`` / ``run(tool_approval=...)``),
 mirroring how ``deps`` / ``ToolContext`` injection is plumbed.
+
+A policy's signature stays ``(name, arguments)``, so a policy that wants to know *which* call it is
+judging (to record a decision under the call's id, say) reads :data:`current_tool_call_id`, which
+the loop sets for the duration of the policy call. A context variable rather than a third
+argument because every existing policy is a two-argument callable, and widening the signature
+would break each of them.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Awaitable, Callable, Union
+from contextvars import ContextVar
+from typing import Awaitable, Callable, Optional, Union
+
+# Set by the tool loops around each policy call and reset after it. Concurrent dispatch runs each
+# call in its own task (async) or worker thread (sync), each with its own context, so one call's
+# id is never visible to another call's policy. ``None`` outside a policy call.
+current_tool_call_id: ContextVar[Optional[str]] = ContextVar("current_tool_call_id", default=None)
 
 
 @dataclass(frozen=True)

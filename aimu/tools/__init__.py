@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING
 from importlib import import_module as _import_module
 
 from . import builtin
-from .approval import Denied, ToolApproval, approve_all
+from .approval import Denied, ToolApproval, approve_all, current_tool_call_id
 from .context import ToolContext
 from .decorator import ToolArgumentError, ToolSignatureError, coerce_tool_arguments, tool
 from .groups import ToolGroup
@@ -59,6 +59,7 @@ __all__ = [
     "MCPClient",
     "MCPConnectionError",
     "Denied",
+    "current_tool_call_id",
     "ToolApproval",
     "ToolArgumentError",
     "ToolContext",

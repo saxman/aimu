@@ -1051,7 +1051,7 @@ class _ToolLoop(_BaseToolLoop):
                     raise ValueError(
                         f"Tool '{tc['name']}' is an async streaming tool. Use the aimu.aio surface to dispatch it."
                     )
-                verdict = self._tool_call_approved(tc["name"], tc["arguments"])
+                verdict = self._tool_call_approved(tc["name"], tc["arguments"], tc_id)
                 if not verdict:
                     result_msg = self._not_approved(tc, tc_id, iteration, reason=getattr(verdict, "reason", ""))
                     self._client._append_message(result_msg)
@@ -1138,7 +1138,7 @@ class _ToolLoop(_BaseToolLoop):
                 f"Tool '{tc['name']}' is a generator (streaming) tool. Run the agent with stream=True "
                 "to dispatch it, or convert the tool to a plain function."
             )
-        verdict = self._tool_call_approved(tc["name"], tc["arguments"])
+        verdict = self._tool_call_approved(tc["name"], tc["arguments"], tc_id)
         if not verdict:
             return self._not_approved(tc, tc_id, iteration, reason=getattr(verdict, "reason", ""))
         started = time.monotonic()
@@ -1167,7 +1167,7 @@ class _ToolLoop(_BaseToolLoop):
         )
         return self._tool_message(tc, tc_id, response)
 
-    def _tool_call_approved(self, name: str, arguments: dict) -> "bool | Denied":
+    def _tool_call_approved(self, name: str, arguments: dict, call_id: Optional[str]) -> "bool | Denied":
         """Run the approval policy (default approves everything). Rejects a coroutine policy.
 
         Returns the policy's verdict rather than a plain bool, so a ``Denied(reason)`` reaches
@@ -1175,10 +1175,15 @@ class _ToolLoop(_BaseToolLoop):
         """
         import inspect
 
-        from aimu.tools.approval import approve_all
+        from aimu.tools.approval import approve_all, current_tool_call_id
 
         policy = self._tool_approval or approve_all
-        result = policy(name, arguments)
+        # Set here, inside the per-call task or worker thread, so concurrent calls keep their own id.
+        token = current_tool_call_id.set(call_id)
+        try:
+            result = policy(name, arguments)
+        finally:
+            current_tool_call_id.reset(token)
         if inspect.isawaitable(result):
             result.close()
             raise ValueError(

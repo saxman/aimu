@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Tools
+
+- **New: the approval policy can read which tool call it is judging.** `aimu.tools.approval.current_tool_call_id`
+  (also `aimu.tools.current_tool_call_id`) holds the call's id during the policy call and is `None` outside it.
+  Policies keep their `(name, arguments)` signature.
+
 ### Dependencies
 
 - **Change: the lock file moves to torch 2.15.0 and torchvision 0.29.2.** torch 2.13, which the lock had pinned,
