@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.46.0 (2026-12-10): approval policies that know which call they are judging
 
 ### Tools
 
