@@ -311,6 +311,7 @@ REQUIRED_TOOLS = {
     "approve_all",
     "builtin",
     "coerce_tool_arguments",
+    "current_tool_call_id",
     "tool",
 }
 CONDITIONAL_TOOLS = set()
