@@ -3620,8 +3620,9 @@ user confirms before the assistant writes and runs code.</p>
 <li><a href="../build-personal-assistant/">Build a personal assistant</a>: the approval demo in context</li>
 </ul>
 <h2 id="gate-each-sub-agent-type-differently">Gate each sub-agent type differently<a class="headerlink" href="#gate-each-sub-agent-type-differently" title="Permanent link">&para;</a></h2>
-<p>A typed spawn spec can carry its own <code>"tool_approval"</code>, so a coder can be asked about <code>run_command</code> while a
-researcher is not. Omitted, a spec inherits the factory's gate. See <a href="../spawn-subagents/">Spawn sub-agents</a>.</p>
+<p>The spawn factory's <code>tool_approval=</code> is the gate every spawned worker inherits. To ask about <code>run_command</code> for a
+coder and not for a researcher, build each worker with <code>build_agent</code> and give it its own <code>tool_approval=</code>; a spec
+has no gate key. See <a href="../spawn-subagents/#build-each-worker-yourself">Spawn sub-agents</a>.</p>
 
 
 

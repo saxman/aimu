@@ -3791,8 +3791,9 @@ so a delegated run's usage doesn't have to stay invisible:</p>
 </span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>
 </span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="n">spawn</span> <span class="o">=</span> <span class="n">make_subagent_tool</span><span class="p">(</span><span class="s2">"anthropic:claude-sonnet-4-6"</span><span class="p">,</span> <span class="n">events</span><span class="o">=</span><span class="n">my_sink</span><span class="p">)</span>
 </span></code></pre></div>
-<p>The factory sets it on every spawned child's <code>Agent.events</code> field (not passed to that child's
-<code>run</code>, which is what makes it cover a streamed spawn too). Leave it out and a spawn reports
+<p>The factory sets it on every spawned child's <code>Agent.events</code> field, and each spawn also passes it to
+that child's <code>run</code> wrapped in a watch that forwards every event and keeps the child's <code>RunFinished</code>
+(so the spawn tool can say when the round cap ended the child); both cover a streamed spawn too. Leave it out and a spawn reports
 nowhere: its fresh client has no family membership to fall back on and no <code>self.events</code> of its
 own either, so a caller measuring a whole turn's cost would otherwise silently under-count every
 delegation.</p>

@@ -3958,8 +3958,11 @@ structured, usage, image/audio I/O), the <code>_AgentLoopMixin</code>, <code>_Fa
 concurrency primitive (<code>asyncio.TaskGroup</code> vs <code>ThreadPoolExecutor</code>), and the streaming return type
 (<code>AsyncIterator[StreamChunk]</code> vs <code>Iterator[StreamChunk]</code> — a deliberate asymmetry).</p>
 <p>The async surface also carries a few <strong>async-only</strong> primitives for always-on assistants: the
-<code>Channel</code> transport (<code>CLIChannel</code>, <code>WebChannel</code>), the <code>Scheduler</code> for proactive triggers, and
-<code>RunHandle</code> for cooperative run cancellation. See <a href="../async-design/">Async design</a>.</p>
+<code>Channel</code> transport (<code>CLIChannel</code>, <code>WebChannel</code>), the <code>Scheduler</code> for proactive triggers,
+<code>RunHandle</code> for cooperative run cancellation, and <code>SubagentObserver</code> for watching a spawned
+sub-agent live. Each exists to feed a live front end, and every front-end primitive is async, so a
+sync twin would have nothing to feed. Everything else keeps full parity, classes and arguments
+alike. See <a href="../async-design/">Async design</a>.</p>
 <h2 id="streaming-one-chunk-type-everywhere">Streaming: one chunk type everywhere<a class="headerlink" href="#streaming-one-chunk-type-everywhere" title="Permanent link">&para;</a></h2>
 <p><code>StreamChunk(phase, content, agent=None, iteration=0)</code> is the single chunk type yielded by every
 streaming path — <code>client.chat()</code>, <code>Agent.run()</code>, every workflow <code>run()</code>, image/audio generation,

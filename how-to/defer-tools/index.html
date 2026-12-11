@@ -3561,12 +3561,20 @@ starting a second one.</p>
 <p><code>load_tool_group</code> is the host acting directly, so it does not pass through <code>tool_approval</code>; only the
 model's <code>load_tools</code> call does.</p>
 <h2 id="give-a-sub-agent-groups">Give a sub-agent groups<a class="headerlink" href="#give-a-sub-agent-groups" title="Permanent link">&para;</a></h2>
-<p>A typed spawn spec takes <code>"tool_groups"</code>; each spawn builds a fresh agent, so its loads are its own:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.aio.tools.builtin</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_async_subagent_tool</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">spawn</span> <span class="o">=</span> <span class="n">make_async_subagent_tool</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">agent_types</span><span class="o">=</span><span class="p">{</span>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>    <span class="s2">"researcher"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"system_message"</span><span class="p">:</span> <span class="s2">"Research the task."</span><span class="p">,</span> <span class="s2">"tool_groups"</span><span class="p">:</span> <span class="p">[</span><span class="n">web</span><span class="p">]},</span>
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="p">})</span>
+<p>A spawn spec has no <code>tool_groups</code> key, and the spawn factories have no tool-group argument, so a spawned worker
+gets none unless you build it yourself with <a href="../spawn-subagents/#build-each-worker-yourself"><code>build_agent</code></a>; each
+spawn builds a fresh agent, so its loads are its own:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.aio</span><span class="w"> </span><span class="kn">import</span> <span class="n">Agent</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.aio.tools.builtin</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_async_subagent_tool</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="k">def</span><span class="w"> </span><span class="nf">build_agent</span><span class="p">(</span><span class="n">agent_type</span><span class="p">,</span> <span class="n">client</span><span class="p">):</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>    <span class="k">return</span> <span class="n">Agent</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="s2">"Research the task."</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="sa">f</span><span class="s2">"subagent-</span><span class="si">{</span><span class="n">agent_type</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">tool_groups</span><span class="o">=</span><span class="p">[</span><span class="n">web</span><span class="p">])</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="n">spawn</span> <span class="o">=</span> <span class="n">make_async_subagent_tool</span><span class="p">(</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>    <span class="n">model</span><span class="p">,</span> <span class="n">agent_types</span><span class="o">=</span><span class="p">{</span><span class="s2">"researcher"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"system_message"</span><span class="p">:</span> <span class="s2">"Research the task."</span><span class="p">}},</span> <span class="n">build_agent</span><span class="o">=</span><span class="n">build_agent</span>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="p">)</span>
 </span></code></pre></div>
 
 

@@ -6485,7 +6485,7 @@ ingested into it) is a meaningful, explicit choice.</p>
 
 
 <a href="#aimu.tools.builtin.make_subagent_tool" class="headerlink" title="Permanent link">&para;</a></h2>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">make_subagent_tool</span><span class="p">(</span><span class="n">model</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Model</span><span class="p">,</span> <span class="n">BaseModelClient</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">system_message</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_SUBAGENT_SYSTEM_MESSAGE</span><span class="p">,</span> <span class="n">tools</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">Callable</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">agent_types</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">max_depth</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="n">max_iterations</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10</span><span class="p">,</span> <span class="n">concurrent_tool_calls</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">deps</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">tool_approval</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">tool_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s1">'spawn_subagent'</span><span class="p">,</span> <span class="n">events</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">EventSink</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">compaction</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">inbox</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Inbox</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">make_subagent_tool</span><span class="p">(</span><span class="n">model</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Model</span><span class="p">,</span> <span class="n">BaseModelClient</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">system_message</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_SUBAGENT_SYSTEM_MESSAGE</span><span class="p">,</span> <span class="n">tools</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">Callable</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">agent_types</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">max_depth</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="n">max_iterations</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10</span><span class="p">,</span> <span class="n">concurrent_tool_calls</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">deps</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">tool_approval</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">tool_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s1">'spawn_subagent'</span><span class="p">,</span> <span class="n">events</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">EventSink</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">compaction</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">inbox</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Inbox</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">build_agent</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">BaseModelClient</span><span class="p">],</span> <span class="n">Agent</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span>
 </span></code></pre></div>
 
     <div class="doc doc-contents first">
@@ -6508,10 +6508,9 @@ the GIL/CUDA, and a shared <code>deps</code> object handed to concurrent spawns 
   sub-agent using <code>system_message</code> + <code>tools</code>.</li>
 <li>Typed (<code>agent_types</code> given): the tool is <code>spawn_subagent(agent_type, task)</code> over a registry
   of named specialists (each value a dict with <code>"system_message"</code> and optional <code>"tools"</code> /
-  <code>"model"</code> / <code>"thinking"</code> / <code>"generate_kwargs"</code> / <code>"max_iterations"</code> / <code>"compaction"</code> /
-  <code>"inbox"</code> / <code>"tool_groups"</code> / <code>"tool_approval"</code>, and nothing else -- an unrecognized spec key raises at factory-call time rather
-  than being ignored, since an ignored key reads exactly like an applied one); the available names
-  are listed in the tool description. An
+  <code>"model"</code> / <code>"thinking"</code> / <code>"generate_kwargs"</code> / <code>"max_iterations"</code>, and nothing else -- an
+  unrecognized spec key raises at factory-call time rather than being ignored, since an ignored key
+  reads exactly like an applied one); the available names are listed in the tool description. An
   unknown <code>agent_type</code>, by contrast, is returned to the model as a tool result (self-correction),
   not raised: that one is the model's mistake to recover from, where a bad spec key is the
   programmer's.
@@ -6531,22 +6530,14 @@ the GIL/CUDA, and a shared <code>deps</code> object handed to concurrent spawns 
   without being written into each spec. It must be an int &gt;= 1, checked at factory-call time, because
   <code>bool</code> is an <code>int</code> subclass (so <code>True</code> would read as a cap of 1) and a cap below 1 is a loop
   that makes no model call at all.
-  <code>"compaction"</code> is the callable :class:<code>~aimu.agents.Agent</code> applies to every request, and it
-  is read by <em>membership</em> rather than <code>.get()</code>: an absent key falls back to this factory's own
-  <code>compaction</code> (a third key with a factory tier, alongside <code>"model"</code> and <code>"max_iterations"</code>),
-  while a spec naming <code>"compaction": None</code> turns that policy off for one specialist. Those two
-  cases are indistinguishable to <code>.get()</code>, which is why this key does not follow the others.
-  <code>"inbox"</code> is an :class:<code>~aimu.agents.inbox.Inbox</code> source of mid-run messages for one
-  spawned agent, read by the same <em>membership</em> rule as <code>"compaction"</code> and for the same reason: a
-  spec naming <code>"inbox": None</code> is turning the factory's source off for this one specialist,
-  which <code>.get()</code> cannot tell apart from a spec that never mentioned the key.
-  <code>"tool_groups"</code> is a list of :class:<code>~aimu.tools.ToolGroup</code> the specialist can load on demand.
-  There is no factory tier, so a spec omitting it spawns none; each spawn builds a fresh agent, so
-  its loads are its own even when several spawns of one type run at once.
-  <code>"tool_approval"</code> is this specialist's own approval gate, read by the <em>membership</em> rule:
-  omitted, it inherits the factory's <code>tool_approval</code>; <code>"tool_approval": None</code> turns gating off
-  for this one specialist. A nested spawn tool keeps the factory's gate, for the reason it keeps
-  the factory's <code>inbox</code>.</li>
+  A spec describes the worker; a hook into the worker's loop goes through <code>build_agent</code>. Of the
+  six keys <code>"system_message"</code> is required and the rest are read with <code>.get()</code> (<code>"tools"</code> holds
+  callables, which is the reason a spec exists). Compaction, an inbox, an approval gate, and tool groups are live
+  objects that hook into the loop, so they are not spec keys: a roster-wide one stays on this factory
+  (<code>compaction=</code>, <code>inbox=</code>, <code>tool_approval=</code>), and a per-type one is set by constructing the
+  agent in <code>build_agent</code>. A spec naming one of those four raises as an unknown key, with a pointer
+  here. Without a builder a spawned worker gets no tool groups, since there is no factory-level
+  <code>tool_groups</code>. Compaction itself is unchanged: :class:<code>~aimu.agents.Agent</code> still takes it.</li>
 </ul>
 <p>A spawned sub-agent that runs out of context does not raise: the <code>ContextOverflowError</code> becomes a
 tool result naming the <em>sub-agent's</em> window as the one that filled. Uncaught, it would reach the
@@ -6558,7 +6549,10 @@ single tool result too large for the window is the <em>tool's</em> to cap, since
 most recent group without orphaning the call it answers.</p>
 <p><code>max_depth</code> (default 1) is the recursion guard: it counts the caller's agent as level 1, so the
 default gives spawned sub-agents <em>no</em> spawn tool of their own. <code>max_depth=2</code> lets one more level
-spawn, and so on; the nested tool is rebuilt with a decremented depth, so recursion is finite.</p>
+spawn, and so on; the nested tool is rebuilt with a decremented depth, so recursion is finite. With
+<code>build_agent</code>, <code>max_depth</code> must stay at 1 (AIMU does not construct the agent that would carry the
+nested tool): to nest, give the built agent its own spawn tool, and pass it <code>events=</code> (and, on the
+async surface, <code>observer=</code>) explicitly, since a host-built nested tool inherits neither.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -6775,7 +6769,7 @@ so the tool can say when the round cap ended the child.</p>
                 <p>A <code>list[dict] -&gt; list[dict]</code> callable applied to every request of every spawned
 agent, so a long-running worker sends a trimmed context rather than dying in it; its own
 history stays whole. The parent's requests are untouched: this reaches the child's only. A
-spec's own <code>"compaction"</code> overrides it, and <code>"compaction": None</code> in a spec turns it off.</p>
+per-type policy is built into the agent in <code>build_agent</code>.</p>
               </div>
             </td>
             <td>
@@ -6793,13 +6787,55 @@ spec's own <code>"compaction"</code> overrides it, and <code>"compaction": None<
               <div class="doc-md-description">
                 <p>An :class:<code>~aimu.agents.inbox.Inbox</code> source of mid-run messages for every
 spawned agent. Each spawn opens its own reader from it, so several spawns (or nested
-ones) sharing one source never share a cursor. A spec's own <code>"inbox"</code> overrides it,
-and <code>"inbox": None</code> in a spec turns it off for that one specialist. A nested spawn
-tool (<code>max_depth &gt; 1</code>) carries <strong>this</strong> factory-level source to the grandchildren it
-builds, never the spec-level one that happened to build its parent, by the same argument
-as <code>max_iterations</code>: a nested tool serves the whole roster again, so it is built from
-the factory's tier rather than from one specialist's. So <code>"inbox": None</code> in a spec
-turns the source off for that one agent and not for anything it goes on to spawn.</p>
+ones) sharing one source never share a cursor. A per-type inbox is built into the agent in
+<code>build_agent</code>. A nested spawn tool (<code>max_depth &gt; 1</code>) carries <strong>this</strong> factory-level source
+to the grandchildren it builds, by the same argument as <code>max_iterations</code>: a nested tool
+serves the whole roster again, so it is built from the factory's tier.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>build_agent</code>
+            </td>
+            <td>
+                  <code><span title="typing.Optional">Optional</span>[<span title="typing.Callable">Callable</span>[[<span title="typing.Optional">Optional</span>[<span title="str">str</span>], <a class="autorefs autorefs-internal" title="aimu.models.BaseModelClient" href="../models/#aimu.models.BaseModelClient">BaseModelClient</a>], <a class="autorefs autorefs-internal" title="aimu.agents.Agent
+
+
+  
+      dataclass
+   (aimu.agents.agent.Agent)" href="../agents/#aimu.agents.Agent">Agent</a>]]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>A host-supplied <code>(agent_type, client) -&gt; Agent</code> that constructs each worker, so a
+host needing a setting AIMU's spec has no key for (a subclass, a different gate per worker)
+does not wait on a new key. Called synchronously once per spawn; <code>agent_type</code> is <code>None</code> in
+generic mode, and <code>client</code> is the fresh one AIMU builds per spawn from the spec's
+<code>"model"</code> (or this factory's <code>model</code>) with the spec's <code>"generate_kwargs"</code> applied. Any
+:class:<code>~aimu.agents.Agent</code> subclass is accepted; anything else raises <code>TypeError</code>. The
+returned agent is then run exactly as AIMU's own worker is (run id, <code>parent_run_id</code>, round-cap
+note, overflow and missing-model results).</p>
+<p>The builder must return a <strong>new</strong> agent on every call: one cached per type would share a client
+and its history between concurrent spawns, which is the isolation this tool exists to give. The
+agent's <code>name</code> is the run's identity (<code>new_run_id(agent.name)</code>, the observer's <code>spawn_id</code>,
+the inbox reader's label), so name it <code>subagent-&lt;agent_type&gt;</code> for the ids AIMU's own workers
+carry. The run reports to this factory's <code>events</code> when it is set; otherwise to a sink the
+builder set on the agent itself (<code>Agent(events=...)</code>).</p>
+<p>The builder owns construction, so the other construction arguments (<code>system_message</code>,
+<code>tools</code>, <code>max_iterations</code>, <code>concurrent_tool_calls</code>, <code>deps</code>, <code>tool_approval</code>,
+<code>compaction</code>, <code>inbox</code>, <code>max_depth</code>) must stay at their defaults and a spec may carry only
+<code>"system_message"</code>, <code>"model"</code> and <code>"generate_kwargs"</code>; both raise at factory-call time
+rather than being ignored. Of those three, <code>"model"</code> and <code>"generate_kwargs"</code> shape the
+client the builder receives, but <code>"system_message"</code> feeds only the tool's menu: the builder
+is not handed the spec, so it must apply the persona itself (e.g. by closing over
+<code>agent_types[agent_type]</code>). A builder builds every type, so a roster cannot mix built and
+plain types: build the plain ones from their own spec data in the builder, or mint two spawn
+tools with different <code>tool_name</code> values. An exception the builder raises propagates, as a
+construction error does without one.</p>
               </div>
             </td>
             <td>

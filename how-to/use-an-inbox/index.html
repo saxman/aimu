@@ -3773,29 +3773,40 @@ indistinguishable from a user who never typed: it was the one failure here a hos
 discover. It fails open on a reader whose signature cannot be read (a <code>functools.partial</code> over a
 C-implemented function), since an unreadable signature is no evidence of a wrong one.</p>
 <h2 id="one-mailbox-for-a-roster-of-sub-agents">One mailbox for a roster of sub-agents<a class="headerlink" href="#one-mailbox-for-a-roster-of-sub-agents" title="Permanent link">&para;</a></h2>
-<p>An <code>Inbox</code> reaches spawned sub-agents through the same two seams <code>compaction</code> uses. The factory
-takes one, and a typed <code>agent_types</code> spec may carry its own:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">builtin</span>
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.tools.builtin</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_subagent_tool</span>
-</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>
-</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="n">spawn</span> <span class="o">=</span> <span class="n">make_subagent_tool</span><span class="p">(</span>
-</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>    <span class="s2">"ollama:qwen3:8b"</span><span class="p">,</span>
-</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>    <span class="n">inbox</span><span class="o">=</span><span class="n">mailbox</span><span class="p">,</span>                                     <span class="c1"># every spawned agent reads this</span>
-</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>    <span class="n">agent_types</span><span class="o">=</span><span class="p">{</span>
-</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>        <span class="s2">"researcher"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"system_message"</span><span class="p">:</span> <span class="s2">"You research."</span><span class="p">,</span> <span class="s2">"tools"</span><span class="p">:</span> <span class="n">builtin</span><span class="o">.</span><span class="n">web</span><span class="p">},</span>
-</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>        <span class="s2">"writer"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"system_message"</span><span class="p">:</span> <span class="s2">"You write."</span><span class="p">,</span> <span class="s2">"inbox"</span><span class="p">:</span> <span class="kc">None</span><span class="p">},</span>   <span class="c1"># this one reads nothing</span>
-</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a>    <span class="p">},</span>
-</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="p">)</span>
+<p>An <code>Inbox</code> reaches spawned sub-agents through the factory's <code>inbox=</code> argument, which every spawned
+agent reads. A spec has no <code>inbox</code> key: an inbox is a hook into the worker's loop, so a per-type one
+goes through <a href="../spawn-subagents/#build-each-worker-yourself"><code>build_agent</code></a>.</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.agents</span><span class="w"> </span><span class="kn">import</span> <span class="n">Agent</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">builtin</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.tools.builtin</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_subagent_tool</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="n">ROSTER</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>    <span class="s2">"researcher"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"system_message"</span><span class="p">:</span> <span class="s2">"You research."</span><span class="p">},</span>
+</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>    <span class="s2">"writer"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"system_message"</span><span class="p">:</span> <span class="s2">"You write."</span><span class="p">},</span>
+</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="p">}</span>
+</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>
+</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a>
+</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="k">def</span><span class="w"> </span><span class="nf">build_agent</span><span class="p">(</span><span class="n">agent_type</span><span class="p">,</span> <span class="n">client</span><span class="p">):</span>
+</span><span id="__span-7-12"><a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a>    <span class="n">spec</span> <span class="o">=</span> <span class="n">ROSTER</span><span class="p">[</span><span class="n">agent_type</span><span class="p">]</span>
+</span><span id="__span-7-13"><a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a>    <span class="k">return</span> <span class="n">Agent</span><span class="p">(</span>
+</span><span id="__span-7-14"><a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a>        <span class="n">client</span><span class="p">,</span>
+</span><span id="__span-7-15"><a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a>        <span class="n">spec</span><span class="p">[</span><span class="s2">"system_message"</span><span class="p">],</span>
+</span><span id="__span-7-16"><a id="__codelineno-7-16" name="__codelineno-7-16" href="#__codelineno-7-16"></a>        <span class="n">name</span><span class="o">=</span><span class="sa">f</span><span class="s2">"subagent-</span><span class="si">{</span><span class="n">agent_type</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span id="__span-7-17"><a id="__codelineno-7-17" name="__codelineno-7-17" href="#__codelineno-7-17"></a>        <span class="n">tools</span><span class="o">=</span><span class="n">builtin</span><span class="o">.</span><span class="n">web</span> <span class="k">if</span> <span class="n">agent_type</span> <span class="o">==</span> <span class="s2">"researcher"</span> <span class="k">else</span> <span class="p">[],</span>
+</span><span id="__span-7-18"><a id="__codelineno-7-18" name="__codelineno-7-18" href="#__codelineno-7-18"></a>        <span class="n">inbox</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">agent_type</span> <span class="o">==</span> <span class="s2">"writer"</span> <span class="k">else</span> <span class="n">mailbox</span><span class="p">,</span>   <span class="c1"># the writer reads nothing</span>
+</span><span id="__span-7-19"><a id="__codelineno-7-19" name="__codelineno-7-19" href="#__codelineno-7-19"></a>    <span class="p">)</span>
+</span><span id="__span-7-20"><a id="__codelineno-7-20" name="__codelineno-7-20" href="#__codelineno-7-20"></a>
+</span><span id="__span-7-21"><a id="__codelineno-7-21" name="__codelineno-7-21" href="#__codelineno-7-21"></a>
+</span><span id="__span-7-22"><a id="__codelineno-7-22" name="__codelineno-7-22" href="#__codelineno-7-22"></a><span class="n">spawn</span> <span class="o">=</span> <span class="n">make_subagent_tool</span><span class="p">(</span><span class="s2">"ollama:qwen3:8b"</span><span class="p">,</span> <span class="n">agent_types</span><span class="o">=</span><span class="n">ROSTER</span><span class="p">,</span> <span class="n">build_agent</span><span class="o">=</span><span class="n">build_agent</span><span class="p">)</span>
 </span></code></pre></div>
-<p>Both tiers read the key by <strong>membership</strong>, not by <code>.get()</code>: an absent key inherits the factory's
-source, and <code>"inbox": None</code> turns it off for one specialist. A <code>.get()</code> cannot tell those apart.</p>
+<p>Without a builder, pass <code>inbox=mailbox</code> to the factory and every spawned agent reads it.</p>
 <p>Each spawned run opens <strong>its own</strong> reader, so a caller's run and a delegate's run never share a
 cursor even when both read the same <code>Inbox</code> object. The label a spawned run opens under is its own:
 <code>subagent-&lt;agent_type&gt;</code> on the typed shape (which is what lets <code>RoutedInbox</code> above address one
 specialist), and the fixed <code>subagent</code> on the generic shape, where there is no type to name. A nested
 spawn (<code>max_depth &gt; 1</code>) carries the same source to a grandchild, so one host mailbox reaches however
 deep a roster's delegation goes.</p>
-<p>A value that does not implement the protocol raises <code>ValueError</code> at factory-call time at both tiers.
+<p>A factory <code>inbox=</code> that does not implement the protocol raises <code>ValueError</code> at factory-call time.
 Deferred, it would arrive from inside the child's loop as
 <code>AttributeError: 'str' object has no attribute 'reader'</code>, which the parent turns into a <em>tool</em>
 failure the parent model is asked to recover from, and a programmer error reported to a model has
@@ -3813,7 +3824,7 @@ have the whole language of your own application available.</p>
 <li>Notebook <a href="https://github.com/saxman/aimu/blob/main/notebooks/29-agent-inbox.qmd">29 - An Agent's Inbox</a>:
   the runnable version of this page, including a threaded host and the async twin</li>
 <li><a href="../cancel-a-run/">Cancel a run</a>: stop a run instead of redirecting it</li>
-<li><a href="../spawn-subagents/">Spawn sub-agents</a>: the <code>"inbox"</code> spec key among the rest of a spawn roster</li>
+<li><a href="../spawn-subagents/">Spawn sub-agents</a>: the factory <code>inbox=</code> and <code>build_agent</code> among the rest of a spawn roster</li>
 <li><a href="../../reference/stream-phases/">Stream phases</a>: <code>INBOX</code> next to the other phases, and how it
   differs from <code>CONTINUING</code></li>
 <li><a href="../observe-a-run/">Observe a run</a>: the telemetry channel, for what the library did with a message</li>

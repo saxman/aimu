@@ -3593,7 +3593,8 @@
 <li><em>Async-first with hidden sync facade.</em> Sync users would carry an invisible event-loop thread and see asyncio frames in tracebacks, violating <a href="../design-principles/#1-plain-python">plain Python</a>.</li>
 </ul>
 <h2 id="decision-2-full-parity">Decision 2: Full parity<a class="headerlink" href="#decision-2-full-parity" title="Permanent link">&para;</a></h2>
-<p>Every sync class has an async twin in <code>aimu.aio</code>: <code>Agent</code>, <code>SkillAgent</code>, <code>Chain</code>, <code>Router</code>, <code>Parallel</code>, <code>EvaluatorOptimizer</code>, <code>PlanExecuteEvaluator</code>, <code>OrchestratorAgent</code>, <code>MCPClient</code>.</p>
+<p>Every sync class has an async twin in <code>aimu.aio</code>: <code>Agent</code>, <code>SkillAgent</code>, <code>Chain</code>, <code>Router</code>, <code>Parallel</code>, <code>EvaluatorOptimizer</code>, <code>PlanExecuteEvaluator</code>, <code>OrchestratorAgent</code>, <code>MCPClient</code>. Parity covers every class and every argument: a parameter one surface's factory takes (<code>build_agent</code>, <code>compaction</code>, <code>inbox</code>, <code>events</code> on the spawn tools) the other takes too, with the same meaning.</p>
+<p>The one deliberate exception is a primitive that exists to feed a live front end, and every front-end primitive AIMU has is async: <code>channels</code> (<code>CLIChannel</code>, <code>WebChannel</code>), <code>Scheduler</code>, <code>RunHandle</code>, and <code>SubagentObserver</code>. <code>SubagentObserver</code> reports a spawned child's progress as it happens so a front end can draw it, and a sync observer would have nothing to feed, so it stays async-only, and <code>observer=</code> exists only on <code>make_async_subagent_tool</code>.</p>
 <p><strong>Why:</strong> preserves <a href="../design-principles/#3-composability-through-uniform-interfaces">composability through uniform interfaces</a> inside each world. Without full parity you can't drop an async <code>Agent</code> into an async <code>Chain</code>, and the substitutability principle breaks.</p>
 <p><strong>Rejected alternatives:</strong> "model client + <code>Parallel</code> only" (~800 LOC) and "model client only" (~400 LOC) both fail principle 3: users would have to write their own structured concurrency over <code>agent.run()</code> calls, which is exactly what the library is supposed to factor out.</p>
 <h2 id="decision-3-python-311-with-asynciotaskgroup">Decision 3: Python 3.11+ with <code>asyncio.TaskGroup</code><a class="headerlink" href="#decision-3-python-311-with-asynciotaskgroup" title="Permanent link">&para;</a></h2>
@@ -3635,7 +3636,7 @@
 <li><em>Skip async support for in-process providers.</em> Forces an asymmetric mental model. Wrapping is cheap (~20 LOC per provider) and keeps the surface uniform.</li>
 </ul>
 <h2 id="what-follows-from-these-decisions">What follows from these decisions<a class="headerlink" href="#what-follows-from-these-decisions" title="Permanent link">&para;</a></h2>
-<p>The async surface is a strict mirror of the sync one: same names, same shapes, same <code>Runner</code> decision tree, same <code>StreamChunk</code> type. The two surfaces differ in three concrete places:</p>
+<p>The async surface is a strict mirror of the sync one (same names, same shapes, same <code>Runner</code> decision tree, same <code>StreamChunk</code> type), apart from the async-only front-end primitives named in Decision 2. The two surfaces differ in three concrete places:</p>
 <ul>
 <li><strong>Construction site.</strong> <code>from aimu import aio</code> (or <code>aio.client(...)</code>) instead of top-level imports.</li>
 <li><strong>Call site.</strong> <code>await ...</code> and <code>async for ...</code>.</li>
