@@ -317,12 +317,14 @@ from aimu.tools.builtin import make_subagent_tool
 spawn = make_subagent_tool("anthropic:claude-sonnet-4-6", events=my_sink)
 ```
 
-The factory sets it on every spawned child's `Agent.events` field, and each spawn also passes it to
-that child's `run` wrapped in a watch that forwards every event and keeps the child's `RunFinished`
-(so the spawn tool can say when the round cap ended the child); both cover a streamed spawn too. Leave it out and a spawn reports
-nowhere: its fresh client has no family membership to fall back on and no `self.events` of its
-own either, so a caller measuring a whole turn's cost would otherwise silently under-count every
-delegation.
+Each spawn passes it to the child's `run`, wrapped in a watch that forwards every event and keeps
+the child's `RunFinished` (so the spawn tool can say when the round cap ended the child). For a
+worker AIMU builds itself, the factory also sets it on the child's `Agent.events` field; an agent
+from [`build_agent`](spawn-subagents.md#build-each-worker-yourself) keeps whatever `events` its
+builder gave it, and that sink is the one the run reports to when the factory's `events` is left
+out. Leave it out on AIMU's own worker path and a spawn reports nowhere: its fresh client has no
+family membership to fall back on and no `self.events` of its own either, so a caller measuring a
+whole turn's cost would otherwise silently under-count every delegation.
 
 **The one case that still depends on the surface** is a tool that calls the **same** client
 the run's override was installed for (e.g. a tool that reuses `ctx.deps` holding that client).
