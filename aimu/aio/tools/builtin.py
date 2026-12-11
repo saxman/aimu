@@ -42,6 +42,8 @@ from aimu.tools.builtin import (  # noqa: F401 (re-exports)
 )
 from aimu.tools.builtin import _reference_image_path, _require_reference_support
 from aimu.tools.builtin import (
+    _check_built_agent,
+    _check_builder_config,
     _RunEndingWatch,
     _subagent_docstring,
     _subagent_missing_model_result,
@@ -57,6 +59,8 @@ if TYPE_CHECKING:
     # __future__ import annotations`, so a module-level import here is unnecessary rather than unsafe,
     # but there is no reason to pay for it when the sync twin's identical import has to avoid it.
     from aimu.agents.inbox import Inbox
+    from aimu.aio._base import AsyncBaseModelClient
+    from aimu.aio.agent import Agent
     from aimu.models import BaseModelClient, Model
 
 logger = logging.getLogger(__name__)
@@ -329,6 +333,7 @@ def make_async_subagent_tool(
     events: Optional[EventSink] = None,
     compaction: Optional[Callable[[list[dict]], list[dict]]] = None,
     inbox: Optional[Inbox] = None,
+    build_agent: Optional[Callable[[Optional[str], AsyncBaseModelClient], Agent]] = None,
 ) -> Callable:
     """Async twin of :func:`aimu.tools.builtin.make_subagent_tool`.
 
@@ -338,7 +343,11 @@ def make_async_subagent_tool(
     overlap under an ``asyncio.TaskGroup``. See the sync docstring for the full contract (generic vs
     typed mode, the per-spec ``"model"`` / ``"thinking"`` / ``"generate_kwargs"`` / ``"max_iterations"`` /
     ``"inbox"`` / ``"tool_groups"`` / ``"tool_approval"`` keys, ``max_depth`` recursion guard, unknown-``agent_type`` handling, and the
-    ``tool_approval`` gate forwarded to every spawned sub-agent).
+    ``tool_approval`` gate forwarded to every spawned sub-agent). ``build_agent`` is the same host-supplied
+    builder, called synchronously with ``(agent_type, client)`` where the client is an
+    :class:`~aimu.aio.AsyncBaseModelClient` and the result must be an :class:`aimu.aio.Agent` (or subclass,
+    e.g. ``SkillAgent``); the sync docstring has its contract, and the returned agent goes through the same
+    dispatch as AIMU's own, observer included.
 
     In-process providers (HuggingFace, LlamaCpp) are wrapped per spawn via a fresh sync client (the aio
     surface can't construct them from an enum); the process weight cache prevents reloading weights.
@@ -375,7 +384,34 @@ def make_async_subagent_tool(
     from aimu.models.base import BaseModelClient
 
     _validate_subagent_config(max_depth, agent_types, compaction, inbox)
+    _check_builder_config(
+        build_agent,
+        agent_types,
+        system_message=system_message != DEFAULT_SUBAGENT_SYSTEM_MESSAGE,
+        tools=tools is not None,
+        max_iterations=max_iterations != 10,
+        concurrent_tool_calls=concurrent_tool_calls is not True,
+        deps=deps is not None,
+        tool_approval=tool_approval is not None,
+        compaction=compaction is not None,
+        inbox=inbox is not None,
+        max_depth=max_depth != 1,
+    )
     default_model = model.model if isinstance(model, BaseModelClient) else model
+
+    def _build_client(model_override=None, generate_kwargs=None):
+        client = _fresh_async_subagent_client(model_override if model_override is not None else default_model)
+        if generate_kwargs:
+            # Copied, not aliased: see the sync twin.
+            client.default_generate_kwargs = dict(generate_kwargs)
+        return client
+
+    def _host_built_agent(agent_type: Optional[str], spec: dict):
+        from aimu.aio.agent import Agent
+
+        agent = build_agent(agent_type, _build_client(spec.get("model"), spec.get("generate_kwargs")))
+        _check_built_agent(agent, Agent)
+        return agent
 
     def _build_agent(
         sys_msg: str,
@@ -417,12 +453,8 @@ def make_async_subagent_tool(
                     inbox=inbox,
                 )
             )
-        client = _fresh_async_subagent_client(m)
-        if generate_kwargs:
-            # Copied, not aliased: see the sync twin.
-            client.default_generate_kwargs = dict(generate_kwargs)
         return Agent(
-            client,
+            _build_client(m, generate_kwargs),
             system_message=sys_msg,
             name=name,
             tools=child_tools,
@@ -463,14 +495,17 @@ def make_async_subagent_tool(
     if agent_types is None:
 
         async def spawn_subagent(task: str, ctx: Optional[ToolContext] = None) -> str:
-            agent = _build_agent(
-                system_message,
-                tools,
-                name="subagent",
-                compact=compaction,
-                agent_inbox=inbox,
-                agent_approval=tool_approval,
-            )
+            if build_agent is not None:
+                agent = _host_built_agent(None, {})
+            else:
+                agent = _build_agent(
+                    system_message,
+                    tools,
+                    name="subagent",
+                    compact=compaction,
+                    agent_inbox=inbox,
+                    agent_approval=tool_approval,
+                )
             return await _dispatch(agent, None, task, ctx.run_id if ctx is not None else None)
 
     else:
@@ -480,6 +515,10 @@ def make_async_subagent_tool(
             if spec is None:
                 return (
                     f"Unknown agent_type {agent_type!r}. Available agent_type values: {', '.join(sorted(agent_types))}."
+                )
+            if build_agent is not None:
+                return await _dispatch(
+                    _host_built_agent(agent_type, spec), agent_type, task, ctx.run_id if ctx is not None else None
                 )
             agent = _build_agent(
                 spec["system_message"],

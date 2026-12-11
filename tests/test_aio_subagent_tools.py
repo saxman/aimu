@@ -1186,3 +1186,123 @@ async def test_a_capped_grandchild_is_reported_to_its_parent_not_past_it(monkeyp
     assert any(
         str(content).startswith("[The sub-agent 'worker' reached its tool-use limit") for content in tool_results
     )
+
+
+# ---------------------------------------------------------------------------
+# build_agent: the host constructs each worker
+# ---------------------------------------------------------------------------
+
+
+class _BuiltAgent(_RecordingAsyncAgent):
+    """A host-built worker that reports how the loop ended, as a real one would at its cap."""
+
+    async def run(self, task, *args, **kwargs):
+        from aimu.events import RunFinished
+
+        self.run_kwargs = kwargs
+        if kwargs.get("stream"):
+            return self._streamed(task)
+        kwargs["events"](RunFinished(run_id=kwargs["run_id"], ended_by="wrap_up", max_iterations=3))
+        return "built answer"
+
+
+def _builder(calls, agent_class=None):
+    def build(agent_type, client):
+        calls.append((agent_type, client))
+        return (agent_class or _RecordingAsyncAgent)(client, name=f"subagent-{agent_type}")
+
+    return build
+
+
+async def test_build_agent_builds_each_spawn_from_the_type_and_a_fresh_client():
+    calls = []
+    spawn = make_async_subagent_tool(
+        MODEL, agent_types={"worker": {"system_message": "Work."}}, build_agent=_builder(calls)
+    )
+    await spawn("worker", "a")
+    await spawn("worker", "b")
+    assert [agent_type for agent_type, _ in calls] == ["worker", "worker"]
+    assert calls[0][1] is not calls[1][1]
+
+
+async def test_build_agent_in_generic_mode_receives_none():
+    calls = []
+    await make_async_subagent_tool(MODEL, build_agent=_builder(calls))("a task")
+    assert [agent_type for agent_type, _ in calls] == [None]
+
+
+async def test_build_agent_client_carries_the_spec_model_and_generate_kwargs():
+    calls = []
+    other = "anthropic:claude-haiku-4-5"
+    spec = {"system_message": "x", "model": other, "generate_kwargs": {"temperature": 0.1}}
+    await make_async_subagent_tool(MODEL, agent_types={"worker": spec}, build_agent=_builder(calls))("worker", "a")
+    client = calls[0][1]
+    assert client.model == other
+    assert client.default_generate_kwargs == {"temperature": 0.1}
+    assert client.default_generate_kwargs is not spec["generate_kwargs"]
+
+
+async def test_build_agent_run_keeps_run_identity_and_the_round_cap_note():
+    spawn = make_async_subagent_tool(
+        MODEL, agent_types={"worker": {"system_message": "w"}}, build_agent=_builder([], _BuiltAgent)
+    )
+    result = await spawn("worker", "a", ctx=ToolContext(run_id="lead-1"))
+    assert result.startswith("[The sub-agent 'worker' reached its tool-use limit")
+    assert result.endswith("built answer")
+    agent = _RecordingAsyncAgent.instances[-1]
+    assert agent.run_kwargs["parent_run_id"] == "lead-1"
+    assert agent.run_kwargs["run_id"].startswith("subagent-worker-")
+
+
+async def test_build_agent_overflow_becomes_the_sub_agent_result():
+    spawn = make_async_subagent_tool(MODEL, agent_types=TYPES, build_agent=_builder([], _OverflowingAgent))
+    assert "filled its own context window" in await spawn("researcher", "a")
+
+
+async def test_build_agent_returning_a_non_agent_raises_type_error_naming_it():
+    spawn = make_async_subagent_tool(
+        MODEL, agent_types={"worker": {"system_message": "w"}}, build_agent=lambda agent_type, client: "nope"
+    )
+    with pytest.raises(TypeError, match=r"build_agent returned str, expected .*Agent"):
+        await spawn("worker", "a")
+
+
+async def test_build_agent_refuses_a_sync_agent():
+    from aimu.agents.agent import Agent as SyncAgent
+
+    spawn = make_async_subagent_tool(
+        MODEL,
+        agent_types={"worker": {"system_message": "w"}},
+        build_agent=lambda agent_type, client: SyncAgent.__new__(SyncAgent),
+    )
+    with pytest.raises(TypeError, match=r"build_agent returned Agent, expected .*Agent"):
+        await spawn("worker", "a")
+
+
+@pytest.mark.parametrize(("key", "value"), [("tools", []), ("thinking", "high"), ("max_iterations", 3)])
+def test_build_agent_spec_may_carry_only_what_aimu_applies(key, value):
+    with pytest.raises(ValueError, match=rf"{key}.*build_agent"):
+        make_async_subagent_tool(
+            MODEL, agent_types={"w": {"system_message": "x", key: value}}, build_agent=_builder([])
+        )
+
+
+def test_build_agent_refuses_construction_arguments_it_would_ignore():
+    with pytest.raises(ValueError, match=r"build_agent.*compaction, max_depth, tool_approval"):
+        make_async_subagent_tool(
+            MODEL, build_agent=_builder([]), tool_approval=lambda n, a: True, compaction=lambda m: m, max_depth=2
+        )
+
+
+def test_a_non_callable_build_agent_raises_at_factory_call_time():
+    with pytest.raises(ValueError, match="build_agent must be a callable"):
+        make_async_subagent_tool(MODEL, build_agent="yes")
+
+
+async def test_build_agent_spawn_is_reported_to_the_observer():
+    _RecordingAsyncAgent.chunks = [_text("the answer")]
+    observer = _RecordingObserver()
+    spawn = make_async_subagent_tool(MODEL, agent_types=TYPES, observer=observer, build_agent=_builder([], _BuiltAgent))
+    assert await spawn("researcher", "find X") == "the answer"
+    assert observer.events[0][0] == "spawned"
+    assert observer.events[-1][0] == "finished"

@@ -60,6 +60,7 @@ if TYPE_CHECKING:
     # Annotation-only: importing aimu.models (or aimu.memory) here would run it while aimu.tools is mid-import.
     from collections.abc import Collection, Mapping
 
+    from aimu.agents.agent import Agent
     from aimu.memory import DocumentStore
     from aimu.models import BaseModelClient, Model
 
@@ -3114,6 +3115,47 @@ def _validate_subagent_config(
                 _check_tool_approval(spec["tool_approval"], f"agent_types[{type_name!r}]['tool_approval']")
 
 
+# What AIMU itself applies to a host-built worker: the client it builds. Every other spec key configures an
+# agent AIMU no longer constructs, so accepting one would read as applied while doing nothing.
+_BUILDER_SPEC_KEYS = frozenset({"system_message", "model", "generate_kwargs"})
+
+
+def _check_builder_config(build_agent, agent_types: Optional[dict[str, dict]], **construction) -> None:
+    """Reject a ``build_agent`` that would leave other configuration silently unapplied, at factory-call time.
+
+    With a builder the host constructs each worker, so every argument that only shapes AIMU's own
+    construction (persona, tools, caps, gates) would be ignored, and an ignored argument reads exactly like an
+    applied one. ``construction`` maps each such argument's name to whether it was set to a non-default value.
+    """
+    if build_agent is None:
+        return
+    if not callable(build_agent):
+        raise ValueError(f"build_agent must be a callable (agent_type, client) -> Agent, got {build_agent!r}.")
+    conflicts = sorted(name for name, is_set in construction.items() if is_set)
+    if conflicts:
+        raise ValueError(
+            f"build_agent constructs each sub-agent itself, so these arguments would be ignored: "
+            f"{', '.join(conflicts)}. Apply them inside build_agent instead."
+        )
+    for type_name, spec in (agent_types or {}).items():
+        unsupported = sorted(set(spec) - _BUILDER_SPEC_KEYS)
+        if unsupported:
+            raise ValueError(
+                f"agent_types[{type_name!r}] has key(s) {', '.join(unsupported)} that build_agent would ignore: "
+                f"with build_agent a spec may carry only {', '.join(sorted(_BUILDER_SPEC_KEYS))}, "
+                "and the builder applies everything else itself."
+            )
+
+
+def _check_built_agent(agent, expected: type) -> None:
+    """Raise ``TypeError`` for a ``build_agent`` that returned something other than the surface's ``Agent``."""
+    if not isinstance(agent, expected):
+        raise TypeError(
+            f"build_agent returned {type(agent).__name__}, expected an {expected.__module__}.{expected.__name__} "
+            "(or a subclass)."
+        )
+
+
 def _subagent_overflow_result(agent_type: Optional[str], exc: BaseException) -> str:
     """The tool result for a spawn whose child ran out of context, written for the *parent model*.
 
@@ -3227,6 +3269,7 @@ def make_subagent_tool(
     events: Optional[EventSink] = None,
     compaction: Optional[Callable[[list[dict]], list[dict]]] = None,
     inbox: Optional[Inbox] = None,
+    build_agent: Optional[Callable[[Optional[str], BaseModelClient], Agent]] = None,
 ) -> Callable:
     """Build a ``spawn_subagent`` tool that delegates subtasks to fresh, isolated sub-agents.
 
@@ -3337,6 +3380,19 @@ def make_subagent_tool(
             as ``max_iterations``: a nested tool serves the whole roster again, so it is built from
             the factory's tier rather than from one specialist's. So ``"inbox": None`` in a spec
             turns the source off for that one agent and not for anything it goes on to spawn.
+        build_agent: A host-supplied ``(agent_type, client) -> Agent`` that constructs each worker, so a
+            host needing a setting AIMU's spec has no key for (a subclass, a different gate per worker)
+            does not wait on a new key. Called synchronously once per spawn; ``agent_type`` is ``None`` in
+            generic mode, and ``client`` is the fresh one AIMU builds per spawn from the spec's
+            ``"model"`` (or this factory's ``model``) with the spec's ``"generate_kwargs"`` applied. Any
+            :class:`~aimu.agents.Agent` subclass is accepted; anything else raises ``TypeError``. The
+            returned agent is then run exactly as AIMU's own worker is (run id, ``parent_run_id``, round-cap
+            note, overflow and missing-model results). The builder owns construction, so the other
+            construction arguments (``system_message``, ``tools``, ``max_iterations``,
+            ``concurrent_tool_calls``, ``deps``, ``tool_approval``, ``compaction``, ``inbox``,
+            ``max_depth``) must stay at their defaults and a spec may carry only ``"system_message"``,
+            ``"model"`` and ``"generate_kwargs"``; both raise at factory-call time rather than being
+            ignored. An exception the builder raises propagates, as a construction error does without one.
 
     Example::
 
@@ -3350,9 +3406,51 @@ def make_subagent_tool(
     from aimu.models.base import BaseModelClient
 
     _validate_subagent_config(max_depth, agent_types, compaction, inbox)
+    _check_builder_config(
+        build_agent,
+        agent_types,
+        system_message=system_message != DEFAULT_SUBAGENT_SYSTEM_MESSAGE,
+        tools=tools is not None,
+        max_iterations=max_iterations != 10,
+        concurrent_tool_calls=concurrent_tool_calls is not True,
+        deps=deps is not None,
+        tool_approval=tool_approval is not None,
+        compaction=compaction is not None,
+        inbox=inbox is not None,
+        max_depth=max_depth != 1,
+    )
 
     # Normalize to an enum/string the sub-agent client is rebuilt from each call (never share a live client).
     default_model = model.model if isinstance(model, BaseModelClient) else model
+
+    def _build_client(model_override=None, generate_kwargs=None):
+        from aimu.models.model_client import ModelClient
+
+        client = ModelClient(model_override if model_override is not None else default_model)
+        if generate_kwargs:
+            # Copied, not aliased: the spec's dict is reused by every spawn of this agent_type, and a
+            # client that later mutates its own defaults would otherwise edit the roster.
+            client.default_generate_kwargs = dict(generate_kwargs)
+        return client
+
+    def _host_built_agent(agent_type: Optional[str], spec: dict):
+        from aimu.agents.agent import Agent
+
+        agent = build_agent(agent_type, _build_client(spec.get("model"), spec.get("generate_kwargs")))
+        _check_built_agent(agent, Agent)
+        return agent
+
+    def _dispatch(agent, agent_type: Optional[str], task: str, ctx: Optional[ToolContext]) -> str:
+        run_id = new_run_id(agent.name)
+        watch = _RunEndingWatch(events, run_id)
+        try:
+            parent_run_id = ctx.run_id if ctx is not None else None
+            answer = agent.run(task, run_id=run_id, parent_run_id=parent_run_id, events=watch)
+        except ContextOverflowError as exc:
+            return _subagent_overflow_result(agent_type, exc)
+        except ModelNotInstalledError as exc:
+            return _subagent_missing_model_result(agent_type, exc)
+        return _subagent_result(agent_type, answer, watch)
 
     def _build_agent(
         sys_msg: str,
@@ -3368,7 +3466,6 @@ def make_subagent_tool(
         agent_approval=None,
     ):
         from aimu.agents.agent import Agent
-        from aimu.models.model_client import ModelClient
 
         m = model_override if model_override is not None else default_model
         # Like the model above and unlike thinking or generate_kwargs, this key has a factory-level tier
@@ -3395,13 +3492,8 @@ def make_subagent_tool(
                     inbox=inbox,
                 )
             )
-        client = ModelClient(m)
-        if generate_kwargs:
-            # Copied, not aliased: the spec's dict is reused by every spawn of this agent_type, and a
-            # client that later mutates its own defaults would otherwise edit the roster.
-            client.default_generate_kwargs = dict(generate_kwargs)
         return Agent(
-            client,
+            _build_client(m, generate_kwargs),
             system_message=sys_msg,
             name=name,
             tools=child_tools,
@@ -3419,24 +3511,18 @@ def make_subagent_tool(
     if agent_types is None:
 
         def spawn_subagent(task: str, ctx: Optional[ToolContext] = None) -> str:
-            agent = _build_agent(
-                system_message,
-                tools,
-                name="subagent",
-                compact=compaction,
-                agent_inbox=inbox,
-                agent_approval=tool_approval,
-            )
-            run_id = new_run_id(agent.name)
-            watch = _RunEndingWatch(events, run_id)
-            try:
-                parent_run_id = ctx.run_id if ctx is not None else None
-                answer = agent.run(task, run_id=run_id, parent_run_id=parent_run_id, events=watch)
-            except ContextOverflowError as exc:
-                return _subagent_overflow_result(None, exc)
-            except ModelNotInstalledError as exc:
-                return _subagent_missing_model_result(None, exc)
-            return _subagent_result(None, answer, watch)
+            if build_agent is not None:
+                agent = _host_built_agent(None, {})
+            else:
+                agent = _build_agent(
+                    system_message,
+                    tools,
+                    name="subagent",
+                    compact=compaction,
+                    agent_inbox=inbox,
+                    agent_approval=tool_approval,
+                )
+            return _dispatch(agent, None, task, ctx)
 
     else:
 
@@ -3446,6 +3532,8 @@ def make_subagent_tool(
                 return (
                     f"Unknown agent_type {agent_type!r}. Available agent_type values: {', '.join(sorted(agent_types))}."
                 )
+            if build_agent is not None:
+                return _dispatch(_host_built_agent(agent_type, spec), agent_type, task, ctx)
             agent = _build_agent(
                 spec["system_message"],
                 spec.get("tools", tools),
@@ -3466,16 +3554,7 @@ def make_subagent_tool(
                 # one specialist, which ``.get()`` cannot tell from a spec that never mentioned the key.
                 agent_approval=spec["tool_approval"] if "tool_approval" in spec else tool_approval,
             )
-            run_id = new_run_id(agent.name)
-            watch = _RunEndingWatch(events, run_id)
-            try:
-                parent_run_id = ctx.run_id if ctx is not None else None
-                answer = agent.run(task, run_id=run_id, parent_run_id=parent_run_id, events=watch)
-            except ContextOverflowError as exc:
-                return _subagent_overflow_result(agent_type, exc)
-            except ModelNotInstalledError as exc:
-                return _subagent_missing_model_result(agent_type, exc)
-            return _subagent_result(agent_type, answer, watch)
+            return _dispatch(agent, agent_type, task, ctx)
 
     spawn_subagent.__name__ = tool_name
     spawn_subagent.__qualname__ = tool_name

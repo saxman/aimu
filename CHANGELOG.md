@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Tools
+
+- **New: `build_agent` on `make_subagent_tool` and `make_async_subagent_tool`.** A host-supplied
+  `(agent_type, client) -> Agent` that constructs each spawned worker, so a host needing a setting the
+  `agent_types` spec has no key for (an `Agent` subclass such as `SkillAgent`, a gate per worker) does not wait
+  on a new key. It is called once per spawn with the fresh client AIMU already builds (the spec's `"model"` and
+  `"generate_kwargs"` applied; `agent_type` is `None` in generic mode), and the returned agent runs exactly as
+  AIMU's own worker does: same run ids, round-cap note, overflow and missing-model results, and observer. The
+  other construction arguments must stay at their defaults and a spec may carry only `"system_message"`,
+  `"model"` and `"generate_kwargs"`; both raise at factory-call time rather than being ignored.
+
 ## v0.46.0 (2026-12-10): approval policies that know which call they are judging
 
 ### Tools
