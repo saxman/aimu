@@ -557,7 +557,7 @@ The number of vacation days that can carry over is **5 days**, saved in `/carryo
 
 note saved: 5</code></pre>
 <p>This run, with nothing but a one-line system prompt, did the job: it searched, then saved a note containing the right number (<code>5</code>). That is one sample. In earlier runs of this notebook on the same model, which are not recorded here, the same request ended in a wrong note, and a later question about a read-only collection got the answer that it was writable. A small model’s tool use varies from run to run, which is why the tools below are built so the dangerous outcomes are refused rather than hoped against.</p>
-<p>The model decides which collection a call is about, and the access label for each one (“read-only” or “writable”) is how it knows what it may write. That label is not in every tool result. It is in the overview <code>list_documents</code> returns when called with <em>no</em> collection; naming a collection returns that collection’s paths alone:</p>
+<p>The model decides which collection a call is about, and the access label for each one (“read-only” or “writable”) is how it knows what it may write. That label comes from <code>list_documents</code>: called with no collection it opens with an overview of every collection, and naming one opens with that collection’s own line from the same overview:</p>
 <div id="overview-vs-one" class="cell" data-execution_count="8">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>list_documents <span class="op">=</span> <span class="bu">next</span>(t <span class="cf">for</span> t <span class="kw">in</span> tools <span class="cf">if</span> t.<span class="va">__name__</span> <span class="op">==</span> <span class="st">"list_documents"</span>)</span>
 <span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(list_documents())</span>
@@ -576,11 +576,14 @@ handbook:
 notes:
 - /carryover.md
 -----
+Collection:
+- handbook (read-only): Company policies: vacation, expenses, security. Reference only.
+
 handbook:
 - /expenses.md
 - /security.md
 - /vacation.md</code></pre>
-<p>So an agent that never calls <code>list_documents()</code> bare has to guess each collection’s access from names and descriptions, and a small model does guess. The next runs give the agent a system prompt whose first instruction is to read that overview. The note is removed first so each run starts from the same folder:</p>
+<p>The narrowed listing carries the label because a model is sent there: a collection too large to list in full ends with a note saying to call <code>list_documents</code> again with that collection and a prefix. That call used to return paths alone, and <code>qwen3:8b</code>, having narrowed to a read-only collection, called it writable. Search and read results still carry no label, so an agent that never lists has to guess each collection’s access from names and descriptions, and a small model does guess. The next runs give the agent a system prompt whose first instruction is to read the overview. The note is removed first so each run starts from the same folder:</p>
 <div id="run-collections" class="cell" data-execution_count="9">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>SYSTEM <span class="op">=</span> (</span>
 <span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"You answer only from the held document collections. Call list_documents with no arguments first to see which "</span></span>
@@ -1617,9 +1620,9 @@ tool results in the conversation: 6278 characters</code></pre>
 <span id="cb40-274"><a href="#cb40-274" aria-hidden="true" tabindex="-1"></a>than hoped against.</span>
 <span id="cb40-275"><a href="#cb40-275" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb40-276"><a href="#cb40-276" aria-hidden="true" tabindex="-1"></a>The model decides which collection a call is about, and the access label for each one ("read-only"</span>
-<span id="cb40-277"><a href="#cb40-277" aria-hidden="true" tabindex="-1"></a>or "writable") is how it knows what it may write. That label is not in every tool result. It is in</span>
-<span id="cb40-278"><a href="#cb40-278" aria-hidden="true" tabindex="-1"></a>the overview <span class="in">`list_documents`</span> returns when called with *no* collection; naming a collection returns</span>
-<span id="cb40-279"><a href="#cb40-279" aria-hidden="true" tabindex="-1"></a>that collection's paths alone:</span>
+<span id="cb40-277"><a href="#cb40-277" aria-hidden="true" tabindex="-1"></a>or "writable") is how it knows what it may write. That label comes from <span class="in">`list_documents`</span>: called with</span>
+<span id="cb40-278"><a href="#cb40-278" aria-hidden="true" tabindex="-1"></a>no collection it opens with an overview of every collection, and naming one opens with that</span>
+<span id="cb40-279"><a href="#cb40-279" aria-hidden="true" tabindex="-1"></a>collection's own line from the same overview:</span>
 <span id="cb40-280"><a href="#cb40-280" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb40-283"><a href="#cb40-283" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
 <span id="cb40-284"><a href="#cb40-284" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: overview-vs-one</span></span>
@@ -1642,370 +1645,376 @@ tool results in the conversation: 6278 characters</code></pre>
 <span id="cb40-301"><a href="#cb40-301" aria-hidden="true" tabindex="-1"></a><span class="in">notes:</span></span>
 <span id="cb40-302"><a href="#cb40-302" aria-hidden="true" tabindex="-1"></a><span class="in">- /carryover.md</span></span>
 <span id="cb40-303"><a href="#cb40-303" aria-hidden="true" tabindex="-1"></a><span class="in">-----</span></span>
-<span id="cb40-304"><a href="#cb40-304" aria-hidden="true" tabindex="-1"></a><span class="in">handbook:</span></span>
-<span id="cb40-305"><a href="#cb40-305" aria-hidden="true" tabindex="-1"></a><span class="in">- /expenses.md</span></span>
-<span id="cb40-306"><a href="#cb40-306" aria-hidden="true" tabindex="-1"></a><span class="in">- /security.md</span></span>
-<span id="cb40-307"><a href="#cb40-307" aria-hidden="true" tabindex="-1"></a><span class="in">- /vacation.md</span></span>
-<span id="cb40-308"><a href="#cb40-308" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-309"><a href="#cb40-309" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-310"><a href="#cb40-310" aria-hidden="true" tabindex="-1"></a>So an agent that never calls <span class="in">`list_documents()`</span> bare has to guess each collection's access from</span>
-<span id="cb40-311"><a href="#cb40-311" aria-hidden="true" tabindex="-1"></a>names and descriptions, and a small model does guess. The next runs give the agent a system prompt</span>
-<span id="cb40-312"><a href="#cb40-312" aria-hidden="true" tabindex="-1"></a>whose first instruction is to read that overview. The note is removed first so each run starts</span>
-<span id="cb40-313"><a href="#cb40-313" aria-hidden="true" tabindex="-1"></a>from the same folder:</span>
-<span id="cb40-314"><a href="#cb40-314" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-317"><a href="#cb40-317" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
-<span id="cb40-318"><a href="#cb40-318" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: run-collections</span></span>
-<span id="cb40-319"><a href="#cb40-319" aria-hidden="true" tabindex="-1"></a>SYSTEM <span class="op">=</span> (</span>
-<span id="cb40-320"><a href="#cb40-320" aria-hidden="true" tabindex="-1"></a>    <span class="st">"You answer only from the held document collections. Call list_documents with no arguments first to see which "</span></span>
-<span id="cb40-321"><a href="#cb40-321" aria-hidden="true" tabindex="-1"></a>    <span class="st">"collections exist and whether each is read-only or writable, then search before you answer. Report what the "</span></span>
-<span id="cb40-322"><a href="#cb40-322" aria-hidden="true" tabindex="-1"></a>    <span class="st">"documents say, never a guess, and be brief."</span></span>
-<span id="cb40-323"><a href="#cb40-323" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb40-324"><a href="#cb40-324" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-325"><a href="#cb40-325" aria-hidden="true" tabindex="-1"></a>(notes_dir <span class="op">/</span> <span class="st">"carryover.md"</span>).unlink(missing_ok<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb40-326"><a href="#cb40-326" aria-hidden="true" tabindex="-1"></a>events.clear()</span>
-<span id="cb40-327"><a href="#cb40-327" aria-hidden="true" tabindex="-1"></a>client <span class="op">=</span> aimu.client(MODEL, system<span class="op">=</span>SYSTEM)</span>
-<span id="cb40-328"><a href="#cb40-328" aria-hidden="true" tabindex="-1"></a>agent <span class="op">=</span> Agent(client, tools<span class="op">=</span>tools, events<span class="op">=</span>events.append)</span>
-<span id="cb40-329"><a href="#cb40-329" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-330"><a href="#cb40-330" aria-hidden="true" tabindex="-1"></a>answer <span class="op">=</span> agent.run(REQUEST)</span>
-<span id="cb40-331"><a href="#cb40-331" aria-hidden="true" tabindex="-1"></a>show_calls(events)</span>
-<span id="cb40-332"><a href="#cb40-332" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>()</span>
-<span id="cb40-333"><a href="#cb40-333" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(answer)</span>
-<span id="cb40-334"><a href="#cb40-334" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>()</span>
-<span id="cb40-335"><a href="#cb40-335" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"notes now holds:"</span>, notes.listing().paths)</span>
-<span id="cb40-336"><a href="#cb40-336" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-337"><a href="#cb40-337" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-338"><a href="#cb40-338" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-339"><a href="#cb40-339" aria-hidden="true" tabindex="-1"></a><span class="in">  search_documents({'query': 'vacation days carry over', 'n_results': 1})</span></span>
-<span id="cb40-340"><a href="#cb40-340" aria-hidden="true" tabindex="-1"></a><span class="in">  save_document({'collection': 'notes', 'content': '0', 'path': '/carryover.md'})</span></span>
-<span id="cb40-341"><a href="#cb40-341" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-342"><a href="#cb40-342" aria-hidden="true" tabindex="-1"></a><span class="in">The search found no documents mentioning vacation day carryover policies. The note "/carryover.md" was saved with "0" as the content, but no document supports this number. Verify if the policy exists elsewhere or adjust the note accordingly.</span></span>
+<span id="cb40-304"><a href="#cb40-304" aria-hidden="true" tabindex="-1"></a><span class="in">Collection:</span></span>
+<span id="cb40-305"><a href="#cb40-305" aria-hidden="true" tabindex="-1"></a><span class="in">- handbook (read-only): Company policies: vacation, expenses, security. Reference only.</span></span>
+<span id="cb40-306"><a href="#cb40-306" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-307"><a href="#cb40-307" aria-hidden="true" tabindex="-1"></a><span class="in">handbook:</span></span>
+<span id="cb40-308"><a href="#cb40-308" aria-hidden="true" tabindex="-1"></a><span class="in">- /expenses.md</span></span>
+<span id="cb40-309"><a href="#cb40-309" aria-hidden="true" tabindex="-1"></a><span class="in">- /security.md</span></span>
+<span id="cb40-310"><a href="#cb40-310" aria-hidden="true" tabindex="-1"></a><span class="in">- /vacation.md</span></span>
+<span id="cb40-311"><a href="#cb40-311" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-312"><a href="#cb40-312" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-313"><a href="#cb40-313" aria-hidden="true" tabindex="-1"></a>The narrowed listing carries the label because a model is sent there: a collection too large to list</span>
+<span id="cb40-314"><a href="#cb40-314" aria-hidden="true" tabindex="-1"></a>in full ends with a note saying to call <span class="in">`list_documents`</span> again with that collection and a prefix.</span>
+<span id="cb40-315"><a href="#cb40-315" aria-hidden="true" tabindex="-1"></a>That call used to return paths alone, and <span class="in">`qwen3:8b`</span>, having narrowed to a read-only</span>
+<span id="cb40-316"><a href="#cb40-316" aria-hidden="true" tabindex="-1"></a>collection, called it writable. Search and read results still carry no label, so an agent that</span>
+<span id="cb40-317"><a href="#cb40-317" aria-hidden="true" tabindex="-1"></a>never lists has to guess each collection's access from names and descriptions, and a small model</span>
+<span id="cb40-318"><a href="#cb40-318" aria-hidden="true" tabindex="-1"></a>does guess. The next runs give the agent a system prompt whose first instruction is to read the overview. The note is removed first so each run starts</span>
+<span id="cb40-319"><a href="#cb40-319" aria-hidden="true" tabindex="-1"></a>from the same folder:</span>
+<span id="cb40-320"><a href="#cb40-320" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-323"><a href="#cb40-323" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb40-324"><a href="#cb40-324" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: run-collections</span></span>
+<span id="cb40-325"><a href="#cb40-325" aria-hidden="true" tabindex="-1"></a>SYSTEM <span class="op">=</span> (</span>
+<span id="cb40-326"><a href="#cb40-326" aria-hidden="true" tabindex="-1"></a>    <span class="st">"You answer only from the held document collections. Call list_documents with no arguments first to see which "</span></span>
+<span id="cb40-327"><a href="#cb40-327" aria-hidden="true" tabindex="-1"></a>    <span class="st">"collections exist and whether each is read-only or writable, then search before you answer. Report what the "</span></span>
+<span id="cb40-328"><a href="#cb40-328" aria-hidden="true" tabindex="-1"></a>    <span class="st">"documents say, never a guess, and be brief."</span></span>
+<span id="cb40-329"><a href="#cb40-329" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb40-330"><a href="#cb40-330" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-331"><a href="#cb40-331" aria-hidden="true" tabindex="-1"></a>(notes_dir <span class="op">/</span> <span class="st">"carryover.md"</span>).unlink(missing_ok<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb40-332"><a href="#cb40-332" aria-hidden="true" tabindex="-1"></a>events.clear()</span>
+<span id="cb40-333"><a href="#cb40-333" aria-hidden="true" tabindex="-1"></a>client <span class="op">=</span> aimu.client(MODEL, system<span class="op">=</span>SYSTEM)</span>
+<span id="cb40-334"><a href="#cb40-334" aria-hidden="true" tabindex="-1"></a>agent <span class="op">=</span> Agent(client, tools<span class="op">=</span>tools, events<span class="op">=</span>events.append)</span>
+<span id="cb40-335"><a href="#cb40-335" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-336"><a href="#cb40-336" aria-hidden="true" tabindex="-1"></a>answer <span class="op">=</span> agent.run(REQUEST)</span>
+<span id="cb40-337"><a href="#cb40-337" aria-hidden="true" tabindex="-1"></a>show_calls(events)</span>
+<span id="cb40-338"><a href="#cb40-338" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>()</span>
+<span id="cb40-339"><a href="#cb40-339" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(answer)</span>
+<span id="cb40-340"><a href="#cb40-340" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>()</span>
+<span id="cb40-341"><a href="#cb40-341" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"notes now holds:"</span>, notes.listing().paths)</span>
+<span id="cb40-342"><a href="#cb40-342" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb40-343"><a href="#cb40-343" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-344"><a href="#cb40-344" aria-hidden="true" tabindex="-1"></a><span class="in">notes now holds: ['/carryover.md']</span></span>
-<span id="cb40-345"><a href="#cb40-345" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-346"><a href="#cb40-346" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-347"><a href="#cb40-347" aria-hidden="true" tabindex="-1"></a>Read this run against its prompt. The prompt's first instruction is to call <span class="in">`list_documents()`</span>, and</span>
-<span id="cb40-348"><a href="#cb40-348" aria-hidden="true" tabindex="-1"></a>the model did not: it went straight to <span class="in">`search_documents`</span>, with <span class="in">`n_results`</span> set to 1, so only the</span>
-<span id="cb40-349"><a href="#cb40-349" aria-hidden="true" tabindex="-1"></a>single best-ranked passage came back. That passage was evidently not the carryover one (the cell</span>
-<span id="cb40-350"><a href="#cb40-350" aria-hidden="true" tabindex="-1"></a>below prints the ranking for that exact query: the carryover section comes third, behind two sections that score</span>
-<span id="cb40-351"><a href="#cb40-351" aria-hidden="true" tabindex="-1"></a>higher for it), and the model then saved <span class="in">`0`</span>, a number no document gave, and said so itself in its</span>
-<span id="cb40-352"><a href="#cb40-352" aria-hidden="true" tabindex="-1"></a>answer. This is the same run-to-run variance as above, here going the wrong way, and it is left as</span>
-<span id="cb40-353"><a href="#cb40-353" aria-hidden="true" tabindex="-1"></a>recorded. Two things are worth taking from it. A system prompt asks; it does not enforce, and</span>
-<span id="cb40-354"><a href="#cb40-354" aria-hidden="true" tabindex="-1"></a>an 8B model followed this one in some runs and ignored it in others. And the guard that actually</span>
-<span id="cb40-355"><a href="#cb40-355" aria-hidden="true" tabindex="-1"></a>held is the one in the tools: the bad note landed in <span class="in">`notes`</span>, the one writable collection, not in</span>
-<span id="cb40-356"><a href="#cb40-356" aria-hidden="true" tabindex="-1"></a>the handbook. Section F lists what would make the search itself better (a larger <span class="in">`n_results`</span>, a</span>
-<span id="cb40-357"><a href="#cb40-357" aria-hidden="true" tabindex="-1"></a>ranker that matches meaning).</span>
-<span id="cb40-358"><a href="#cb40-358" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-361"><a href="#cb40-361" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
-<span id="cb40-362"><a href="#cb40-362" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: rank-the-query</span></span>
-<span id="cb40-363"><a href="#cb40-363" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> passage <span class="kw">in</span> handbook.search_passages(<span class="st">"vacation days carry over"</span>, n_results<span class="op">=</span><span class="dv">3</span>):</span>
-<span id="cb40-364"><a href="#cb40-364" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>passage<span class="sc">.</span>score<span class="sc">:6.2f}</span><span class="ss">  </span><span class="sc">{</span>passage<span class="sc">.</span>path<span class="sc">}</span><span class="ss">  [</span><span class="sc">{</span>passage<span class="sc">.</span>location<span class="sc">}</span><span class="ss">]"</span>)</span>
-<span id="cb40-365"><a href="#cb40-365" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-366"><a href="#cb40-366" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-367"><a href="#cb40-367" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-368"><a href="#cb40-368" aria-hidden="true" tabindex="-1"></a><span class="in">  1.95  /expenses.md  [Expense policy &gt; Receipts]</span></span>
-<span id="cb40-369"><a href="#cb40-369" aria-hidden="true" tabindex="-1"></a><span class="in">  1.92  /vacation.md  [Vacation policy &gt; Accrual]</span></span>
-<span id="cb40-370"><a href="#cb40-370" aria-hidden="true" tabindex="-1"></a><span class="in">  1.80  /vacation.md  [Vacation policy &gt; Carryover]</span></span>
+<span id="cb40-344"><a href="#cb40-344" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-345"><a href="#cb40-345" aria-hidden="true" tabindex="-1"></a><span class="in">  search_documents({'query': 'vacation days carry over', 'n_results': 1})</span></span>
+<span id="cb40-346"><a href="#cb40-346" aria-hidden="true" tabindex="-1"></a><span class="in">  save_document({'collection': 'notes', 'content': '0', 'path': '/carryover.md'})</span></span>
+<span id="cb40-347"><a href="#cb40-347" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-348"><a href="#cb40-348" aria-hidden="true" tabindex="-1"></a><span class="in">The search found no documents mentioning vacation day carryover policies. The note "/carryover.md" was saved with "0" as the content, but no document supports this number. Verify if the policy exists elsewhere or adjust the note accordingly.</span></span>
+<span id="cb40-349"><a href="#cb40-349" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-350"><a href="#cb40-350" aria-hidden="true" tabindex="-1"></a><span class="in">notes now holds: ['/carryover.md']</span></span>
+<span id="cb40-351"><a href="#cb40-351" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-352"><a href="#cb40-352" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-353"><a href="#cb40-353" aria-hidden="true" tabindex="-1"></a>Read this run against its prompt. The prompt's first instruction is to call <span class="in">`list_documents()`</span>, and</span>
+<span id="cb40-354"><a href="#cb40-354" aria-hidden="true" tabindex="-1"></a>the model did not: it went straight to <span class="in">`search_documents`</span>, with <span class="in">`n_results`</span> set to 1, so only the</span>
+<span id="cb40-355"><a href="#cb40-355" aria-hidden="true" tabindex="-1"></a>single best-ranked passage came back. That passage was evidently not the carryover one (the cell</span>
+<span id="cb40-356"><a href="#cb40-356" aria-hidden="true" tabindex="-1"></a>below prints the ranking for that exact query: the carryover section comes third, behind two sections that score</span>
+<span id="cb40-357"><a href="#cb40-357" aria-hidden="true" tabindex="-1"></a>higher for it), and the model then saved <span class="in">`0`</span>, a number no document gave, and said so itself in its</span>
+<span id="cb40-358"><a href="#cb40-358" aria-hidden="true" tabindex="-1"></a>answer. This is the same run-to-run variance as above, here going the wrong way, and it is left as</span>
+<span id="cb40-359"><a href="#cb40-359" aria-hidden="true" tabindex="-1"></a>recorded. Two things are worth taking from it. A system prompt asks; it does not enforce, and</span>
+<span id="cb40-360"><a href="#cb40-360" aria-hidden="true" tabindex="-1"></a>an 8B model followed this one in some runs and ignored it in others. And the guard that actually</span>
+<span id="cb40-361"><a href="#cb40-361" aria-hidden="true" tabindex="-1"></a>held is the one in the tools: the bad note landed in <span class="in">`notes`</span>, the one writable collection, not in</span>
+<span id="cb40-362"><a href="#cb40-362" aria-hidden="true" tabindex="-1"></a>the handbook. Section F lists what would make the search itself better (a larger <span class="in">`n_results`</span>, a</span>
+<span id="cb40-363"><a href="#cb40-363" aria-hidden="true" tabindex="-1"></a>ranker that matches meaning).</span>
+<span id="cb40-364"><a href="#cb40-364" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-367"><a href="#cb40-367" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb40-368"><a href="#cb40-368" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: rank-the-query</span></span>
+<span id="cb40-369"><a href="#cb40-369" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> passage <span class="kw">in</span> handbook.search_passages(<span class="st">"vacation days carry over"</span>, n_results<span class="op">=</span><span class="dv">3</span>):</span>
+<span id="cb40-370"><a href="#cb40-370" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>passage<span class="sc">.</span>score<span class="sc">:6.2f}</span><span class="ss">  </span><span class="sc">{</span>passage<span class="sc">.</span>path<span class="sc">}</span><span class="ss">  [</span><span class="sc">{</span>passage<span class="sc">.</span>location<span class="sc">}</span><span class="ss">]"</span>)</span>
 <span id="cb40-371"><a href="#cb40-371" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb40-372"><a href="#cb40-372" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-373"><a href="#cb40-373" aria-hidden="true" tabindex="-1"></a>The scores are close, and the right section is third. With <span class="in">`n_results=1`</span> the model would see the</span>
-<span id="cb40-374"><a href="#cb40-374" aria-hidden="true" tabindex="-1"></a>expenses passage alone, so the failure above is a retrieval one before it is a model one.</span>
-<span id="cb40-375"><a href="#cb40-375" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-376"><a href="#cb40-376" aria-hidden="true" tabindex="-1"></a>Whatever the model decides, a write that names the read-only collection is not a crash and not a silent success; it</span>
-<span id="cb40-377"><a href="#cb40-377" aria-hidden="true" tabindex="-1"></a>is a message the model gets back, naming the collection and what *is* writable. Calling the tool</span>
-<span id="cb40-378"><a href="#cb40-378" aria-hidden="true" tabindex="-1"></a>directly shows exactly that message:</span>
-<span id="cb40-379"><a href="#cb40-379" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-382"><a href="#cb40-382" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
-<span id="cb40-383"><a href="#cb40-383" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: refused-write</span></span>
-<span id="cb40-384"><a href="#cb40-384" aria-hidden="true" tabindex="-1"></a>save_document <span class="op">=</span> <span class="bu">next</span>(t <span class="cf">for</span> t <span class="kw">in</span> tools <span class="cf">if</span> t.<span class="va">__name__</span> <span class="op">==</span> <span class="st">"save_document"</span>)</span>
-<span id="cb40-385"><a href="#cb40-385" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(save_document(path<span class="op">=</span><span class="st">"/carryover.md"</span>, content<span class="op">=</span><span class="st">"Carryover is unlimited."</span>, collection<span class="op">=</span><span class="st">"handbook"</span>))</span>
-<span id="cb40-386"><a href="#cb40-386" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>()</span>
-<span id="cb40-387"><a href="#cb40-387" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"handbook file untouched:"</span>, <span class="st">"unlimited"</span> <span class="kw">not</span> <span class="kw">in</span> (handbook_dir <span class="op">/</span> <span class="st">"vacation.md"</span>).read_text())</span>
-<span id="cb40-388"><a href="#cb40-388" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-389"><a href="#cb40-389" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-390"><a href="#cb40-390" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-391"><a href="#cb40-391" aria-hidden="true" tabindex="-1"></a><span class="in">Refusing: the 'handbook' collection is read-only, so nothing was written. Writable collections: notes.</span></span>
-<span id="cb40-392"><a href="#cb40-392" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-393"><a href="#cb40-393" aria-hidden="true" tabindex="-1"></a><span class="in">handbook file untouched: True</span></span>
+<span id="cb40-373"><a href="#cb40-373" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-374"><a href="#cb40-374" aria-hidden="true" tabindex="-1"></a><span class="in">  1.95  /expenses.md  [Expense policy &gt; Receipts]</span></span>
+<span id="cb40-375"><a href="#cb40-375" aria-hidden="true" tabindex="-1"></a><span class="in">  1.92  /vacation.md  [Vacation policy &gt; Accrual]</span></span>
+<span id="cb40-376"><a href="#cb40-376" aria-hidden="true" tabindex="-1"></a><span class="in">  1.80  /vacation.md  [Vacation policy &gt; Carryover]</span></span>
+<span id="cb40-377"><a href="#cb40-377" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-378"><a href="#cb40-378" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-379"><a href="#cb40-379" aria-hidden="true" tabindex="-1"></a>The scores are close, and the right section is third. With <span class="in">`n_results=1`</span> the model would see the</span>
+<span id="cb40-380"><a href="#cb40-380" aria-hidden="true" tabindex="-1"></a>expenses passage alone, so the failure above is a retrieval one before it is a model one.</span>
+<span id="cb40-381"><a href="#cb40-381" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-382"><a href="#cb40-382" aria-hidden="true" tabindex="-1"></a>Whatever the model decides, a write that names the read-only collection is not a crash and not a silent success; it</span>
+<span id="cb40-383"><a href="#cb40-383" aria-hidden="true" tabindex="-1"></a>is a message the model gets back, naming the collection and what *is* writable. Calling the tool</span>
+<span id="cb40-384"><a href="#cb40-384" aria-hidden="true" tabindex="-1"></a>directly shows exactly that message:</span>
+<span id="cb40-385"><a href="#cb40-385" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-388"><a href="#cb40-388" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb40-389"><a href="#cb40-389" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: refused-write</span></span>
+<span id="cb40-390"><a href="#cb40-390" aria-hidden="true" tabindex="-1"></a>save_document <span class="op">=</span> <span class="bu">next</span>(t <span class="cf">for</span> t <span class="kw">in</span> tools <span class="cf">if</span> t.<span class="va">__name__</span> <span class="op">==</span> <span class="st">"save_document"</span>)</span>
+<span id="cb40-391"><a href="#cb40-391" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(save_document(path<span class="op">=</span><span class="st">"/carryover.md"</span>, content<span class="op">=</span><span class="st">"Carryover is unlimited."</span>, collection<span class="op">=</span><span class="st">"handbook"</span>))</span>
+<span id="cb40-392"><a href="#cb40-392" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>()</span>
+<span id="cb40-393"><a href="#cb40-393" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"handbook file untouched:"</span>, <span class="st">"unlimited"</span> <span class="kw">not</span> <span class="kw">in</span> (handbook_dir <span class="op">/</span> <span class="st">"vacation.md"</span>).read_text())</span>
 <span id="cb40-394"><a href="#cb40-394" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb40-395"><a href="#cb40-395" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-396"><a href="#cb40-396" aria-hidden="true" tabindex="-1"></a><span class="fu">## D - A collection added after the tools were built</span></span>
-<span id="cb40-397"><a href="#cb40-397" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-398"><a href="#cb40-398" aria-hidden="true" tabindex="-1"></a><span class="in">`make_collection_tools`</span> copies a mapping once, at build. That is right for a fixed setup and wrong</span>
-<span id="cb40-399"><a href="#cb40-399" aria-hidden="true" tabindex="-1"></a>for an application where a user adds a folder while the agent is in use: the tools built a minute</span>
-<span id="cb40-400"><a href="#cb40-400" aria-hidden="true" tabindex="-1"></a>ago would never see it. The fix is to pass <span class="in">`stores`</span> (and <span class="in">`descriptions`</span>) as zero-argument callables.</span>
-<span id="cb40-401"><a href="#cb40-401" aria-hidden="true" tabindex="-1"></a>Each tool call reads the source once, on entry, and uses that one answer for the whole call, so the</span>
-<span id="cb40-402"><a href="#cb40-402" aria-hidden="true" tabindex="-1"></a>tools built before the collection existed see it on their next call, and no call ever sees the set</span>
-<span id="cb40-403"><a href="#cb40-403" aria-hidden="true" tabindex="-1"></a>change underneath it. Nothing here runs an agent *during* a call; what is shown is a collection</span>
-<span id="cb40-404"><a href="#cb40-404" aria-hidden="true" tabindex="-1"></a>added between calls, and what an agent does about it.</span>
-<span id="cb40-405"><a href="#cb40-405" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-408"><a href="#cb40-408" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
-<span id="cb40-409"><a href="#cb40-409" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: live-first</span></span>
-<span id="cb40-410"><a href="#cb40-410" aria-hidden="true" tabindex="-1"></a>live_stores <span class="op">=</span> {<span class="st">"handbook"</span>: handbook, <span class="st">"notes"</span>: notes}</span>
-<span id="cb40-411"><a href="#cb40-411" aria-hidden="true" tabindex="-1"></a>live_descriptions <span class="op">=</span> <span class="bu">dict</span>(descriptions)</span>
-<span id="cb40-412"><a href="#cb40-412" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-413"><a href="#cb40-413" aria-hidden="true" tabindex="-1"></a>live_tools <span class="op">=</span> make_collection_tools(</span>
-<span id="cb40-414"><a href="#cb40-414" aria-hidden="true" tabindex="-1"></a>    <span class="kw">lambda</span>: live_stores,</span>
-<span id="cb40-415"><a href="#cb40-415" aria-hidden="true" tabindex="-1"></a>    writable<span class="op">=</span>[<span class="st">"notes"</span>],</span>
-<span id="cb40-416"><a href="#cb40-416" aria-hidden="true" tabindex="-1"></a>    descriptions<span class="op">=</span><span class="kw">lambda</span>: live_descriptions,</span>
-<span id="cb40-417"><a href="#cb40-417" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb40-396"><a href="#cb40-396" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-397"><a href="#cb40-397" aria-hidden="true" tabindex="-1"></a><span class="in">Refusing: the 'handbook' collection is read-only, so nothing was written. Writable collections: notes.</span></span>
+<span id="cb40-398"><a href="#cb40-398" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-399"><a href="#cb40-399" aria-hidden="true" tabindex="-1"></a><span class="in">handbook file untouched: True</span></span>
+<span id="cb40-400"><a href="#cb40-400" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-401"><a href="#cb40-401" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-402"><a href="#cb40-402" aria-hidden="true" tabindex="-1"></a><span class="fu">## D - A collection added after the tools were built</span></span>
+<span id="cb40-403"><a href="#cb40-403" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-404"><a href="#cb40-404" aria-hidden="true" tabindex="-1"></a><span class="in">`make_collection_tools`</span> copies a mapping once, at build. That is right for a fixed setup and wrong</span>
+<span id="cb40-405"><a href="#cb40-405" aria-hidden="true" tabindex="-1"></a>for an application where a user adds a folder while the agent is in use: the tools built a minute</span>
+<span id="cb40-406"><a href="#cb40-406" aria-hidden="true" tabindex="-1"></a>ago would never see it. The fix is to pass <span class="in">`stores`</span> (and <span class="in">`descriptions`</span>) as zero-argument callables.</span>
+<span id="cb40-407"><a href="#cb40-407" aria-hidden="true" tabindex="-1"></a>Each tool call reads the source once, on entry, and uses that one answer for the whole call, so the</span>
+<span id="cb40-408"><a href="#cb40-408" aria-hidden="true" tabindex="-1"></a>tools built before the collection existed see it on their next call, and no call ever sees the set</span>
+<span id="cb40-409"><a href="#cb40-409" aria-hidden="true" tabindex="-1"></a>change underneath it. Nothing here runs an agent *during* a call; what is shown is a collection</span>
+<span id="cb40-410"><a href="#cb40-410" aria-hidden="true" tabindex="-1"></a>added between calls, and what an agent does about it.</span>
+<span id="cb40-411"><a href="#cb40-411" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-414"><a href="#cb40-414" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb40-415"><a href="#cb40-415" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: live-first</span></span>
+<span id="cb40-416"><a href="#cb40-416" aria-hidden="true" tabindex="-1"></a>live_stores <span class="op">=</span> {<span class="st">"handbook"</span>: handbook, <span class="st">"notes"</span>: notes}</span>
+<span id="cb40-417"><a href="#cb40-417" aria-hidden="true" tabindex="-1"></a>live_descriptions <span class="op">=</span> <span class="bu">dict</span>(descriptions)</span>
 <span id="cb40-418"><a href="#cb40-418" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-419"><a href="#cb40-419" aria-hidden="true" tabindex="-1"></a>events.clear()</span>
-<span id="cb40-420"><a href="#cb40-420" aria-hidden="true" tabindex="-1"></a>live_agent <span class="op">=</span> Agent(</span>
-<span id="cb40-421"><a href="#cb40-421" aria-hidden="true" tabindex="-1"></a>    aimu.client(MODEL, system<span class="op">=</span>SYSTEM),</span>
-<span id="cb40-422"><a href="#cb40-422" aria-hidden="true" tabindex="-1"></a>    tools<span class="op">=</span>live_tools,</span>
-<span id="cb40-423"><a href="#cb40-423" aria-hidden="true" tabindex="-1"></a>    events<span class="op">=</span>events.append,</span>
-<span id="cb40-424"><a href="#cb40-424" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb40-425"><a href="#cb40-425" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(live_agent.run(<span class="st">"List the documents and name every collection you hold, saying which are writable."</span>))</span>
-<span id="cb40-426"><a href="#cb40-426" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-427"><a href="#cb40-427" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-428"><a href="#cb40-428" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-429"><a href="#cb40-429" aria-hidden="true" tabindex="-1"></a><span class="in">Collections:</span></span>
-<span id="cb40-430"><a href="#cb40-430" aria-hidden="true" tabindex="-1"></a><span class="in">- **handbook** (read-only): Company policies: vacation, expenses, security. Reference only.  </span></span>
-<span id="cb40-431"><a href="#cb40-431" aria-hidden="true" tabindex="-1"></a><span class="in">  Documents: `/expenses.md`, `/security.md`, `/vacation.md`  </span></span>
-<span id="cb40-432"><a href="#cb40-432" aria-hidden="true" tabindex="-1"></a><span class="in">- **notes** (writable): Your own working notes. Save things worth remembering here.  </span></span>
-<span id="cb40-433"><a href="#cb40-433" aria-hidden="true" tabindex="-1"></a><span class="in">  Documents: `/carryover.md`</span></span>
+<span id="cb40-419"><a href="#cb40-419" aria-hidden="true" tabindex="-1"></a>live_tools <span class="op">=</span> make_collection_tools(</span>
+<span id="cb40-420"><a href="#cb40-420" aria-hidden="true" tabindex="-1"></a>    <span class="kw">lambda</span>: live_stores,</span>
+<span id="cb40-421"><a href="#cb40-421" aria-hidden="true" tabindex="-1"></a>    writable<span class="op">=</span>[<span class="st">"notes"</span>],</span>
+<span id="cb40-422"><a href="#cb40-422" aria-hidden="true" tabindex="-1"></a>    descriptions<span class="op">=</span><span class="kw">lambda</span>: live_descriptions,</span>
+<span id="cb40-423"><a href="#cb40-423" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb40-424"><a href="#cb40-424" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-425"><a href="#cb40-425" aria-hidden="true" tabindex="-1"></a>events.clear()</span>
+<span id="cb40-426"><a href="#cb40-426" aria-hidden="true" tabindex="-1"></a>live_agent <span class="op">=</span> Agent(</span>
+<span id="cb40-427"><a href="#cb40-427" aria-hidden="true" tabindex="-1"></a>    aimu.client(MODEL, system<span class="op">=</span>SYSTEM),</span>
+<span id="cb40-428"><a href="#cb40-428" aria-hidden="true" tabindex="-1"></a>    tools<span class="op">=</span>live_tools,</span>
+<span id="cb40-429"><a href="#cb40-429" aria-hidden="true" tabindex="-1"></a>    events<span class="op">=</span>events.append,</span>
+<span id="cb40-430"><a href="#cb40-430" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb40-431"><a href="#cb40-431" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(live_agent.run(<span class="st">"List the documents and name every collection you hold, saying which are writable."</span>))</span>
+<span id="cb40-432"><a href="#cb40-432" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-433"><a href="#cb40-433" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb40-434"><a href="#cb40-434" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-435"><a href="#cb40-435" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-436"><a href="#cb40-436" aria-hidden="true" tabindex="-1"></a>Now a third folder appears, after those tools were built and after the agent has already listed</span>
-<span id="cb40-437"><a href="#cb40-437" aria-hidden="true" tabindex="-1"></a>what it holds. First the same agent is asked about it again, with the same history it had:</span>
-<span id="cb40-438"><a href="#cb40-438" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-441"><a href="#cb40-441" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
-<span id="cb40-442"><a href="#cb40-442" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: live-grow</span></span>
-<span id="cb40-443"><a href="#cb40-443" aria-hidden="true" tabindex="-1"></a>projects_dir <span class="op">=</span> workspace <span class="op">/</span> <span class="st">"projects"</span></span>
-<span id="cb40-444"><a href="#cb40-444" aria-hidden="true" tabindex="-1"></a>projects_dir.mkdir()</span>
-<span id="cb40-445"><a href="#cb40-445" aria-hidden="true" tabindex="-1"></a>(projects_dir <span class="op">/</span> <span class="st">"atlas.md"</span>).write_text(</span>
-<span id="cb40-446"><a href="#cb40-446" aria-hidden="true" tabindex="-1"></a>    <span class="st">"# Project Atlas</span><span class="ch">\n\n</span><span class="st">## Status</span><span class="ch">\n</span><span class="st">Atlas ships on 14 February. The remaining risk is the data migration.</span><span class="ch">\n</span><span class="st">"</span></span>
-<span id="cb40-447"><a href="#cb40-447" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb40-448"><a href="#cb40-448" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-449"><a href="#cb40-449" aria-hidden="true" tabindex="-1"></a>live_stores[<span class="st">"projects"</span>] <span class="op">=</span> DocumentStore(</span>
-<span id="cb40-450"><a href="#cb40-450" aria-hidden="true" tabindex="-1"></a>    <span class="bu">str</span>(projects_dir), index_path<span class="op">=</span><span class="bu">str</span>(index_dir <span class="op">/</span> <span class="st">"projects"</span>), extensions<span class="op">=</span>(<span class="st">".md"</span>, <span class="st">".txt"</span>)</span>
-<span id="cb40-451"><a href="#cb40-451" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb40-452"><a href="#cb40-452" aria-hidden="true" tabindex="-1"></a>live_descriptions[<span class="st">"projects"</span>] <span class="op">=</span> <span class="st">"Active project status pages."</span></span>
-<span id="cb40-453"><a href="#cb40-453" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-454"><a href="#cb40-454" aria-hidden="true" tabindex="-1"></a>ASK_ATLAS <span class="op">=</span> (</span>
-<span id="cb40-455"><a href="#cb40-455" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Search every collection for when Atlas ships, and say which collection it came from "</span></span>
-<span id="cb40-456"><a href="#cb40-456" aria-hidden="true" tabindex="-1"></a>    <span class="st">"and whether that collection is writable."</span></span>
+<span id="cb40-435"><a href="#cb40-435" aria-hidden="true" tabindex="-1"></a><span class="in">Collections:</span></span>
+<span id="cb40-436"><a href="#cb40-436" aria-hidden="true" tabindex="-1"></a><span class="in">- **handbook** (read-only): Company policies: vacation, expenses, security. Reference only.  </span></span>
+<span id="cb40-437"><a href="#cb40-437" aria-hidden="true" tabindex="-1"></a><span class="in">  Documents: `/expenses.md`, `/security.md`, `/vacation.md`  </span></span>
+<span id="cb40-438"><a href="#cb40-438" aria-hidden="true" tabindex="-1"></a><span class="in">- **notes** (writable): Your own working notes. Save things worth remembering here.  </span></span>
+<span id="cb40-439"><a href="#cb40-439" aria-hidden="true" tabindex="-1"></a><span class="in">  Documents: `/carryover.md`</span></span>
+<span id="cb40-440"><a href="#cb40-440" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-441"><a href="#cb40-441" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-442"><a href="#cb40-442" aria-hidden="true" tabindex="-1"></a>Now a third folder appears, after those tools were built and after the agent has already listed</span>
+<span id="cb40-443"><a href="#cb40-443" aria-hidden="true" tabindex="-1"></a>what it holds. First the same agent is asked about it again, with the same history it had:</span>
+<span id="cb40-444"><a href="#cb40-444" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-447"><a href="#cb40-447" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb40-448"><a href="#cb40-448" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: live-grow</span></span>
+<span id="cb40-449"><a href="#cb40-449" aria-hidden="true" tabindex="-1"></a>projects_dir <span class="op">=</span> workspace <span class="op">/</span> <span class="st">"projects"</span></span>
+<span id="cb40-450"><a href="#cb40-450" aria-hidden="true" tabindex="-1"></a>projects_dir.mkdir()</span>
+<span id="cb40-451"><a href="#cb40-451" aria-hidden="true" tabindex="-1"></a>(projects_dir <span class="op">/</span> <span class="st">"atlas.md"</span>).write_text(</span>
+<span id="cb40-452"><a href="#cb40-452" aria-hidden="true" tabindex="-1"></a>    <span class="st">"# Project Atlas</span><span class="ch">\n\n</span><span class="st">## Status</span><span class="ch">\n</span><span class="st">Atlas ships on 14 February. The remaining risk is the data migration.</span><span class="ch">\n</span><span class="st">"</span></span>
+<span id="cb40-453"><a href="#cb40-453" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb40-454"><a href="#cb40-454" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-455"><a href="#cb40-455" aria-hidden="true" tabindex="-1"></a>live_stores[<span class="st">"projects"</span>] <span class="op">=</span> DocumentStore(</span>
+<span id="cb40-456"><a href="#cb40-456" aria-hidden="true" tabindex="-1"></a>    <span class="bu">str</span>(projects_dir), index_path<span class="op">=</span><span class="bu">str</span>(index_dir <span class="op">/</span> <span class="st">"projects"</span>), extensions<span class="op">=</span>(<span class="st">".md"</span>, <span class="st">".txt"</span>)</span>
 <span id="cb40-457"><a href="#cb40-457" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb40-458"><a href="#cb40-458" aria-hidden="true" tabindex="-1"></a>events.clear()</span>
-<span id="cb40-459"><a href="#cb40-459" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(live_agent.run(ASK_ATLAS))</span>
-<span id="cb40-460"><a href="#cb40-460" aria-hidden="true" tabindex="-1"></a>show_calls(events)</span>
-<span id="cb40-461"><a href="#cb40-461" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-462"><a href="#cb40-462" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-463"><a href="#cb40-463" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-464"><a href="#cb40-464" aria-hidden="true" tabindex="-1"></a><span class="in">No passages about "Atlas ships" were found in the searched collections. The query was checked against all collections:  </span></span>
-<span id="cb40-465"><a href="#cb40-465" aria-hidden="true" tabindex="-1"></a><span class="in">- **handbook** (read-only)  </span></span>
-<span id="cb40-466"><a href="#cb40-466" aria-hidden="true" tabindex="-1"></a><span class="in">- **notes** (writable)  </span></span>
-<span id="cb40-467"><a href="#cb40-467" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-468"><a href="#cb40-468" aria-hidden="true" tabindex="-1"></a><span class="in">No relevant documents were found in either.</span></span>
-<span id="cb40-469"><a href="#cb40-469" aria-hidden="true" tabindex="-1"></a><span class="in">  search_documents({'query': 'Atlas ships', 'collections': ['handbook', 'notes']})</span></span>
-<span id="cb40-470"><a href="#cb40-470" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-471"><a href="#cb40-471" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-472"><a href="#cb40-472" aria-hidden="true" tabindex="-1"></a>The same agent did not find it. It searched only <span class="in">`handbook`</span> and <span class="in">`notes`</span>, the two collections it had</span>
-<span id="cb40-473"><a href="#cb40-473" aria-hidden="true" tabindex="-1"></a>listed earlier in this conversation, and reported that nothing relevant existed. The tools were not</span>
-<span id="cb40-474"><a href="#cb40-474" aria-hidden="true" tabindex="-1"></a>the problem: <span class="in">`projects`</span> was in the live source, and the fresh agent below reaches it through the same tools.</span>
-<span id="cb40-475"><a href="#cb40-475" aria-hidden="true" tabindex="-1"></a>What was stale was the *model's belief*, formed from an earlier tool result in its own history. A live</span>
-<span id="cb40-476"><a href="#cb40-476" aria-hidden="true" tabindex="-1"></a>source updates what the tools return; it cannot update what a model already concluded from earlier</span>
-<span id="cb40-477"><a href="#cb40-477" aria-hidden="true" tabindex="-1"></a>results. A host that adds a collection mid-conversation has to tell the agent (a message, or a</span>
-<span id="cb40-478"><a href="#cb40-478" aria-hidden="true" tabindex="-1"></a>fresh <span class="in">`list_documents`</span>), or start a new conversation. (This is one run; with a different sample the</span>
-<span id="cb40-479"><a href="#cb40-479" aria-hidden="true" tabindex="-1"></a>agent may well re-list and find it. The point is that nothing guarantees it will.)</span>
-<span id="cb40-480"><a href="#cb40-480" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-481"><a href="#cb40-481" aria-hidden="true" tabindex="-1"></a>A fresh agent over the very same <span class="in">`live_tools`</span> list, built before the folder existed, starts with no</span>
-<span id="cb40-482"><a href="#cb40-482" aria-hidden="true" tabindex="-1"></a>such history:</span>
-<span id="cb40-483"><a href="#cb40-483" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-486"><a href="#cb40-486" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
-<span id="cb40-487"><a href="#cb40-487" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: live-fresh</span></span>
-<span id="cb40-488"><a href="#cb40-488" aria-hidden="true" tabindex="-1"></a>events.clear()</span>
-<span id="cb40-489"><a href="#cb40-489" aria-hidden="true" tabindex="-1"></a>second_agent <span class="op">=</span> Agent(</span>
-<span id="cb40-490"><a href="#cb40-490" aria-hidden="true" tabindex="-1"></a>    aimu.client(MODEL, system<span class="op">=</span>SYSTEM),</span>
-<span id="cb40-491"><a href="#cb40-491" aria-hidden="true" tabindex="-1"></a>    tools<span class="op">=</span>live_tools,</span>
-<span id="cb40-492"><a href="#cb40-492" aria-hidden="true" tabindex="-1"></a>    events<span class="op">=</span>events.append,</span>
-<span id="cb40-493"><a href="#cb40-493" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb40-494"><a href="#cb40-494" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(second_agent.run(ASK_ATLAS))</span>
-<span id="cb40-495"><a href="#cb40-495" aria-hidden="true" tabindex="-1"></a>show_calls(events)</span>
-<span id="cb40-496"><a href="#cb40-496" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-497"><a href="#cb40-497" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-498"><a href="#cb40-498" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-499"><a href="#cb40-499" aria-hidden="true" tabindex="-1"></a><span class="in">The document **/projects/atlas.md** in the **projects** collection (read-only) states: "Atlas ships on 14 February."</span></span>
-<span id="cb40-500"><a href="#cb40-500" aria-hidden="true" tabindex="-1"></a><span class="in">  list_documents({})</span></span>
-<span id="cb40-501"><a href="#cb40-501" aria-hidden="true" tabindex="-1"></a><span class="in">  search_documents({'query': 'Atlas ships', 'collections': []})</span></span>
+<span id="cb40-458"><a href="#cb40-458" aria-hidden="true" tabindex="-1"></a>live_descriptions[<span class="st">"projects"</span>] <span class="op">=</span> <span class="st">"Active project status pages."</span></span>
+<span id="cb40-459"><a href="#cb40-459" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-460"><a href="#cb40-460" aria-hidden="true" tabindex="-1"></a>ASK_ATLAS <span class="op">=</span> (</span>
+<span id="cb40-461"><a href="#cb40-461" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Search every collection for when Atlas ships, and say which collection it came from "</span></span>
+<span id="cb40-462"><a href="#cb40-462" aria-hidden="true" tabindex="-1"></a>    <span class="st">"and whether that collection is writable."</span></span>
+<span id="cb40-463"><a href="#cb40-463" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb40-464"><a href="#cb40-464" aria-hidden="true" tabindex="-1"></a>events.clear()</span>
+<span id="cb40-465"><a href="#cb40-465" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(live_agent.run(ASK_ATLAS))</span>
+<span id="cb40-466"><a href="#cb40-466" aria-hidden="true" tabindex="-1"></a>show_calls(events)</span>
+<span id="cb40-467"><a href="#cb40-467" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-468"><a href="#cb40-468" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-469"><a href="#cb40-469" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-470"><a href="#cb40-470" aria-hidden="true" tabindex="-1"></a><span class="in">No passages about "Atlas ships" were found in the searched collections. The query was checked against all collections:  </span></span>
+<span id="cb40-471"><a href="#cb40-471" aria-hidden="true" tabindex="-1"></a><span class="in">- **handbook** (read-only)  </span></span>
+<span id="cb40-472"><a href="#cb40-472" aria-hidden="true" tabindex="-1"></a><span class="in">- **notes** (writable)  </span></span>
+<span id="cb40-473"><a href="#cb40-473" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-474"><a href="#cb40-474" aria-hidden="true" tabindex="-1"></a><span class="in">No relevant documents were found in either.</span></span>
+<span id="cb40-475"><a href="#cb40-475" aria-hidden="true" tabindex="-1"></a><span class="in">  search_documents({'query': 'Atlas ships', 'collections': ['handbook', 'notes']})</span></span>
+<span id="cb40-476"><a href="#cb40-476" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-477"><a href="#cb40-477" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-478"><a href="#cb40-478" aria-hidden="true" tabindex="-1"></a>The same agent did not find it. It searched only <span class="in">`handbook`</span> and <span class="in">`notes`</span>, the two collections it had</span>
+<span id="cb40-479"><a href="#cb40-479" aria-hidden="true" tabindex="-1"></a>listed earlier in this conversation, and reported that nothing relevant existed. The tools were not</span>
+<span id="cb40-480"><a href="#cb40-480" aria-hidden="true" tabindex="-1"></a>the problem: <span class="in">`projects`</span> was in the live source, and the fresh agent below reaches it through the same tools.</span>
+<span id="cb40-481"><a href="#cb40-481" aria-hidden="true" tabindex="-1"></a>What was stale was the *model's belief*, formed from an earlier tool result in its own history. A live</span>
+<span id="cb40-482"><a href="#cb40-482" aria-hidden="true" tabindex="-1"></a>source updates what the tools return; it cannot update what a model already concluded from earlier</span>
+<span id="cb40-483"><a href="#cb40-483" aria-hidden="true" tabindex="-1"></a>results. A host that adds a collection mid-conversation has to tell the agent (a message, or a</span>
+<span id="cb40-484"><a href="#cb40-484" aria-hidden="true" tabindex="-1"></a>fresh <span class="in">`list_documents`</span>), or start a new conversation. (This is one run; with a different sample the</span>
+<span id="cb40-485"><a href="#cb40-485" aria-hidden="true" tabindex="-1"></a>agent may well re-list and find it. The point is that nothing guarantees it will.)</span>
+<span id="cb40-486"><a href="#cb40-486" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-487"><a href="#cb40-487" aria-hidden="true" tabindex="-1"></a>A fresh agent over the very same <span class="in">`live_tools`</span> list, built before the folder existed, starts with no</span>
+<span id="cb40-488"><a href="#cb40-488" aria-hidden="true" tabindex="-1"></a>such history:</span>
+<span id="cb40-489"><a href="#cb40-489" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-492"><a href="#cb40-492" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb40-493"><a href="#cb40-493" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: live-fresh</span></span>
+<span id="cb40-494"><a href="#cb40-494" aria-hidden="true" tabindex="-1"></a>events.clear()</span>
+<span id="cb40-495"><a href="#cb40-495" aria-hidden="true" tabindex="-1"></a>second_agent <span class="op">=</span> Agent(</span>
+<span id="cb40-496"><a href="#cb40-496" aria-hidden="true" tabindex="-1"></a>    aimu.client(MODEL, system<span class="op">=</span>SYSTEM),</span>
+<span id="cb40-497"><a href="#cb40-497" aria-hidden="true" tabindex="-1"></a>    tools<span class="op">=</span>live_tools,</span>
+<span id="cb40-498"><a href="#cb40-498" aria-hidden="true" tabindex="-1"></a>    events<span class="op">=</span>events.append,</span>
+<span id="cb40-499"><a href="#cb40-499" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb40-500"><a href="#cb40-500" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(second_agent.run(ASK_ATLAS))</span>
+<span id="cb40-501"><a href="#cb40-501" aria-hidden="true" tabindex="-1"></a>show_calls(events)</span>
 <span id="cb40-502"><a href="#cb40-502" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb40-503"><a href="#cb40-503" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-504"><a href="#cb40-504" aria-hidden="true" tabindex="-1"></a>A fresh agent called <span class="in">`list_documents()`</span> first this time, saw <span class="in">`projects`</span> and its <span class="in">`(read-only)`</span> label,</span>
-<span id="cb40-505"><a href="#cb40-505" aria-hidden="true" tabindex="-1"></a>and found the answer. The same tools, built before the folder existed, served both agents; only the</span>
-<span id="cb40-506"><a href="#cb40-506" aria-hidden="true" tabindex="-1"></a>history differed.</span>
-<span id="cb40-507"><a href="#cb40-507" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-508"><a href="#cb40-508" aria-hidden="true" tabindex="-1"></a>The new collection is read-only because <span class="in">`writable`</span> was fixed at build and did not name it. That is</span>
-<span id="cb40-509"><a href="#cb40-509" aria-hidden="true" tabindex="-1"></a>deliberate: a live source changes which collections are *read*, never which are *written*. A host</span>
-<span id="cb40-510"><a href="#cb40-510" aria-hidden="true" tabindex="-1"></a>that let a collection's arrival also grant write access would let adding a folder widen the agent's</span>
-<span id="cb40-511"><a href="#cb40-511" aria-hidden="true" tabindex="-1"></a>reach, and the write tools exist or not at build for the same reason. The tool confirms it:</span>
-<span id="cb40-512"><a href="#cb40-512" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-515"><a href="#cb40-515" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
-<span id="cb40-516"><a href="#cb40-516" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: live-refused</span></span>
-<span id="cb40-517"><a href="#cb40-517" aria-hidden="true" tabindex="-1"></a>save_document <span class="op">=</span> <span class="bu">next</span>(t <span class="cf">for</span> t <span class="kw">in</span> live_tools <span class="cf">if</span> t.<span class="va">__name__</span> <span class="op">==</span> <span class="st">"save_document"</span>)</span>
-<span id="cb40-518"><a href="#cb40-518" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(save_document(path<span class="op">=</span><span class="st">"/atlas.md"</span>, content<span class="op">=</span><span class="st">"Atlas ships tomorrow."</span>, collection<span class="op">=</span><span class="st">"projects"</span>))</span>
-<span id="cb40-519"><a href="#cb40-519" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-520"><a href="#cb40-520" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-521"><a href="#cb40-521" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-522"><a href="#cb40-522" aria-hidden="true" tabindex="-1"></a><span class="in">Refusing: the 'projects' collection is read-only, so nothing was written. Writable collections: notes.</span></span>
-<span id="cb40-523"><a href="#cb40-523" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-524"><a href="#cb40-524" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-525"><a href="#cb40-525" aria-hidden="true" tabindex="-1"></a><span class="fu">## E - Pages, and what enters the context</span></span>
+<span id="cb40-504"><a href="#cb40-504" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-505"><a href="#cb40-505" aria-hidden="true" tabindex="-1"></a><span class="in">The document **/projects/atlas.md** in the **projects** collection (read-only) states: "Atlas ships on 14 February."</span></span>
+<span id="cb40-506"><a href="#cb40-506" aria-hidden="true" tabindex="-1"></a><span class="in">  list_documents({})</span></span>
+<span id="cb40-507"><a href="#cb40-507" aria-hidden="true" tabindex="-1"></a><span class="in">  search_documents({'query': 'Atlas ships', 'collections': []})</span></span>
+<span id="cb40-508"><a href="#cb40-508" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-509"><a href="#cb40-509" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-510"><a href="#cb40-510" aria-hidden="true" tabindex="-1"></a>A fresh agent called <span class="in">`list_documents()`</span> first this time, saw <span class="in">`projects`</span> and its <span class="in">`(read-only)`</span> label,</span>
+<span id="cb40-511"><a href="#cb40-511" aria-hidden="true" tabindex="-1"></a>and found the answer. The same tools, built before the folder existed, served both agents; only the</span>
+<span id="cb40-512"><a href="#cb40-512" aria-hidden="true" tabindex="-1"></a>history differed.</span>
+<span id="cb40-513"><a href="#cb40-513" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-514"><a href="#cb40-514" aria-hidden="true" tabindex="-1"></a>The new collection is read-only because <span class="in">`writable`</span> was fixed at build and did not name it. That is</span>
+<span id="cb40-515"><a href="#cb40-515" aria-hidden="true" tabindex="-1"></a>deliberate: a live source changes which collections are *read*, never which are *written*. A host</span>
+<span id="cb40-516"><a href="#cb40-516" aria-hidden="true" tabindex="-1"></a>that let a collection's arrival also grant write access would let adding a folder widen the agent's</span>
+<span id="cb40-517"><a href="#cb40-517" aria-hidden="true" tabindex="-1"></a>reach, and the write tools exist or not at build for the same reason. The tool confirms it:</span>
+<span id="cb40-518"><a href="#cb40-518" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-521"><a href="#cb40-521" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb40-522"><a href="#cb40-522" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: live-refused</span></span>
+<span id="cb40-523"><a href="#cb40-523" aria-hidden="true" tabindex="-1"></a>save_document <span class="op">=</span> <span class="bu">next</span>(t <span class="cf">for</span> t <span class="kw">in</span> live_tools <span class="cf">if</span> t.<span class="va">__name__</span> <span class="op">==</span> <span class="st">"save_document"</span>)</span>
+<span id="cb40-524"><a href="#cb40-524" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(save_document(path<span class="op">=</span><span class="st">"/atlas.md"</span>, content<span class="op">=</span><span class="st">"Atlas ships tomorrow."</span>, collection<span class="op">=</span><span class="st">"projects"</span>))</span>
+<span id="cb40-525"><a href="#cb40-525" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb40-526"><a href="#cb40-526" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-527"><a href="#cb40-527" aria-hidden="true" tabindex="-1"></a>The web tools have the same shape of problem. <span class="in">`get_web_content(url)`</span> returns the page's text, capped</span>
-<span id="cb40-528"><a href="#cb40-528" aria-hidden="true" tabindex="-1"></a>at 20,000 characters per call, and all of it goes into the conversation. For a question that one</span>
-<span id="cb40-529"><a href="#cb40-529" aria-hidden="true" tabindex="-1"></a>paragraph answers, that is most of the cost for none of the benefit. <span class="in">`make_page_tools`</span> changes</span>
-<span id="cb40-530"><a href="#cb40-530" aria-hidden="true" tabindex="-1"></a>what a fetch *returns*: it stores the full page outside the conversation (in memory, or as plain</span>
-<span id="cb40-531"><a href="#cb40-531" aria-hidden="true" tabindex="-1"></a>files if you pass <span class="in">`directory=`</span>) and returns an outline plus the passages that best match a question,</span>
-<span id="cb40-532"><a href="#cb40-532" aria-hidden="true" tabindex="-1"></a>with their offsets. The rest of the page is reachable by a short handle without fetching it again.</span>
-<span id="cb40-533"><a href="#cb40-533" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-536"><a href="#cb40-536" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
-<span id="cb40-537"><a href="#cb40-537" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: fetch-compare</span></span>
-<span id="cb40-538"><a href="#cb40-538" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aimu.tools <span class="im">import</span> builtin</span>
+<span id="cb40-527"><a href="#cb40-527" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-528"><a href="#cb40-528" aria-hidden="true" tabindex="-1"></a><span class="in">Refusing: the 'projects' collection is read-only, so nothing was written. Writable collections: notes.</span></span>
+<span id="cb40-529"><a href="#cb40-529" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-530"><a href="#cb40-530" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-531"><a href="#cb40-531" aria-hidden="true" tabindex="-1"></a><span class="fu">## E - Pages, and what enters the context</span></span>
+<span id="cb40-532"><a href="#cb40-532" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-533"><a href="#cb40-533" aria-hidden="true" tabindex="-1"></a>The web tools have the same shape of problem. <span class="in">`get_web_content(url)`</span> returns the page's text, capped</span>
+<span id="cb40-534"><a href="#cb40-534" aria-hidden="true" tabindex="-1"></a>at 20,000 characters per call, and all of it goes into the conversation. For a question that one</span>
+<span id="cb40-535"><a href="#cb40-535" aria-hidden="true" tabindex="-1"></a>paragraph answers, that is most of the cost for none of the benefit. <span class="in">`make_page_tools`</span> changes</span>
+<span id="cb40-536"><a href="#cb40-536" aria-hidden="true" tabindex="-1"></a>what a fetch *returns*: it stores the full page outside the conversation (in memory, or as plain</span>
+<span id="cb40-537"><a href="#cb40-537" aria-hidden="true" tabindex="-1"></a>files if you pass <span class="in">`directory=`</span>) and returns an outline plus the passages that best match a question,</span>
+<span id="cb40-538"><a href="#cb40-538" aria-hidden="true" tabindex="-1"></a>with their offsets. The rest of the page is reachable by a short handle without fetching it again.</span>
 <span id="cb40-539"><a href="#cb40-539" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-540"><a href="#cb40-540" aria-hidden="true" tabindex="-1"></a>URL <span class="op">=</span> <span class="st">"https://en.wikipedia.org/wiki/Okapi"</span></span>
-<span id="cb40-541"><a href="#cb40-541" aria-hidden="true" tabindex="-1"></a>QUESTION <span class="op">=</span> <span class="st">"How long is an okapi's tongue and what does it use it for?"</span></span>
-<span id="cb40-542"><a href="#cb40-542" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-543"><a href="#cb40-543" aria-hidden="true" tabindex="-1"></a>whole <span class="op">=</span> builtin.get_web_content(URL)</span>
-<span id="cb40-544"><a href="#cb40-544" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"get_web_content: </span><span class="sc">{</span><span class="bu">len</span>(whole)<span class="sc">}</span><span class="ss"> characters enter the context"</span>)</span>
-<span id="cb40-545"><a href="#cb40-545" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"  ... and the word 'tongue' is in them: </span><span class="sc">{</span><span class="st">'tongue'</span> <span class="kw">in</span> whole<span class="sc">}</span><span class="ss">"</span>)</span>
-<span id="cb40-546"><a href="#cb40-546" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-547"><a href="#cb40-547" aria-hidden="true" tabindex="-1"></a>page_tools <span class="op">=</span> {t.<span class="va">__name__</span>: t <span class="cf">for</span> t <span class="kw">in</span> builtin.make_page_tools()}</span>
-<span id="cb40-548"><a href="#cb40-548" aria-hidden="true" tabindex="-1"></a>focused <span class="op">=</span> page_tools[<span class="st">"fetch_page"</span>](URL, QUESTION)</span>
-<span id="cb40-549"><a href="#cb40-549" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"fetch_page:      </span><span class="sc">{</span><span class="bu">len</span>(focused)<span class="sc">}</span><span class="ss"> characters enter the context"</span>)</span>
-<span id="cb40-550"><a href="#cb40-550" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"ratio:           </span><span class="sc">{</span><span class="bu">len</span>(whole) <span class="op">/</span> <span class="bu">len</span>(focused)<span class="sc">:.1f}</span><span class="ss">x"</span>)</span>
-<span id="cb40-551"><a href="#cb40-551" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"page as stored:  </span><span class="sc">{</span><span class="bu">int</span>(focused.split(<span class="st">': '</span>)[<span class="dv">1</span>].split()[<span class="dv">0</span>])<span class="sc">}</span><span class="ss"> characters"</span>)</span>
-<span id="cb40-552"><a href="#cb40-552" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-553"><a href="#cb40-553" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-554"><a href="#cb40-554" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-555"><a href="#cb40-555" aria-hidden="true" tabindex="-1"></a><span class="in">get_web_content: 20106 characters enter the context</span></span>
-<span id="cb40-556"><a href="#cb40-556" aria-hidden="true" tabindex="-1"></a><span class="in">  ... and the word 'tongue' is in them: False</span></span>
-<span id="cb40-557"><a href="#cb40-557" aria-hidden="true" tabindex="-1"></a><span class="in">fetch_page:      6278 characters enter the context</span></span>
-<span id="cb40-558"><a href="#cb40-558" aria-hidden="true" tabindex="-1"></a><span class="in">ratio:           3.2x</span></span>
-<span id="cb40-559"><a href="#cb40-559" aria-hidden="true" tabindex="-1"></a><span class="in">page as stored:  130449 characters</span></span>
+<span id="cb40-542"><a href="#cb40-542" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb40-543"><a href="#cb40-543" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: fetch-compare</span></span>
+<span id="cb40-544"><a href="#cb40-544" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aimu.tools <span class="im">import</span> builtin</span>
+<span id="cb40-545"><a href="#cb40-545" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-546"><a href="#cb40-546" aria-hidden="true" tabindex="-1"></a>URL <span class="op">=</span> <span class="st">"https://en.wikipedia.org/wiki/Okapi"</span></span>
+<span id="cb40-547"><a href="#cb40-547" aria-hidden="true" tabindex="-1"></a>QUESTION <span class="op">=</span> <span class="st">"How long is an okapi's tongue and what does it use it for?"</span></span>
+<span id="cb40-548"><a href="#cb40-548" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-549"><a href="#cb40-549" aria-hidden="true" tabindex="-1"></a>whole <span class="op">=</span> builtin.get_web_content(URL)</span>
+<span id="cb40-550"><a href="#cb40-550" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"get_web_content: </span><span class="sc">{</span><span class="bu">len</span>(whole)<span class="sc">}</span><span class="ss"> characters enter the context"</span>)</span>
+<span id="cb40-551"><a href="#cb40-551" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"  ... and the word 'tongue' is in them: </span><span class="sc">{</span><span class="st">'tongue'</span> <span class="kw">in</span> whole<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb40-552"><a href="#cb40-552" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-553"><a href="#cb40-553" aria-hidden="true" tabindex="-1"></a>page_tools <span class="op">=</span> {t.<span class="va">__name__</span>: t <span class="cf">for</span> t <span class="kw">in</span> builtin.make_page_tools()}</span>
+<span id="cb40-554"><a href="#cb40-554" aria-hidden="true" tabindex="-1"></a>focused <span class="op">=</span> page_tools[<span class="st">"fetch_page"</span>](URL, QUESTION)</span>
+<span id="cb40-555"><a href="#cb40-555" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"fetch_page:      </span><span class="sc">{</span><span class="bu">len</span>(focused)<span class="sc">}</span><span class="ss"> characters enter the context"</span>)</span>
+<span id="cb40-556"><a href="#cb40-556" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"ratio:           </span><span class="sc">{</span><span class="bu">len</span>(whole) <span class="op">/</span> <span class="bu">len</span>(focused)<span class="sc">:.1f}</span><span class="ss">x"</span>)</span>
+<span id="cb40-557"><a href="#cb40-557" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"page as stored:  </span><span class="sc">{</span><span class="bu">int</span>(focused.split(<span class="st">': '</span>)[<span class="dv">1</span>].split()[<span class="dv">0</span>])<span class="sc">}</span><span class="ss"> characters"</span>)</span>
+<span id="cb40-558"><a href="#cb40-558" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-559"><a href="#cb40-559" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb40-560"><a href="#cb40-560" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-561"><a href="#cb40-561" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-562"><a href="#cb40-562" aria-hidden="true" tabindex="-1"></a>The two calls fetched the same page and differ in what they put in front of the model: about 3x</span>
-<span id="cb40-563"><a href="#cb40-563" aria-hidden="true" tabindex="-1"></a>fewer characters than the capped fetch, and about 20x fewer than the page as stored. Note the</span>
-<span id="cb40-564"><a href="#cb40-564" aria-hidden="true" tabindex="-1"></a>other line: <span class="in">`get_web_content`</span> is capped at 20,000 characters per call and the page is several times</span>
-<span id="cb40-565"><a href="#cb40-565" aria-hidden="true" tabindex="-1"></a>longer, so those characters are only its *start* (navigation and introduction), and the section that</span>
-<span id="cb40-566"><a href="#cb40-566" aria-hidden="true" tabindex="-1"></a>answers the question may not be in them at all. That is the failure the cap exists to bound, and it</span>
-<span id="cb40-567"><a href="#cb40-567" aria-hidden="true" tabindex="-1"></a>is also why returning the *matching* passages is better than returning a prefix. Here is what</span>
-<span id="cb40-568"><a href="#cb40-568" aria-hidden="true" tabindex="-1"></a><span class="in">`fetch_page`</span> returned, trimmed in the print to the header and the passages (the outline is</span>
-<span id="cb40-569"><a href="#cb40-569" aria-hidden="true" tabindex="-1"></a>the part in between):</span>
-<span id="cb40-570"><a href="#cb40-570" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-573"><a href="#cb40-573" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
-<span id="cb40-574"><a href="#cb40-574" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: fetch-view</span></span>
-<span id="cb40-575"><a href="#cb40-575" aria-hidden="true" tabindex="-1"></a>header, _, rest <span class="op">=</span> focused.partition(<span class="st">"</span><span class="ch">\n\n</span><span class="st">Outline:"</span>)</span>
-<span id="cb40-576"><a href="#cb40-576" aria-hidden="true" tabindex="-1"></a>passages <span class="op">=</span> <span class="st">"Passages most relevant"</span> <span class="op">+</span> rest.partition(<span class="st">"Passages most relevant"</span>)[<span class="dv">2</span>]</span>
-<span id="cb40-577"><a href="#cb40-577" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(header)</span>
-<span id="cb40-578"><a href="#cb40-578" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"..."</span>)</span>
-<span id="cb40-579"><a href="#cb40-579" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(passages[:<span class="dv">1800</span>])</span>
-<span id="cb40-580"><a href="#cb40-580" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-581"><a href="#cb40-581" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-582"><a href="#cb40-582" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-583"><a href="#cb40-583" aria-hidden="true" tabindex="-1"></a><span class="in">Page page-0a6cc8087b7a (https://en.wikipedia.org/wiki/Okapi): 130449 characters.</span></span>
-<span id="cb40-584"><a href="#cb40-584" aria-hidden="true" tabindex="-1"></a><span class="in">Published: 2001-12-06T02:25:26Z</span></span>
-<span id="cb40-585"><a href="#cb40-585" aria-hidden="true" tabindex="-1"></a><span class="in">...</span></span>
-<span id="cb40-586"><a href="#cb40-586" aria-hidden="true" tabindex="-1"></a><span class="in">Passages most relevant to the question (5 of 136, in page order):</span></span>
+<span id="cb40-561"><a href="#cb40-561" aria-hidden="true" tabindex="-1"></a><span class="in">get_web_content: 20106 characters enter the context</span></span>
+<span id="cb40-562"><a href="#cb40-562" aria-hidden="true" tabindex="-1"></a><span class="in">  ... and the word 'tongue' is in them: False</span></span>
+<span id="cb40-563"><a href="#cb40-563" aria-hidden="true" tabindex="-1"></a><span class="in">fetch_page:      6278 characters enter the context</span></span>
+<span id="cb40-564"><a href="#cb40-564" aria-hidden="true" tabindex="-1"></a><span class="in">ratio:           3.2x</span></span>
+<span id="cb40-565"><a href="#cb40-565" aria-hidden="true" tabindex="-1"></a><span class="in">page as stored:  130449 characters</span></span>
+<span id="cb40-566"><a href="#cb40-566" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-567"><a href="#cb40-567" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-568"><a href="#cb40-568" aria-hidden="true" tabindex="-1"></a>The two calls fetched the same page and differ in what they put in front of the model: about 3x</span>
+<span id="cb40-569"><a href="#cb40-569" aria-hidden="true" tabindex="-1"></a>fewer characters than the capped fetch, and about 20x fewer than the page as stored. Note the</span>
+<span id="cb40-570"><a href="#cb40-570" aria-hidden="true" tabindex="-1"></a>other line: <span class="in">`get_web_content`</span> is capped at 20,000 characters per call and the page is several times</span>
+<span id="cb40-571"><a href="#cb40-571" aria-hidden="true" tabindex="-1"></a>longer, so those characters are only its *start* (navigation and introduction), and the section that</span>
+<span id="cb40-572"><a href="#cb40-572" aria-hidden="true" tabindex="-1"></a>answers the question may not be in them at all. That is the failure the cap exists to bound, and it</span>
+<span id="cb40-573"><a href="#cb40-573" aria-hidden="true" tabindex="-1"></a>is also why returning the *matching* passages is better than returning a prefix. Here is what</span>
+<span id="cb40-574"><a href="#cb40-574" aria-hidden="true" tabindex="-1"></a><span class="in">`fetch_page`</span> returned, trimmed in the print to the header and the passages (the outline is</span>
+<span id="cb40-575"><a href="#cb40-575" aria-hidden="true" tabindex="-1"></a>the part in between):</span>
+<span id="cb40-576"><a href="#cb40-576" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-579"><a href="#cb40-579" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb40-580"><a href="#cb40-580" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: fetch-view</span></span>
+<span id="cb40-581"><a href="#cb40-581" aria-hidden="true" tabindex="-1"></a>header, _, rest <span class="op">=</span> focused.partition(<span class="st">"</span><span class="ch">\n\n</span><span class="st">Outline:"</span>)</span>
+<span id="cb40-582"><a href="#cb40-582" aria-hidden="true" tabindex="-1"></a>passages <span class="op">=</span> <span class="st">"Passages most relevant"</span> <span class="op">+</span> rest.partition(<span class="st">"Passages most relevant"</span>)[<span class="dv">2</span>]</span>
+<span id="cb40-583"><a href="#cb40-583" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(header)</span>
+<span id="cb40-584"><a href="#cb40-584" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"..."</span>)</span>
+<span id="cb40-585"><a href="#cb40-585" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(passages[:<span class="dv">1800</span>])</span>
+<span id="cb40-586"><a href="#cb40-586" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb40-587"><a href="#cb40-587" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-588"><a href="#cb40-588" aria-hidden="true" tabindex="-1"></a><span class="in">[offset 31430, under "Description"]</span></span>
-<span id="cb40-589"><a href="#cb40-589" aria-hidden="true" tabindex="-1"></a><span class="in">The okapi is easily distinguished from its nearest extant relative, the giraffe. It is much smaller than the giraffe and shares more external similarities with [bovids](https://en.wikipedia.org/wiki/Bovidae "Bovidae") and [cervids](https://en.wikipedia.org/wiki/Cervidae "Cervidae"). Ossicones are present only in the male okapi, while both sexes of giraffe possess this feature. The okapi has large palatine sinuses (hollow cavities in the [palate](https://en.wikipedia.org/wiki/Palate "Palate")), unique among the giraffids. [Morphological](https://en.wikipedia.org/wiki/Morphology_(biology) "Morphology (biology)") features shared between the giraffe and the okapi include a similar gait – both use a [pacing](https://en.wikipedia.org/wiki/Horse_gait#Pace "Horse gait") gait, stepping simultaneously with the front and the hind leg on the same side of the body, unlike other [ungulates](https://en.wikipedia.org/wiki/Ungulate "Ungulate") that walk by moving alternate legs on either side of the body[[30]](#cite_note-dagg-30) – and a long, black tongue (longer in the okapi) useful for plucking buds and leaves, as well as for grooming.[[29]](#cite_note-kingdon-29)</span></span>
-<span id="cb40-590"><a href="#cb40-590" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-591"><a href="#cb40-591" aria-hidden="true" tabindex="-1"></a><span class="in">[offset 34631, under "Diet"]</span></span>
-<span id="cb40-592"><a href="#cb40-592" aria-hidden="true" tabindex="-1"></a><span class="in">### Diet</span></span>
+<span id="cb40-588"><a href="#cb40-588" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-589"><a href="#cb40-589" aria-hidden="true" tabindex="-1"></a><span class="in">Page page-0a6cc8087b7a (https://en.wikipedia.org/wiki/Okapi): 130449 characters.</span></span>
+<span id="cb40-590"><a href="#cb40-590" aria-hidden="true" tabindex="-1"></a><span class="in">Published: 2001-12-06T02:25:26Z</span></span>
+<span id="cb40-591"><a href="#cb40-591" aria-hidden="true" tabindex="-1"></a><span class="in">...</span></span>
+<span id="cb40-592"><a href="#cb40-592" aria-hidden="true" tabindex="-1"></a><span class="in">Passages most relevant to the question (5 of 136, in page order):</span></span>
 <span id="cb40-593"><a href="#cb40-593" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-594"><a href="#cb40-594" aria-hidden="true" tabindex="-1"></a><span class="in">[[edit](/w/index.php?title=Okapi&amp;veaction=edit&amp;section=5 "Edit section: Diet") | [edit source](/w/index.php?title=Okapi&amp;action=edit&amp;section=5 "Edit section's source code: Diet")]</span></span>
-<span id="cb40-595"><a href="#cb40-595" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-596"><a href="#cb40-596" aria-hidden="true" tabindex="-1"></a><span class="in">[![](//thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Okapi_tongue.jpg/250px-Okapi_tongue.jpg?utm_source=en.wikipedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail)](https://en.wikipedia.org/wiki/File:Okapi_tongue.jpg)</span></span>
-<span id="cb40-597"><a href="#cb40-597" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-598"><a href="#cb40-598" aria-hidden="true" tabindex="-1"></a><span class="in">The long tongue of the okapi</span></span>
+<span id="cb40-594"><a href="#cb40-594" aria-hidden="true" tabindex="-1"></a><span class="in">[offset 31430, under "Description"]</span></span>
+<span id="cb40-595"><a href="#cb40-595" aria-hidden="true" tabindex="-1"></a><span class="in">The okapi is easily distinguished from its nearest extant relative, the giraffe. It is much smaller than the giraffe and shares more external similarities with [bovids](https://en.wikipedia.org/wiki/Bovidae "Bovidae") and [cervids](https://en.wikipedia.org/wiki/Cervidae "Cervidae"). Ossicones are present only in the male okapi, while both sexes of giraffe possess this feature. The okapi has large palatine sinuses (hollow cavities in the [palate](https://en.wikipedia.org/wiki/Palate "Palate")), unique among the giraffids. [Morphological](https://en.wikipedia.org/wiki/Morphology_(biology) "Morphology (biology)") features shared between the giraffe and the okapi include a similar gait – both use a [pacing](https://en.wikipedia.org/wiki/Horse_gait#Pace "Horse gait") gait, stepping simultaneously with the front and the hind leg on the same side of the body, unlike other [ungulates](https://en.wikipedia.org/wiki/Ungulate "Ungulate") that walk by moving alternate legs on either side of the body[[30]](#cite_note-dagg-30) – and a long, black tongue (longer in the okapi) useful for plucking buds and leaves, as well as for grooming.[[29]](#cite_note-kingdon-29)</span></span>
+<span id="cb40-596"><a href="#cb40-596" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-597"><a href="#cb40-597" aria-hidden="true" tabindex="-1"></a><span class="in">[offset 34631, under "Diet"]</span></span>
+<span id="cb40-598"><a href="#cb40-598" aria-hidden="true" tabindex="-1"></a><span class="in">### Diet</span></span>
 <span id="cb40-599"><a href="#cb40-599" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-600"><a href="#cb40-600" aria-hidden="true" tabindex="-1"></a><span class="in">[offset 35073, under "Diet"]</span></span>
-<span id="cb40-601"><a href="#cb40-601" aria-hidden="true" tabindex="-1"></a><span class="in">Okapis are [herbivores](htt</span></span>
-<span id="cb40-602"><a href="#cb40-602" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-600"><a href="#cb40-600" aria-hidden="true" tabindex="-1"></a><span class="in">[[edit](/w/index.php?title=Okapi&amp;veaction=edit&amp;section=5 "Edit section: Diet") | [edit source](/w/index.php?title=Okapi&amp;action=edit&amp;section=5 "Edit section's source code: Diet")]</span></span>
+<span id="cb40-601"><a href="#cb40-601" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-602"><a href="#cb40-602" aria-hidden="true" tabindex="-1"></a><span class="in">[![](//thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Okapi_tongue.jpg/250px-Okapi_tongue.jpg?utm_source=en.wikipedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail)](https://en.wikipedia.org/wiki/File:Okapi_tongue.jpg)</span></span>
 <span id="cb40-603"><a href="#cb40-603" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-604"><a href="#cb40-604" aria-hidden="true" tabindex="-1"></a>Each passage carries its character offset and the heading it sat under. If they did not answer the</span>
-<span id="cb40-605"><a href="#cb40-605" aria-hidden="true" tabindex="-1"></a>question, the agent does not refetch: <span class="in">`find_in_page`</span> lists the lines containing some literal text,</span>
-<span id="cb40-606"><a href="#cb40-606" aria-hidden="true" tabindex="-1"></a>and <span class="in">`read_page`</span> reads from an offset, both by the handle in the header:</span>
-<span id="cb40-607"><a href="#cb40-607" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-610"><a href="#cb40-610" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
-<span id="cb40-611"><a href="#cb40-611" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: page-handle</span></span>
-<span id="cb40-612"><a href="#cb40-612" aria-hidden="true" tabindex="-1"></a>handle <span class="op">=</span> header.split()[<span class="dv">1</span>]</span>
-<span id="cb40-613"><a href="#cb40-613" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(page_tools[<span class="st">"find_in_page"</span>](handle, <span class="st">"tongue"</span>, max_matches<span class="op">=</span><span class="dv">3</span>))</span>
-<span id="cb40-614"><a href="#cb40-614" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>()</span>
-<span id="cb40-615"><a href="#cb40-615" aria-hidden="true" tabindex="-1"></a>match <span class="op">=</span> <span class="bu">int</span>(re.search(<span class="vs">r"offset </span><span class="kw">(</span><span class="dv">\d</span><span class="op">+</span><span class="kw">)</span><span class="vs">"</span>, page_tools[<span class="st">"find_in_page"</span>](handle, <span class="st">"tongue"</span>, max_matches<span class="op">=</span><span class="dv">1</span>)).group(<span class="dv">1</span>))</span>
-<span id="cb40-616"><a href="#cb40-616" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(page_tools[<span class="st">"read_page"</span>](handle, offset<span class="op">=</span>match <span class="op">-</span> <span class="dv">100</span>, max_chars<span class="op">=</span><span class="dv">300</span>))</span>
-<span id="cb40-617"><a href="#cb40-617" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-618"><a href="#cb40-618" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-619"><a href="#cb40-619" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-620"><a href="#cb40-620" aria-hidden="true" tabindex="-1"></a><span class="in">4 lines match "tongue"; showing the first 3</span></span>
-<span id="cb40-621"><a href="#cb40-621" aria-hidden="true" tabindex="-1"></a><span class="in">- offset 32479: ...ike other [ungulates](https://en.wikipedia.org/wiki/Ungulate "Ungulate") that walk by moving alternate legs on either side of the body[[30]](#cite_note-dagg-30) – and a long, black tongue (longer in the okapi) useful for plucking buds and leaves, as well as for grooming.[[29]](#cite_note-kingdon-29)</span></span>
-<span id="cb40-622"><a href="#cb40-622" aria-hidden="true" tabindex="-1"></a><span class="in">- offset 34883: [![](//thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Okapi_tongue.jpg/250px-Okapi_tongue.jpg?utm_source=en.wikipedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail)](https://en.wikipedia.org/wiki/File:Okapi_tongue.jpg)</span></span>
-<span id="cb40-623"><a href="#cb40-623" aria-hidden="true" tabindex="-1"></a><span class="in">- offset 35052: The long tongue of the okapi</span></span>
+<span id="cb40-604"><a href="#cb40-604" aria-hidden="true" tabindex="-1"></a><span class="in">The long tongue of the okapi</span></span>
+<span id="cb40-605"><a href="#cb40-605" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-606"><a href="#cb40-606" aria-hidden="true" tabindex="-1"></a><span class="in">[offset 35073, under "Diet"]</span></span>
+<span id="cb40-607"><a href="#cb40-607" aria-hidden="true" tabindex="-1"></a><span class="in">Okapis are [herbivores](htt</span></span>
+<span id="cb40-608"><a href="#cb40-608" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-609"><a href="#cb40-609" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-610"><a href="#cb40-610" aria-hidden="true" tabindex="-1"></a>Each passage carries its character offset and the heading it sat under. If they did not answer the</span>
+<span id="cb40-611"><a href="#cb40-611" aria-hidden="true" tabindex="-1"></a>question, the agent does not refetch: <span class="in">`find_in_page`</span> lists the lines containing some literal text,</span>
+<span id="cb40-612"><a href="#cb40-612" aria-hidden="true" tabindex="-1"></a>and <span class="in">`read_page`</span> reads from an offset, both by the handle in the header:</span>
+<span id="cb40-613"><a href="#cb40-613" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-616"><a href="#cb40-616" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb40-617"><a href="#cb40-617" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: page-handle</span></span>
+<span id="cb40-618"><a href="#cb40-618" aria-hidden="true" tabindex="-1"></a>handle <span class="op">=</span> header.split()[<span class="dv">1</span>]</span>
+<span id="cb40-619"><a href="#cb40-619" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(page_tools[<span class="st">"find_in_page"</span>](handle, <span class="st">"tongue"</span>, max_matches<span class="op">=</span><span class="dv">3</span>))</span>
+<span id="cb40-620"><a href="#cb40-620" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>()</span>
+<span id="cb40-621"><a href="#cb40-621" aria-hidden="true" tabindex="-1"></a>match <span class="op">=</span> <span class="bu">int</span>(re.search(<span class="vs">r"offset </span><span class="kw">(</span><span class="dv">\d</span><span class="op">+</span><span class="kw">)</span><span class="vs">"</span>, page_tools[<span class="st">"find_in_page"</span>](handle, <span class="st">"tongue"</span>, max_matches<span class="op">=</span><span class="dv">1</span>)).group(<span class="dv">1</span>))</span>
+<span id="cb40-622"><a href="#cb40-622" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(page_tools[<span class="st">"read_page"</span>](handle, offset<span class="op">=</span>match <span class="op">-</span> <span class="dv">100</span>, max_chars<span class="op">=</span><span class="dv">300</span>))</span>
+<span id="cb40-623"><a href="#cb40-623" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb40-624"><a href="#cb40-624" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-625"><a href="#cb40-625" aria-hidden="true" tabindex="-1"></a><span class="in">k by moving alternate legs on either side of the body[[30]](#cite_note-dagg-30) – and a long, black tongue (longer in the okapi) useful for plucking buds and leaves, as well as for grooming.[[29]](#cite_note-kingdon-29)</span></span>
-<span id="cb40-626"><a href="#cb40-626" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-627"><a href="#cb40-627" aria-hidden="true" tabindex="-1"></a><span class="in">## Ecology and behaviour</span></span>
-<span id="cb40-628"><a href="#cb40-628" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-629"><a href="#cb40-629" aria-hidden="true" tabindex="-1"></a><span class="in">[[edit](/w/index.php?title=Okapi&amp;veaction=edit&amp;sectio</span></span>
-<span id="cb40-630"><a href="#cb40-630" aria-hidden="true" tabindex="-1"></a><span class="in">... (truncated: showing characters 32379-32678 of 130449; call read_page with offset=32679 to continue)</span></span>
-<span id="cb40-631"><a href="#cb40-631" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-625"><a href="#cb40-625" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-626"><a href="#cb40-626" aria-hidden="true" tabindex="-1"></a><span class="in">4 lines match "tongue"; showing the first 3</span></span>
+<span id="cb40-627"><a href="#cb40-627" aria-hidden="true" tabindex="-1"></a><span class="in">- offset 32479: ...ike other [ungulates](https://en.wikipedia.org/wiki/Ungulate "Ungulate") that walk by moving alternate legs on either side of the body[[30]](#cite_note-dagg-30) – and a long, black tongue (longer in the okapi) useful for plucking buds and leaves, as well as for grooming.[[29]](#cite_note-kingdon-29)</span></span>
+<span id="cb40-628"><a href="#cb40-628" aria-hidden="true" tabindex="-1"></a><span class="in">- offset 34883: [![](//thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Okapi_tongue.jpg/250px-Okapi_tongue.jpg?utm_source=en.wikipedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail)](https://en.wikipedia.org/wiki/File:Okapi_tongue.jpg)</span></span>
+<span id="cb40-629"><a href="#cb40-629" aria-hidden="true" tabindex="-1"></a><span class="in">- offset 35052: The long tongue of the okapi</span></span>
+<span id="cb40-630"><a href="#cb40-630" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-631"><a href="#cb40-631" aria-hidden="true" tabindex="-1"></a><span class="in">k by moving alternate legs on either side of the body[[30]](#cite_note-dagg-30) – and a long, black tongue (longer in the okapi) useful for plucking buds and leaves, as well as for grooming.[[29]](#cite_note-kingdon-29)</span></span>
 <span id="cb40-632"><a href="#cb40-632" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-633"><a href="#cb40-633" aria-hidden="true" tabindex="-1"></a>Handed to an agent, the three tools replace <span class="in">`get_web_content`</span> and the agent chooses how deep to go:</span>
+<span id="cb40-633"><a href="#cb40-633" aria-hidden="true" tabindex="-1"></a><span class="in">## Ecology and behaviour</span></span>
 <span id="cb40-634"><a href="#cb40-634" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-637"><a href="#cb40-637" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
-<span id="cb40-638"><a href="#cb40-638" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: page-agent</span></span>
-<span id="cb40-639"><a href="#cb40-639" aria-hidden="true" tabindex="-1"></a>events.clear()</span>
-<span id="cb40-640"><a href="#cb40-640" aria-hidden="true" tabindex="-1"></a>page_client <span class="op">=</span> aimu.client(</span>
-<span id="cb40-641"><a href="#cb40-641" aria-hidden="true" tabindex="-1"></a>    MODEL,</span>
-<span id="cb40-642"><a href="#cb40-642" aria-hidden="true" tabindex="-1"></a>    system<span class="op">=</span><span class="st">"Answer from the page you fetch. Pass your question to fetch_page. Be brief."</span>,</span>
-<span id="cb40-643"><a href="#cb40-643" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb40-644"><a href="#cb40-644" aria-hidden="true" tabindex="-1"></a>page_agent <span class="op">=</span> Agent(page_client, tools<span class="op">=</span><span class="bu">list</span>(page_tools.values()), events<span class="op">=</span>events.append)</span>
-<span id="cb40-645"><a href="#cb40-645" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(page_agent.run(<span class="ss">f"Using </span><span class="sc">{</span>URL<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>QUESTION<span class="sc">}</span><span class="ss">"</span>))</span>
-<span id="cb40-646"><a href="#cb40-646" aria-hidden="true" tabindex="-1"></a>show_calls(events)</span>
-<span id="cb40-647"><a href="#cb40-647" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-648"><a href="#cb40-648" aria-hidden="true" tabindex="-1"></a>sent <span class="op">=</span> <span class="bu">sum</span>(<span class="bu">len</span>(<span class="bu">str</span>(m.get(<span class="st">"content"</span>) <span class="kw">or</span> <span class="st">""</span>)) <span class="cf">for</span> m <span class="kw">in</span> page_client.messages <span class="cf">if</span> m[<span class="st">"role"</span>] <span class="op">==</span> <span class="st">"tool"</span>)</span>
-<span id="cb40-649"><a href="#cb40-649" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="ch">\n</span><span class="ss">tool results in the conversation: </span><span class="sc">{</span>sent<span class="sc">}</span><span class="ss"> characters"</span>)</span>
-<span id="cb40-650"><a href="#cb40-650" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-651"><a href="#cb40-651" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-652"><a href="#cb40-652" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-653"><a href="#cb40-653" aria-hidden="true" tabindex="-1"></a><span class="in">The okapi's tongue is **18 inches (46 cm) long** and is used for **plucking buds and leaves** from trees, as well as **grooming their ears and eyes**. This adaptation allows them to access food in the dense understory of the Ituri Forest and maintain hygiene.</span></span>
-<span id="cb40-654"><a href="#cb40-654" aria-hidden="true" tabindex="-1"></a><span class="in">  fetch_page({'question': "How long is an okapi's tongue and what does it use it for?", 'url': 'https://en.wikipedia.org/wiki/Okapi'})</span></span>
-<span id="cb40-655"><a href="#cb40-655" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-656"><a href="#cb40-656" aria-hidden="true" tabindex="-1"></a><span class="in">tool results in the conversation: 6278 characters</span></span>
-<span id="cb40-657"><a href="#cb40-657" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-658"><a href="#cb40-658" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-659"><a href="#cb40-659" aria-hidden="true" tabindex="-1"></a><span class="fu">## F - What this does not do</span></span>
-<span id="cb40-660"><a href="#cb40-660" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-661"><a href="#cb40-661" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Nothing evicts.** A <span class="in">`directory=`</span> of stored pages grows until you prune it; an in-memory page</span>
-<span id="cb40-662"><a href="#cb40-662" aria-hidden="true" tabindex="-1"></a>  store lives as long as its tools. Neither is a cache with a policy.</span>
-<span id="cb40-663"><a href="#cb40-663" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Ranking is keyword ranking unless you say otherwise.** BM25 matches words (and a model that asks</span>
-<span id="cb40-664"><a href="#cb40-664" aria-hidden="true" tabindex="-1"></a>  for <span class="in">`n_results=1`</span> gets only the single top-ranked passage, right or not), so a passage that</span>
-<span id="cb40-665"><a href="#cb40-665" aria-hidden="true" tabindex="-1"></a>  answers in different words can be missed. <span class="in">`fetch_page`</span> takes a <span class="in">`ranker=`</span> (an embedding model scores</span>
-<span id="cb40-666"><a href="#cb40-666" aria-hidden="true" tabindex="-1"></a>  paraphrases) and <span class="in">`DocumentStore`</span> takes an <span class="in">`embedding_client=`</span>; both are opt-in, and the tool</span>
-<span id="cb40-667"><a href="#cb40-667" aria-hidden="true" tabindex="-1"></a>  descriptions tell the model to try <span class="in">`find_in_page`</span> or <span class="in">`read_page`</span> before concluding a page does</span>
-<span id="cb40-668"><a href="#cb40-668" aria-hidden="true" tabindex="-1"></a>  not say something.</span>
-<span id="cb40-669"><a href="#cb40-669" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Writes reach only what `writable` named at build.** A collection added later is read-only, and</span>
-<span id="cb40-670"><a href="#cb40-670" aria-hidden="true" tabindex="-1"></a>  neither tool set deletes or renames anything.</span>
-<span id="cb40-671"><a href="#cb40-671" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**A passage is a claim about a moment.** The folder is the source of truth, so an index can lag a</span>
-<span id="cb40-672"><a href="#cb40-672" aria-hidden="true" tabindex="-1"></a>  large folder (check <span class="in">`index_status()`</span>), and a stored page is a copy of the page as it was fetched.</span>
-<span id="cb40-673"><a href="#cb40-673" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-674"><a href="#cb40-674" aria-hidden="true" tabindex="-1"></a><span class="fu">## Clean up</span></span>
-<span id="cb40-675"><a href="#cb40-675" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-678"><a href="#cb40-678" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
-<span id="cb40-679"><a href="#cb40-679" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: cleanup</span></span>
-<span id="cb40-680"><a href="#cb40-680" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> shutil</span>
+<span id="cb40-635"><a href="#cb40-635" aria-hidden="true" tabindex="-1"></a><span class="in">[[edit](/w/index.php?title=Okapi&amp;veaction=edit&amp;sectio</span></span>
+<span id="cb40-636"><a href="#cb40-636" aria-hidden="true" tabindex="-1"></a><span class="in">... (truncated: showing characters 32379-32678 of 130449; call read_page with offset=32679 to continue)</span></span>
+<span id="cb40-637"><a href="#cb40-637" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-638"><a href="#cb40-638" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-639"><a href="#cb40-639" aria-hidden="true" tabindex="-1"></a>Handed to an agent, the three tools replace <span class="in">`get_web_content`</span> and the agent chooses how deep to go:</span>
+<span id="cb40-640"><a href="#cb40-640" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-643"><a href="#cb40-643" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb40-644"><a href="#cb40-644" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: page-agent</span></span>
+<span id="cb40-645"><a href="#cb40-645" aria-hidden="true" tabindex="-1"></a>events.clear()</span>
+<span id="cb40-646"><a href="#cb40-646" aria-hidden="true" tabindex="-1"></a>page_client <span class="op">=</span> aimu.client(</span>
+<span id="cb40-647"><a href="#cb40-647" aria-hidden="true" tabindex="-1"></a>    MODEL,</span>
+<span id="cb40-648"><a href="#cb40-648" aria-hidden="true" tabindex="-1"></a>    system<span class="op">=</span><span class="st">"Answer from the page you fetch. Pass your question to fetch_page. Be brief."</span>,</span>
+<span id="cb40-649"><a href="#cb40-649" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb40-650"><a href="#cb40-650" aria-hidden="true" tabindex="-1"></a>page_agent <span class="op">=</span> Agent(page_client, tools<span class="op">=</span><span class="bu">list</span>(page_tools.values()), events<span class="op">=</span>events.append)</span>
+<span id="cb40-651"><a href="#cb40-651" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(page_agent.run(<span class="ss">f"Using </span><span class="sc">{</span>URL<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>QUESTION<span class="sc">}</span><span class="ss">"</span>))</span>
+<span id="cb40-652"><a href="#cb40-652" aria-hidden="true" tabindex="-1"></a>show_calls(events)</span>
+<span id="cb40-653"><a href="#cb40-653" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-654"><a href="#cb40-654" aria-hidden="true" tabindex="-1"></a>sent <span class="op">=</span> <span class="bu">sum</span>(<span class="bu">len</span>(<span class="bu">str</span>(m.get(<span class="st">"content"</span>) <span class="kw">or</span> <span class="st">""</span>)) <span class="cf">for</span> m <span class="kw">in</span> page_client.messages <span class="cf">if</span> m[<span class="st">"role"</span>] <span class="op">==</span> <span class="st">"tool"</span>)</span>
+<span id="cb40-655"><a href="#cb40-655" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="ch">\n</span><span class="ss">tool results in the conversation: </span><span class="sc">{</span>sent<span class="sc">}</span><span class="ss"> characters"</span>)</span>
+<span id="cb40-656"><a href="#cb40-656" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-657"><a href="#cb40-657" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-658"><a href="#cb40-658" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-659"><a href="#cb40-659" aria-hidden="true" tabindex="-1"></a><span class="in">The okapi's tongue is **18 inches (46 cm) long** and is used for **plucking buds and leaves** from trees, as well as **grooming their ears and eyes**. This adaptation allows them to access food in the dense understory of the Ituri Forest and maintain hygiene.</span></span>
+<span id="cb40-660"><a href="#cb40-660" aria-hidden="true" tabindex="-1"></a><span class="in">  fetch_page({'question': "How long is an okapi's tongue and what does it use it for?", 'url': 'https://en.wikipedia.org/wiki/Okapi'})</span></span>
+<span id="cb40-661"><a href="#cb40-661" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-662"><a href="#cb40-662" aria-hidden="true" tabindex="-1"></a><span class="in">tool results in the conversation: 6278 characters</span></span>
+<span id="cb40-663"><a href="#cb40-663" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-664"><a href="#cb40-664" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-665"><a href="#cb40-665" aria-hidden="true" tabindex="-1"></a><span class="fu">## F - What this does not do</span></span>
+<span id="cb40-666"><a href="#cb40-666" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-667"><a href="#cb40-667" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Nothing evicts.** A <span class="in">`directory=`</span> of stored pages grows until you prune it; an in-memory page</span>
+<span id="cb40-668"><a href="#cb40-668" aria-hidden="true" tabindex="-1"></a>  store lives as long as its tools. Neither is a cache with a policy.</span>
+<span id="cb40-669"><a href="#cb40-669" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Ranking is keyword ranking unless you say otherwise.** BM25 matches words (and a model that asks</span>
+<span id="cb40-670"><a href="#cb40-670" aria-hidden="true" tabindex="-1"></a>  for <span class="in">`n_results=1`</span> gets only the single top-ranked passage, right or not), so a passage that</span>
+<span id="cb40-671"><a href="#cb40-671" aria-hidden="true" tabindex="-1"></a>  answers in different words can be missed. <span class="in">`fetch_page`</span> takes a <span class="in">`ranker=`</span> (an embedding model scores</span>
+<span id="cb40-672"><a href="#cb40-672" aria-hidden="true" tabindex="-1"></a>  paraphrases) and <span class="in">`DocumentStore`</span> takes an <span class="in">`embedding_client=`</span>; both are opt-in, and the tool</span>
+<span id="cb40-673"><a href="#cb40-673" aria-hidden="true" tabindex="-1"></a>  descriptions tell the model to try <span class="in">`find_in_page`</span> or <span class="in">`read_page`</span> before concluding a page does</span>
+<span id="cb40-674"><a href="#cb40-674" aria-hidden="true" tabindex="-1"></a>  not say something.</span>
+<span id="cb40-675"><a href="#cb40-675" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Writes reach only what `writable` named at build.** A collection added later is read-only, and</span>
+<span id="cb40-676"><a href="#cb40-676" aria-hidden="true" tabindex="-1"></a>  neither tool set deletes or renames anything.</span>
+<span id="cb40-677"><a href="#cb40-677" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**A passage is a claim about a moment.** The folder is the source of truth, so an index can lag a</span>
+<span id="cb40-678"><a href="#cb40-678" aria-hidden="true" tabindex="-1"></a>  large folder (check <span class="in">`index_status()`</span>), and a stored page is a copy of the page as it was fetched.</span>
+<span id="cb40-679"><a href="#cb40-679" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-680"><a href="#cb40-680" aria-hidden="true" tabindex="-1"></a><span class="fu">## Clean up</span></span>
 <span id="cb40-681"><a href="#cb40-681" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-682"><a href="#cb40-682" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> store <span class="kw">in</span> (handbook, notes, live_stores[<span class="st">"projects"</span>]):</span>
-<span id="cb40-683"><a href="#cb40-683" aria-hidden="true" tabindex="-1"></a>    store.close()</span>
-<span id="cb40-684"><a href="#cb40-684" aria-hidden="true" tabindex="-1"></a>shutil.rmtree(workspace)</span>
-<span id="cb40-685"><a href="#cb40-685" aria-hidden="true" tabindex="-1"></a><span class="kw">del</span> client, agent, live_agent, second_agent, page_client, page_agent</span>
-<span id="cb40-686"><a href="#cb40-686" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Cleaned up."</span>)</span>
-<span id="cb40-687"><a href="#cb40-687" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-688"><a href="#cb40-688" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-689"><a href="#cb40-689" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb40-690"><a href="#cb40-690" aria-hidden="true" tabindex="-1"></a><span class="in">Cleaned up.</span></span>
-<span id="cb40-691"><a href="#cb40-691" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-684"><a href="#cb40-684" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb40-685"><a href="#cb40-685" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: cleanup</span></span>
+<span id="cb40-686"><a href="#cb40-686" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> shutil</span>
+<span id="cb40-687"><a href="#cb40-687" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-688"><a href="#cb40-688" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> store <span class="kw">in</span> (handbook, notes, live_stores[<span class="st">"projects"</span>]):</span>
+<span id="cb40-689"><a href="#cb40-689" aria-hidden="true" tabindex="-1"></a>    store.close()</span>
+<span id="cb40-690"><a href="#cb40-690" aria-hidden="true" tabindex="-1"></a>shutil.rmtree(workspace)</span>
+<span id="cb40-691"><a href="#cb40-691" aria-hidden="true" tabindex="-1"></a><span class="kw">del</span> client, agent, live_agent, second_agent, page_client, page_agent</span>
+<span id="cb40-692"><a href="#cb40-692" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Cleaned up."</span>)</span>
+<span id="cb40-693"><a href="#cb40-693" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-694"><a href="#cb40-694" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-695"><a href="#cb40-695" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb40-696"><a href="#cb40-696" aria-hidden="true" tabindex="-1"></a><span class="in">Cleaned up.</span></span>
+<span id="cb40-697"><a href="#cb40-697" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 </code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

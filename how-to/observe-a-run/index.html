@@ -3791,12 +3791,14 @@ so a delegated run's usage doesn't have to stay invisible:</p>
 </span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>
 </span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="n">spawn</span> <span class="o">=</span> <span class="n">make_subagent_tool</span><span class="p">(</span><span class="s2">"anthropic:claude-sonnet-4-6"</span><span class="p">,</span> <span class="n">events</span><span class="o">=</span><span class="n">my_sink</span><span class="p">)</span>
 </span></code></pre></div>
-<p>The factory sets it on every spawned child's <code>Agent.events</code> field, and each spawn also passes it to
-that child's <code>run</code> wrapped in a watch that forwards every event and keeps the child's <code>RunFinished</code>
-(so the spawn tool can say when the round cap ended the child); both cover a streamed spawn too. Leave it out and a spawn reports
-nowhere: its fresh client has no family membership to fall back on and no <code>self.events</code> of its
-own either, so a caller measuring a whole turn's cost would otherwise silently under-count every
-delegation.</p>
+<p>Each spawn passes it to the child's <code>run</code>, wrapped in a watch that forwards every event and keeps
+the child's <code>RunFinished</code> (so the spawn tool can say when the round cap ended the child). For a
+worker AIMU builds itself, the factory also sets it on the child's <code>Agent.events</code> field; an agent
+from <a href="../spawn-subagents/#build-each-worker-yourself"><code>build_agent</code></a> keeps whatever <code>events</code> its
+builder gave it, and that sink is the one the run reports to when the factory's <code>events</code> is left
+out. Leave it out on AIMU's own worker path and a spawn reports nowhere: its fresh client has no
+family membership to fall back on and no <code>self.events</code> of its own either, so a caller measuring a
+whole turn's cost would otherwise silently under-count every delegation.</p>
 <p><strong>The one case that still depends on the surface</strong> is a tool that calls the <strong>same</strong> client
 the run's override was installed for (e.g. a tool that reuses <code>ctx.deps</code> holding that client).
 Sync dispatches a concurrent tool via a plain <code>ThreadPoolExecutor.submit()</code> (no context copy),

@@ -3696,7 +3696,8 @@ Pass <code>rerank=True</code> to rerank the top results with a cross-encoder (ne
 <p>It returns <code>list_documents</code>, <code>read_document</code>, and <code>search_documents</code>, plus <code>save_document</code> and <code>edit_document</code>
 only for the collections named in <code>writable</code>, so an agent given read-only folders holds no tool that writes.
 <code>descriptions</code> puts what each collection holds beside its name in <code>list_documents</code>' overview, which is where the
-model chooses a collection. Its
+model chooses a collection. A listing narrowed with <code>collection=</code> opens with that collection's own overview line,
+so the model sees its access either way. Its
 search ends with a note when an index is still building or has a problem (a file that failed to index is a
 problem, not progress, so it never reads as indexing still to finish), so an incomplete search does not read as
 one that found nothing; a collection whose search fails is skipped and named in a note while the others' results
