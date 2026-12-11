@@ -22,7 +22,12 @@
   other construction arguments must stay at their defaults and a spec may carry only `"system_message"`,
   `"model"` and `"generate_kwargs"`; both raise at factory-call time rather than being ignored. The spec's
   `"system_message"` feeds only the tool's menu, so the builder must apply the persona itself (for example by
-  closing over `agent_types[agent_type]`).
+  closing over `agent_types[agent_type]`). The builder must return a new agent on every call (a cached one would
+  share a client and its history between concurrent spawns), and the agent's `name` is the run's identity: the run
+  id, the observer's `spawn_id`, and the inbox reader's label, so name it `subagent-<agent_type>` for the ids AIMU's
+  own workers carry. The run reports to the factory's `events` when set, and otherwise to a sink set on the built
+  agent. A builder builds every type (a roster cannot mix built and plain types), and `max_depth` stays at 1 with
+  one: nest by giving the built agent its own spawn tool, passing `events=` (and `observer=`) explicitly.
 
 ### Documentation
 

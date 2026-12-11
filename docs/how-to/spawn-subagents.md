@@ -30,7 +30,7 @@ The tool the model sees is `spawn_subagent(task: str) -> str`. Give each sub-age
 
 Pass `agent_types` to switch the tool to `spawn_subagent(agent_type, task)`, mirroring Claude Code's `subagent_type` + `prompt`. Each entry is a dict with `system_message` and optional `tools` / `model` / `thinking` (see [Control thinking effort](control-thinking.md)) / `generate_kwargs` / `max_iterations`: those six keys and no others.
 
-**A spec describes the worker; a hook into the worker's loop goes through `build_agent`.** The six keys are plain settings, each read with `.get()`; `tools` is the stated exception (it holds callables), being the reason a spec exists. Compaction, an inbox, an approval gate, and tool groups are live objects that hook into the worker's loop, so they are not spec keys. A roster-wide one stays on the factory (`compaction=`, `inbox=`, `tool_approval=`), and a per-type one is set by [building the agent yourself](#build-each-worker-yourself). Compaction itself is unchanged: `Agent(compaction=)`, `Agent.run(compaction=)`, the factory's `compaction=`, and `aimu.context.compaction` all remain. A spec that names one of the four removed keys raises as an unknown key, with a pointer to `build_agent`. Without a builder a spawned worker gets no [tool groups](defer-tools.md), since there is no factory-level `tool_groups`.
+**A spec describes the worker; a hook into the worker's loop goes through `build_agent`.** `system_message` is required and the other five keys are read with `.get()`; `tools` holds callables, which is the reason a spec exists. Compaction, an inbox, an approval gate, and tool groups are live objects that hook into the worker's loop, so they are not spec keys. A roster-wide one stays on the factory (`compaction=`, `inbox=`, `tool_approval=`), and a per-type one is set by [building the agent yourself](#build-each-worker-yourself). Compaction itself is unchanged: `Agent(compaction=)`, `Agent.run(compaction=)`, the factory's `compaction=`, and `aimu.context.compaction` all remain. A spec that names one of the four removed keys raises as an unknown key, with a pointer to `build_agent`. Without a builder a spawned worker gets no [tool groups](defer-tools.md), since there is no factory-level `tool_groups`.
 
 `generate_kwargs` is a dict assigned to the spawned client's `default_generate_kwargs`, so one specialist can run at a cold temperature while another runs at a long context window; like `thinking` and unlike `model`, an omitted `generate_kwargs` inherits nothing, since there is no factory-level generation tier to fall back to. `max_iterations` is that specialist's tool-loop cap, and it goes the other way: like `model` and unlike the two keys above, an omitted `max_iterations` falls back to the one this factory was built with, so a roster can share a default and let a single search-heavy specialist run longer. The factory's `inbox=` is an [`Inbox`](../reference/api/agents.md) source of mid-run messages, `aimu.agents.inbox.Inbox`; a nested spawn (`max_depth > 1`) carries the same source to a grandchild it spawns in turn, and each spawned agent opens its own reader over it, under its own run name (`subagent-<agent_type>`), which is the argument `reader(agent)` receives: one mailbox can serve a whole roster and still be routed to one worker. The factory's `tool_approval=` is the [approval gate](gate-tool-calls.md) every spawned worker inherits, and a nested spawn tool keeps it. The available type names are listed in the tool description, so the model knows the menu.
 
@@ -45,13 +45,19 @@ spawn = make_subagent_tool(
 agent = Agent(client, "Delegate to researcher then writer.", tools=[spawn], concurrent_tool_calls=True)
 ```
 
-An unknown `agent_type` is returned to the model as a tool result (so it self-corrects), not raised. Programmer errors (`max_depth < 1`, an empty `agent_types`, a type missing `system_message`, a spec carrying a key outside the six above, a `max_iterations` that is not an int >= 1, or a factory `compaction` that is not callable) raise `ValueError` at `make_subagent_tool(...)` call time.
+An unknown `agent_type` is returned to the model as a tool result (so it self-corrects), not raised. Programmer errors (`max_depth < 1`, an empty `agent_types`, a type missing `system_message`, a spec carrying a key outside the six above, a `max_iterations` that is not an int >= 1, a factory `compaction` that is not callable, an `inbox=` that is not an `Inbox`, or a `build_agent` that is not callable or comes with arguments it would ignore) raise `ValueError` at `make_subagent_tool(...)` call time.
 
 The spec key set is closed on purpose, because an ignored key reads exactly like an applied one: a misspelled `thinkng` or a hopeful `temperature` would leave the spawned agent at its default with nothing raised anywhere. Note the split in who is expected to recover: a bad *spec key* is the programmer's mistake and raises, while a bad *`agent_type`* is the model's and comes back as a tool result it can retry from.
 
 ## Build each worker yourself
 
-When a worker needs something a spec has no key for (a different gate or inbox per type, tool groups, an `Agent` subclass such as `SkillAgent`), pass `build_agent`, a `(agent_type, client) -> Agent` called once per spawn. AIMU still builds the client, from the spec's `model` and `generate_kwargs`, and still runs the returned agent exactly as it runs its own worker (run ids, round-cap note, overflow handling). The full contract, including which other arguments must stay at their defaults, is in the [`make_subagent_tool` docstring](../reference/api/tools.md).
+When a worker needs something a spec has no key for (a different gate or inbox per type, tool groups, an `Agent` subclass such as `SkillAgent`), pass `build_agent`, a `(agent_type, client) -> Agent` called once per spawn. AIMU still builds the client, from the spec's `model` and `generate_kwargs`, and still runs the returned agent exactly as it runs its own worker (run ids, round-cap note, overflow handling). The full contract, including which other arguments must stay at their defaults, is in the [`make_subagent_tool` docstring](../reference/api/tools.md). Three things in it fail silently, so they are worth stating here:
+
+- **Return a new agent on every call.** A builder that caches one `Agent` per type hands two concurrent spawns of that type the same client and the same history, which is exactly the sharing a spawn exists to avoid.
+- **The agent's `name` is the run's identity.** It becomes the run id (`new_run_id(agent.name)`), the observer's `spawn_id`, and the label the inbox reader opens under. AIMU names its own workers `subagent-<agent_type>`, and the examples here do the same so a host sees the same ids either way.
+- **Which sink the run reports to.** The factory's `events=` wins when set; otherwise the run reports to a sink you set on the built agent (`Agent(events=...)`).
+
+A builder builds every type, so a roster cannot mix built and plain types. Build the plain ones from their own spec data inside the builder, or use two spawn tools with different `tool_name`s.
 
 ```python
 ROSTER = {
@@ -130,6 +136,8 @@ The tool learns how the worker ended from the worker's own `RunFinished` (`ended
 spawn = make_subagent_tool(model, max_depth=2)   # sub-agents may spawn one more level, no deeper
 ```
 
+`max_depth` cannot be combined with `build_agent`, since AIMU does not construct the agent that would carry the nested tool. To nest with a builder, give the agent you build its own spawn tool. A tool you build yourself inherits neither `observer=` nor `events=`, so pass them explicitly.
+
 The nested tool is rebuilt with a decremented depth, so recursion always terminates.
 
 ## Gate a sub-agent's tools
@@ -190,7 +198,7 @@ Attaching an observer is not purely additive, though: an observed spawn runs the
 
 ## Tracing a spawn
 
-Every event of a child run carries its own `run_id` and a `parent_run_id` naming the run that spawned it, so a host reading an event sink can rebuild the delegation tree even when several children of one type run at once. A spawn tool learns its caller's run from `ToolContext.run_id`; a spawn called directly, with no context, simply has no parent. On the async surface the observer's `spawn_id` is that same `run_id` (`subagent-<type>-<8 hex>` on the typed shape, `subagent-<8 hex>` on the generic one), so a host keyed on `spawn_id` reads the same value off every event of the child's run.
+Every event of a child run carries its own `run_id` and a `parent_run_id` naming the run that spawned it, so a host reading an event sink can rebuild the delegation tree even when several children of one type run at once. A spawn tool learns its caller's run from `ToolContext.run_id`; a spawn called directly, with no context, simply has no parent. On the async surface the observer's `spawn_id` is that same `run_id` (`subagent-<type>-<8 hex>` on the typed shape, `subagent-<8 hex>` on the generic one, when the agent is named `subagent-<type>` or `subagent` as AIMU names its own workers; a builder that names its agent otherwise gets that name in the id, since the run id is built from `agent.name`), so a host keyed on `spawn_id` reads the same value off every event of the child's run.
 
 ## When to use this vs `OrchestratorAgent`
 

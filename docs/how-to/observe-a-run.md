@@ -317,8 +317,9 @@ from aimu.tools.builtin import make_subagent_tool
 spawn = make_subagent_tool("anthropic:claude-sonnet-4-6", events=my_sink)
 ```
 
-The factory sets it on every spawned child's `Agent.events` field (not passed to that child's
-`run`, which is what makes it cover a streamed spawn too). Leave it out and a spawn reports
+The factory sets it on every spawned child's `Agent.events` field, and each spawn also passes it to
+that child's `run` wrapped in a watch that forwards every event and keeps the child's `RunFinished`
+(so the spawn tool can say when the round cap ended the child); both cover a streamed spawn too. Leave it out and a spawn reports
 nowhere: its fresh client has no family membership to fall back on and no `self.events` of its
 own either, so a caller measuring a whole turn's cost would otherwise silently under-count every
 delegation.
