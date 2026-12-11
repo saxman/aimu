@@ -45,3 +45,4 @@ execute against your own backend.
 28. [Managing Context](28-managing-context.qmd)
 29. [An Agent's Inbox](29-agent-inbox.qmd)
 30. [Single Agent or Orchestrator?](30-agent-architectures.qmd)
+31. [Document Collections and Pages](31-document-collections.qmd)

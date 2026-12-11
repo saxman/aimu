@@ -29,6 +29,10 @@
 - **Async-design Decision 2 now says what parity covers.** Parity is every class and every argument; the only
   exceptions are the async-only front-end primitives (`channels`, `Scheduler`, `RunHandle`, `SubagentObserver`),
   which exist to feed a live front end that is itself async. `architecture.md` says the same.
+- **New: notebook 31, Document Collections and Pages.** Teaches `make_collection_tools` (several named
+  collections, passages instead of whole files, explicit write permission, a live source for collections that
+  arrive mid-run) and `make_page_tools` (a fetched page stored outside the conversation, only matching passages
+  returned), with the context size each puts in front of the model measured against `get_web_content`.
 
 ## v0.46.0 (2026-12-10): approval policies that know which call they are judging
 

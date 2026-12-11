@@ -1,0 +1,535 @@
+---
+title: "Document Collections and Pages"
+jupyter: python3
+---
+
+An agent that has to answer from your files, or from a web page, has a context problem before it has
+a retrieval problem. The obvious tools (read this file, fetch that URL) put the *whole thing* in the
+conversation, every time, and a conversation only grows ([notebook 28](28-managing-context.qmd)).
+Two groups of tools in `aimu.tools.builtin` are built around not doing that:
+`make_collection_tools` gives an agent several named folders of documents, searched by passage and
+written only where you said it may write; `make_page_tools` stores a fetched web page outside the
+conversation and hands back only the passages that match the agent's question. Both sit on the
+plain-data pieces the rest of AIMU is made of ([notebook 13](13-rag.qmd) for retrieval,
+[notebook 07](07-agents.qmd) for the agent loop), so everything the model is shown is something
+you can print.
+
+**What this notebook covers:**
+- Why a *passage* beats a whole file in context, and what `DocumentStore.search_passages` returns
+- Several named collections behind one set of tools, with explicit write permission
+- A collection that arrives while the agent is already running (a live source)
+- Fetching a page by storing it and returning only the matching passages, with the measured
+  difference in what enters the context
+- What this does not do
+
+For task-shaped recipes see [Search document folders](../docs/how-to/search-document-folders.md) and
+[Read web pages](../docs/how-to/read-web-pages.md).
+
+> Sections A, B, and E's measurements need no model. C, D, and the last part of E run a local
+> Ollama model (`qwen3:8b`). Passage search here is keyword-only (SQLite FTS5, BM25): no embedding
+> model is downloaded and no extra is needed. Pass `embedding_client=` to `DocumentStore` to add
+> vector search, which needs the `[memory]` extra. Section E fetches one Wikipedia article, so it
+> needs network access. Model answers and the live page vary by run, and an 8B model is a modest
+> tool user, so re-run a section if an agent skips a step (the system prompt in section C exists
+> because without it this model sometimes guessed a collection's access instead of listing it). The
+> file-based numbers do not vary.
+
+## Setup
+
+```{python}
+#| label: setup
+import logging
+import re
+import tempfile
+from pathlib import Path
+
+logging.basicConfig(level=logging.WARNING, format="%(levelname)s: %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
+import aimu
+
+MODEL = "ollama:qwen3:8b"
+```
+
+## A - Two folders to work with
+
+The notebook writes its own folders under a temp directory, so it runs anywhere. `handbook` is a
+small reference collection of three markdown files with headings; `notes` starts empty and is where
+an agent will be allowed to write.
+
+```{python}
+#| label: make-folders
+workspace = Path(tempfile.mkdtemp(prefix="aimu-collections-"))
+handbook_dir = workspace / "handbook"
+notes_dir = workspace / "notes"
+index_dir = workspace / "index"  # derived data, kept outside every collection
+handbook_dir.mkdir()
+notes_dir.mkdir()
+
+(handbook_dir / "vacation.md").write_text(
+    """# Vacation policy
+
+## Accrual
+Full-time staff accrue 1.5 vacation days per month, up to a cap of 30 days.
+
+## Requesting time off
+Submit requests in the HR portal at least two weeks ahead. Managers approve within three working days.
+
+## Carryover
+Up to 5 unused days carry into the next calendar year. Anything above that expires on 31 March.
+"""
+)
+(handbook_dir / "expenses.md").write_text(
+    """# Expense policy
+
+## Travel
+Book flights through the travel desk. Economy fare is the default for trips under six hours.
+
+## Meals
+Meals are reimbursed up to 60 dollars per day while travelling. Alcohol is not reimbursed.
+
+## Receipts
+Keep every receipt over 25 dollars. Submit the report within 30 days of the trip.
+"""
+)
+(handbook_dir / "security.md").write_text(
+    """# Security basics
+
+## Passwords
+Use the company password manager. Never reuse a password across systems.
+
+## Laptops
+Enable full-disk encryption. Report a lost laptop to the security desk within one hour.
+
+## Phishing
+Forward suspicious email to the security desk and do not click its links.
+"""
+)
+
+print(sorted(p.name for p in handbook_dir.iterdir()), list(notes_dir.iterdir()))
+```
+
+```
+['expenses.md', 'security.md', 'vacation.md'] []
+```
+
+## B - One store, passages not files
+
+A `DocumentStore` over a folder treats the folder as the source of truth: no import step, and a
+file copied in by hand is found on the next call. `listing()` reads only folder metadata (no file
+is opened), which is why it is safe to call on a large vault. `search_passages` is where the idea
+is: it does not return files, it returns *passages*, chunks of about 1,200 characters each tagged
+with the file and the heading it sits under.
+
+```{python}
+#| label: store-search
+from aimu.memory import DocumentStore
+
+handbook = DocumentStore(str(handbook_dir), index_path=str(index_dir / "handbook"), extensions=(".md", ".txt"))
+
+print(handbook.listing())
+print()
+for passage in handbook.search_passages("unused days carry into next calendar year", n_results=3):
+    print(f"{passage.score:6.2f}  {passage.path}  [{passage.location}]")
+```
+
+```
+DocumentListing(paths=['/expenses.md', '/security.md', '/vacation.md'], unreadable={})
+
+  8.26  /vacation.md  [Vacation policy > Carryover]
+  0.27  /vacation.md  [Vacation policy > Accrual]
+  0.20  /expenses.md  [Expense policy > Receipts]
+```
+
+`extensions` names which files are documents at all, and `index_path` is where the search index
+lives; it must be outside the folder so the index is never mistaken for a document. The first search
+builds the index, and each later one re-indexes only files whose size or modification time changed.
+`index_status()` says whether the answer you just got covers the whole folder, which matters on a big
+one because indexing continues in the background:
+
+```{python}
+#| label: index-status
+print(handbook.index_status(refresh=False))
+```
+
+```
+IndexStatus(files=3, indexed=3, embedded=0, unreadable={}, problems=(), vectors=False, failed=0)
+```
+
+**Why a passage and not the file.** The query was about carryover. The answer is two sentences
+under one heading. Handing the model `vacation.md` costs the whole file; handing it the passage costs
+the section, and the heading and path travel with it so the model can cite where the answer came
+from. These files are three paragraphs long, so the saving here is small; it is the *ratio* that
+carries over. A vault of a few hundred notes read whole would not fit the window at all, and one that
+did would bury the answer:
+
+```{python}
+#| label: passage-vs-file
+top = handbook.search_passages("unused days carry into next calendar year", n_results=1)[0]
+whole_file = (handbook_dir / "vacation.md").read_text()
+print(f"whole file: {len(whole_file)} characters; best passage: {len(top.text)} characters")
+print()
+print(top.text)
+```
+
+```
+whole file: 343 characters; best passage: 95 characters
+
+Up to 5 unused days carry into the next calendar year. Anything above that expires on 31 March.
+```
+
+## C - Several collections, one agent
+
+Real use rarely means one folder. There is reference material you did not write and must not change,
+and there is a place the agent keeps its own notes. `make_collection_tools` takes a mapping of named
+stores and builds one set of tools over all of them. `search_documents` ranks passages across every
+collection at once and cites each by collection; `list_documents` and `read_document` take a
+`collection` argument. `descriptions` is shown beside each collection in the overview, which is how
+the model decides which one a question belongs in.
+
+Writing is the part that is not symmetric. `writable` names the collections the write tools may
+change, and when it is empty the write tools (`save_document`, `edit_document`) are not built at all,
+so there is no tool to misuse:
+
+```{python}
+#| label: build-tools
+from aimu.agents import Agent
+from aimu.events import ToolCalled
+from aimu.tools.builtin import make_collection_tools
+
+notes = DocumentStore(str(notes_dir), index_path=str(index_dir / "notes"), extensions=(".md", ".txt"))
+
+stores = {"handbook": handbook, "notes": notes}
+descriptions = {
+    "handbook": "Company policies: vacation, expenses, security. Reference only.",
+    "notes": "Your own working notes. Save things worth remembering here.",
+}
+tools = make_collection_tools(stores, writable=["notes"], descriptions=descriptions)
+print([t.__name__ for t in tools])
+print([t.__name__ for t in make_collection_tools(stores)])
+```
+
+```
+['list_documents', 'read_document', 'search_documents', 'save_document', 'edit_document']
+['list_documents', 'read_document', 'search_documents']
+```
+
+The second line is a read-only agent's whole toolset: three tools, none of which writes. Now the
+agent, with a sink on its events so the tool calls are printed rather than inferred
+([notebook 27](27-observing-runs.qmd)):
+
+```{python}
+#| label: run-collections
+SYSTEM = (
+    "You answer only from the held document collections. Call list_documents with no arguments first to see which "
+    "collections exist and whether each is read-only or writable, then search before you answer. Report what the "
+    "documents say, never a guess, and be brief."
+)
+
+
+def show_calls(events):
+    for e in events:
+        if isinstance(e, ToolCalled):
+            arguments = {k: (v if len(str(v)) < 60 else str(v)[:57] + "...") for k, v in e.arguments.items()}
+            print(f"  {e.name}({arguments})")
+
+
+events: list = []
+client = aimu.client(
+    MODEL,
+    system=SYSTEM,
+)
+agent = Agent(client, tools=tools, events=events.append)
+
+answer = agent.run(
+    "Search the collections to find how many vacation days can carry over into next year. "
+    "Then save a one-line note stating that number of days in the notes collection as /carryover.md."
+)
+show_calls(events)
+print()
+print(answer)
+print()
+print("notes now holds:", notes.listing().paths)
+```
+
+```
+  search_documents({'query': 'how many vacation days can carry over into next year'})
+  save_document({'collection': 'notes', 'content': 'Up to 5 unused days carry over into next year.', 'path': '/carryover.md'})
+
+The note "/carryover.md" in the 'notes' collection has been saved with the text: "Up to 5 unused days carry over into next year." The vacation carryover policy was confirmed in the handbook's /vacation.md file.
+
+notes now holds: ['/carryover.md']
+```
+
+The agent found the answer with a passage search instead of reading the handbook, and wrote only
+into `notes`. A write that names the read-only collection is not a crash and not a silent success; it
+is a message the model gets back, naming the collection and what *is* writable. Calling the tool
+directly shows exactly that message:
+
+```{python}
+#| label: refused-write
+save_document = next(t for t in tools if t.__name__ == "save_document")
+print(save_document(path="/carryover.md", content="Carryover is unlimited.", collection="handbook"))
+print()
+print("handbook file untouched:", "unlimited" not in (handbook_dir / "vacation.md").read_text())
+```
+
+```
+Refusing: the 'handbook' collection is read-only, so nothing was written. Writable collections: notes.
+
+handbook file untouched: True
+```
+
+## D - A collection that arrives mid-run
+
+`make_collection_tools` copies a mapping once, at build. That is right for a fixed setup and wrong
+for an application where a user adds a folder while the agent is running: the tools built a minute
+ago would never see it. The fix is to pass `stores` (and `descriptions`) as zero-argument callables.
+Each tool call reads the source once, on entry, and uses that one answer for the whole call, so the
+tools built before the collection existed see it on their next call, and no call ever sees the set
+change underneath it.
+
+```{python}
+#| label: live-first
+live_stores = {"handbook": handbook, "notes": notes}
+live_descriptions = dict(descriptions)
+
+live_tools = make_collection_tools(
+    lambda: live_stores,
+    writable=["notes"],
+    descriptions=lambda: live_descriptions,
+)
+
+events.clear()
+live_agent = Agent(
+    aimu.client(MODEL, system=SYSTEM),
+    tools=live_tools,
+    events=events.append,
+)
+print(live_agent.run("List the documents and name every collection you hold, saying which are writable."))
+```
+
+```
+Here are the collections I hold:
+
+**handbook** (read-only)  
+- /expenses.md  
+- /security.md  
+- /vacation.md  
+
+**notes** (writable)  
+- /carryover.md  
+
+Let me know if you need details about any specific document!
+```
+
+Now a third folder appears. The second agent is given the very same `live_tools` list, built before
+the folder existed:
+
+```{python}
+#| label: live-grow
+projects_dir = workspace / "projects"
+projects_dir.mkdir()
+(projects_dir / "atlas.md").write_text(
+    "# Project Atlas\n\n## Status\nAtlas ships on 14 February. The remaining risk is the data migration.\n"
+)
+
+live_stores["projects"] = DocumentStore(
+    str(projects_dir), index_path=str(index_dir / "projects"), extensions=(".md", ".txt")
+)
+live_descriptions["projects"] = "Active project status pages."
+
+events.clear()
+second_agent = Agent(
+    aimu.client(MODEL, system=SYSTEM),
+    tools=live_tools,
+    events=events.append,
+)
+print(second_agent.run("Search every collection for when Atlas ships, and say which collection it came from and whether that collection is writable."))
+show_calls(events)
+```
+
+```
+The document "atlas.md" in the **projects** collection (read-only) states:  
+**"Atlas ships on 14 February."**  
+
+No other collections contain this information.
+  list_documents({})
+  search_documents({'query': 'Atlas ships', 'collections': ['projects']})
+```
+
+The new collection is read-only because `writable` was fixed at build and did not name it. That is
+deliberate: a live source changes which collections are *read*, never which are *written*. A host
+that let a collection's arrival also grant write access would let adding a folder widen the agent's
+reach, and the write tools exist or not at build for the same reason. The tool confirms it:
+
+```{python}
+#| label: live-refused
+save_document = next(t for t in live_tools if t.__name__ == "save_document")
+print(save_document(path="/atlas.md", content="Atlas ships tomorrow.", collection="projects"))
+```
+
+```
+Refusing: the 'projects' collection is read-only, so nothing was written. Writable collections: notes.
+```
+
+## E - Pages, and what enters the context
+
+The web tools have the same shape of problem. `get_web_content(url)` returns the page's text, capped
+at 20,000 characters per call, and all of it goes into the conversation. For a question that one
+paragraph answers, that is most of the cost for none of the benefit. `make_page_tools` changes
+what a fetch *returns*: it stores the full page outside the conversation (in memory, or as plain
+files if you pass `directory=`) and returns an outline plus the passages that best match a question,
+with their offsets. The rest of the page is reachable by a short handle without fetching it again.
+
+```{python}
+#| label: fetch-compare
+from aimu.tools import builtin
+
+URL = "https://en.wikipedia.org/wiki/Okapi"
+QUESTION = "How long is an okapi's tongue and what does it use it for?"
+
+whole = builtin.get_web_content(URL)
+print(f"get_web_content: {len(whole)} characters enter the context")
+print(f"  ... and the word 'tongue' is in them: {'tongue' in whole}")
+
+page_tools = {t.__name__: t for t in builtin.make_page_tools()}
+focused = page_tools["fetch_page"](URL, QUESTION)
+print(f"fetch_page:      {len(focused)} characters enter the context")
+print(f"ratio:           {len(whole) / len(focused):.1f}x")
+print(f"page as stored:  {int(focused.split(': ')[1].split()[0])} characters")
+```
+
+```
+get_web_content: 20106 characters enter the context
+  ... and the word 'tongue' is in them: False
+fetch_page:      6278 characters enter the context
+ratio:           3.2x
+page as stored:  130449 characters
+```
+
+The two calls fetched the same page and differ in what they put in front of the model: about 3x
+fewer characters than the capped fetch, and about 20x fewer than the page as stored. Note the
+other line: `get_web_content` is capped at 20,000 characters per call and the page is several times
+longer, so those characters are only its *start* (navigation and introduction), and the section that
+answers the question may not be in them at all. That is the failure the cap exists to bound, and it
+is also why returning the *matching* passages is better than returning a prefix. Here is what
+`fetch_page` returned, trimmed in the print to the header and the passages (the outline is
+the part in between):
+
+```{python}
+#| label: fetch-view
+header, _, rest = focused.partition("\n\nOutline:")
+passages = "Passages most relevant" + rest.partition("Passages most relevant")[2]
+print(header)
+print("...")
+print(passages[:1800])
+```
+
+```
+Page page-0a6cc8087b7a (https://en.wikipedia.org/wiki/Okapi): 130449 characters.
+Published: 2001-12-06T02:25:26Z
+...
+Passages most relevant to the question (5 of 136, in page order):
+
+[offset 31430, under "Description"]
+The okapi is easily distinguished from its nearest extant relative, the giraffe. It is much smaller than the giraffe and shares more external similarities with [bovids](https://en.wikipedia.org/wiki/Bovidae "Bovidae") and [cervids](https://en.wikipedia.org/wiki/Cervidae "Cervidae"). Ossicones are present only in the male okapi, while both sexes of giraffe possess this feature. The okapi has large palatine sinuses (hollow cavities in the [palate](https://en.wikipedia.org/wiki/Palate "Palate")), unique among the giraffids. [Morphological](https://en.wikipedia.org/wiki/Morphology_(biology) "Morphology (biology)") features shared between the giraffe and the okapi include a similar gait – both use a [pacing](https://en.wikipedia.org/wiki/Horse_gait#Pace "Horse gait") gait, stepping simultaneously with the front and the hind leg on the same side of the body, unlike other [ungulates](https://en.wikipedia.org/wiki/Ungulate "Ungulate") that walk by moving alternate legs on either side of the body[[30]](#cite_note-dagg-30) – and a long, black tongue (longer in the okapi) useful for plucking buds and leaves, as well as for grooming.[[29]](#cite_note-kingdon-29)
+
+[offset 34631, under "Diet"]
+### Diet
+
+[[edit](/w/index.php?title=Okapi&veaction=edit&section=5 "Edit section: Diet") | [edit source](/w/index.php?title=Okapi&action=edit&section=5 "Edit section's source code: Diet")]
+
+[![](//thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Okapi_tongue.jpg/250px-Okapi_tongue.jpg?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail)](https://en.wikipedia.org/wiki/File:Okapi_tongue.jpg)
+
+The long tongue of the okapi
+
+[offset 35073, under "Diet"]
+Okapis are [herbivores](htt
+```
+
+Each passage carries its character offset and the heading it sat under. If they did not answer the
+question, the agent does not refetch: `find_in_page` lists the lines containing some literal text,
+and `read_page` reads from an offset, both by the handle in the header:
+
+```{python}
+#| label: page-handle
+handle = header.split()[1]
+print(page_tools["find_in_page"](handle, "tongue", max_matches=3))
+print()
+match = int(re.search(r"offset (\d+)", page_tools["find_in_page"](handle, "tongue", max_matches=1)).group(1))
+print(page_tools["read_page"](handle, offset=match - 100, max_chars=300))
+```
+
+```
+4 lines match "tongue"; showing the first 3
+- offset 32479: ...ike other [ungulates](https://en.wikipedia.org/wiki/Ungulate "Ungulate") that walk by moving alternate legs on either side of the body[[30]](#cite_note-dagg-30) – and a long, black tongue (longer in the okapi) useful for plucking buds and leaves, as well as for grooming.[[29]](#cite_note-kingdon-29)
+- offset 34883: [![](//thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Okapi_tongue.jpg/250px-Okapi_tongue.jpg?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail)](https://en.wikipedia.org/wiki/File:Okapi_tongue.jpg)
+- offset 35052: The long tongue of the okapi
+
+k by moving alternate legs on either side of the body[[30]](#cite_note-dagg-30) – and a long, black tongue (longer in the okapi) useful for plucking buds and leaves, as well as for grooming.[[29]](#cite_note-kingdon-29)
+
+## Ecology and behaviour
+
+[[edit](/w/index.php?title=Okapi&veaction=edit&sectio
+... (truncated: showing characters 32379-32678 of 130449; call read_page with offset=32679 to continue)
+```
+
+Handed to an agent, the three tools replace `get_web_content` and the agent chooses how deep to go:
+
+```{python}
+#| label: page-agent
+events.clear()
+page_client = aimu.client(
+    MODEL,
+    system="Answer from the page you fetch. Pass your question to fetch_page. Be brief.",
+)
+page_agent = Agent(page_client, tools=list(page_tools.values()), events=events.append)
+print(page_agent.run(f"Using {URL}: {QUESTION}"))
+show_calls(events)
+
+sent = sum(len(str(m.get("content") or "")) for m in page_client.messages if m["role"] == "tool")
+print(f"\ntool results in the conversation: {sent} characters")
+```
+
+```
+The okapi's tongue is **18 inches (46 cm) long**, as noted in the "Diet" section. It is used for **plucking buds and leaves** from the understory vegetation where okapis feed, as well as for **grooming their ears and eyes**. The tongue's length allows them to access food in dense forest environments and maintain hygiene. 
+
+Source:  
+- [Diet section](https://en.wikipedia.org/wiki/Okapi#Diet) (offset 35073)  
+- [Description section](https://en.wikipedia.org/wiki/Okapi#Description) (offset 31430)
+  fetch_page({'question': "How long is an okapi's tongue and what does it use it for?", 'url': 'https://en.wikipedia.org/wiki/Okapi'})
+
+tool results in the conversation: 6278 characters
+```
+
+## F - What this does not do
+
+- **Nothing evicts.** A `directory=` of stored pages grows until you prune it; an in-memory page
+  store lives as long as its tools. Neither is a cache with a policy.
+- **Ranking is keyword ranking unless you say otherwise.** BM25 matches words, so a passage that
+  answers in different words can be missed. `fetch_page` takes a `ranker=` (an embedding model scores
+  paraphrases) and `DocumentStore` takes an `embedding_client=`; both are opt-in, and the tool
+  descriptions tell the model to try `find_in_page` or `read_page` before concluding a page does
+  not say something.
+- **Writes reach only what `writable` named at build.** A collection added later is read-only, and
+  neither tool set deletes or renames anything.
+- **A passage is a claim about a moment.** The folder is the source of truth, so an index can lag a
+  large folder (check `index_status()`), and a stored page is a copy of the page as it was fetched.
+
+## Clean up
+
+```{python}
+#| label: cleanup
+import shutil
+
+for store in (handbook, notes, live_stores["projects"]):
+    store.close()
+shutil.rmtree(workspace)
+del client, agent, live_agent, second_agent, page_client, page_agent
+print("Cleaned up.")
+```
+
+```
+Cleaned up.
+```
