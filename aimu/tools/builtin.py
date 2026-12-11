@@ -3115,8 +3115,10 @@ def _validate_subagent_config(
                 _check_tool_approval(spec["tool_approval"], f"agent_types[{type_name!r}]['tool_approval']")
 
 
-# What AIMU itself applies to a host-built worker: the client it builds. Every other spec key configures an
-# agent AIMU no longer constructs, so accepting one would read as applied while doing nothing.
+# The spec keys that still mean something with a builder: "model" and "generate_kwargs" shape the client AIMU
+# hands over, and "system_message" feeds only the tool's menu (it is also required). The builder never sees the
+# spec, so it must apply the persona itself. Every other key configures an agent AIMU no longer constructs, so
+# accepting one would read as applied while doing nothing.
 _BUILDER_SPEC_KEYS = frozenset({"system_message", "model", "generate_kwargs"})
 
 
@@ -3392,7 +3394,9 @@ def make_subagent_tool(
             ``concurrent_tool_calls``, ``deps``, ``tool_approval``, ``compaction``, ``inbox``,
             ``max_depth``) must stay at their defaults and a spec may carry only ``"system_message"``,
             ``"model"`` and ``"generate_kwargs"``; both raise at factory-call time rather than being
-            ignored. An exception the builder raises propagates, as a construction error does without one.
+            ignored. Of those three, ``"model"`` and ``"generate_kwargs"`` shape the client the builder
+            receives, but ``"system_message"`` feeds only the tool's menu: the builder is not handed the
+            spec, so it must apply the persona itself (e.g. by closing over ``agent_types[agent_type]``). An exception the builder raises propagates, as a construction error does without one.
 
     Example::
 

@@ -11,7 +11,9 @@
   `"generate_kwargs"` applied; `agent_type` is `None` in generic mode), and the returned agent runs exactly as
   AIMU's own worker does: same run ids, round-cap note, overflow and missing-model results, and observer. The
   other construction arguments must stay at their defaults and a spec may carry only `"system_message"`,
-  `"model"` and `"generate_kwargs"`; both raise at factory-call time rather than being ignored.
+  `"model"` and `"generate_kwargs"`; both raise at factory-call time rather than being ignored. The spec's
+  `"system_message"` feeds only the tool's menu, so the builder must apply the persona itself (for example by
+  closing over `agent_types[agent_type]`).
 
 ## v0.46.0 (2026-12-10): approval policies that know which call they are judging
 
