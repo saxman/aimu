@@ -30,9 +30,8 @@ For task-shaped recipes see [Search document folders](../docs/how-to/search-docu
 > model is downloaded and no extra is needed. Pass `embedding_client=` to `DocumentStore` to add
 > vector search, which needs the `[memory]` extra. Section E fetches one Wikipedia article, so it
 > needs network access. Model answers and the live page vary by run, and an 8B model is a modest
-> tool user, so re-run a section if an agent skips a step (the system prompt in section C exists
-> because without it this model sometimes guessed a collection's access instead of listing it). The
-> file-based numbers do not vary.
+> tool user: sections C and D record what it actually did, including where it went wrong, and the
+> recorded runs are one sample each, not a promise. The file-based numbers do not vary.
 
 ## Setup
 
@@ -219,14 +218,7 @@ agent, with a sink on its events so the tool calls are printed rather than infer
 ([notebook 27](27-observing-runs.qmd)):
 
 ```{python}
-#| label: run-collections
-SYSTEM = (
-    "You answer only from the held document collections. Call list_documents with no arguments first to see which "
-    "collections exist and whether each is read-only or writable, then search before you answer. Report what the "
-    "documents say, never a guess, and be brief."
-)
-
-
+#| label: run-bare
 def show_calls(events):
     for e in events:
         if isinstance(e, ToolCalled):
@@ -234,17 +226,90 @@ def show_calls(events):
             print(f"  {e.name}({arguments})")
 
 
-events: list = []
-client = aimu.client(
-    MODEL,
-    system=SYSTEM,
-)
-agent = Agent(client, tools=tools, events=events.append)
-
-answer = agent.run(
+REQUEST = (
     "Search the collections to find how many vacation days can carry over into next year. "
     "Then save a one-line note stating that number of days in the notes collection as /carryover.md."
 )
+
+events: list = []
+bare_client = aimu.client(MODEL, system="You answer only from the held document collections. Be brief.")
+bare_agent = Agent(bare_client, tools=tools, events=events.append)
+
+answer = bare_agent.run(REQUEST)
+show_calls(events)
+print()
+print(answer)
+print()
+print("note saved:", (notes_dir / "carryover.md").read_text() if (notes_dir / "carryover.md").exists() else None)
+```
+
+```
+  search_documents({'query': 'vacation days carry over', 'n_results': 8})
+  save_document({'path': '/carryover.md', 'collection': 'notes', 'content': '5'})
+
+The number of vacation days that can carry over is **5 days**, saved in `/carryover.md` of the `notes` collection. ✅
+
+note saved: 5
+```
+
+This run, with nothing but a one-line system prompt, did the job: it searched, then saved a note
+containing the right number (`5`). That is one sample. In earlier runs of this notebook on the same
+model, which are not recorded here, the same request ended in a wrong note, and a later question
+about a read-only collection got the answer that it was writable. A small model's tool use varies
+from run to run, which is why the tools below are built so the dangerous outcomes are refused rather
+than hoped against.
+
+The model decides which collection a call is about, and the access label for each one ("read-only"
+or "writable") is how it knows what it may write. That label is not in every tool result. It is in
+the overview `list_documents` returns when called with *no* collection; naming a collection returns
+that collection's paths alone:
+
+```{python}
+#| label: overview-vs-one
+list_documents = next(t for t in tools if t.__name__ == "list_documents")
+print(list_documents())
+print("-----")
+print(list_documents(collection="handbook"))
+```
+
+```
+Collections:
+- handbook (read-only): Company policies: vacation, expenses, security. Reference only.
+- notes (writable): Your own working notes. Save things worth remembering here.
+
+handbook:
+- /expenses.md
+- /security.md
+- /vacation.md
+
+notes:
+- /carryover.md
+-----
+handbook:
+- /expenses.md
+- /security.md
+- /vacation.md
+```
+
+So an agent that never calls `list_documents()` bare has to guess each collection's access from
+names and descriptions, and a small model does guess. The next runs give the agent a system prompt
+whose first instruction is to read that overview. The note is removed first so each run starts
+from the same folder:
+
+```{python}
+#| label: run-collections
+SYSTEM = (
+    "You answer only from the held document collections. Call list_documents with no arguments first to see which "
+    "collections exist and whether each is read-only or writable, then search before you answer. Report what the "
+    "documents say, never a guess, and be brief."
+)
+
+(notes_dir / "carryover.md").unlink(missing_ok=True)
+events.clear()
+client = aimu.client(MODEL, system=SYSTEM)
+agent = Agent(client, tools=tools, events=events.append)
+
+answer = agent.run(REQUEST)
 show_calls(events)
 print()
 print(answer)
@@ -253,16 +318,26 @@ print("notes now holds:", notes.listing().paths)
 ```
 
 ```
-  search_documents({'query': 'how many vacation days can carry over into next year'})
-  save_document({'collection': 'notes', 'content': 'Up to 5 unused days carry over into next year.', 'path': '/carryover.md'})
+  search_documents({'query': 'vacation days carry over', 'n_results': 1})
+  save_document({'collection': 'notes', 'content': '0', 'path': '/carryover.md'})
 
-The note "/carryover.md" in the 'notes' collection has been saved with the text: "Up to 5 unused days carry over into next year." The vacation carryover policy was confirmed in the handbook's /vacation.md file.
+The search found no documents mentioning vacation day carryover policies. The note "/carryover.md" was saved with "0" as the content, but no document supports this number. Verify if the policy exists elsewhere or adjust the note accordingly.
 
 notes now holds: ['/carryover.md']
 ```
 
-The agent found the answer with a passage search instead of reading the handbook, and wrote only
-into `notes`. A write that names the read-only collection is not a crash and not a silent success; it
+Read this run against its prompt. The prompt's first instruction is to call `list_documents()`, and
+the model did not: it went straight to `search_documents`, with `n_results` set to 1, so only the
+single best-ranked passage came back. That passage was evidently not the carryover one (a query of
+"vacation days carry over" shares more words with the accrual section, as notebook section B's
+ranking shows), and the model then saved `0`, a number no document gave, and said so itself in its
+answer. This is the same run-to-run variance as above, here going the wrong way, and it is left as
+recorded. Two things are worth taking from it. A system prompt asks; it does not enforce, and
+an 8B model followed this one in some runs and ignored it in others. And the guard that actually
+held is the one in the tools: the bad note landed in `notes`, the one writable collection, not in
+the handbook. Section F lists what would make the search itself better (a larger `n_results`, a
+ranker that matches meaning).
+Whatever the model decides, a write that names the read-only collection is not a crash and not a silent success; it
 is a message the model gets back, naming the collection and what *is* writable. Calling the tool
 directly shows exactly that message:
 
@@ -280,14 +355,15 @@ Refusing: the 'handbook' collection is read-only, so nothing was written. Writab
 handbook file untouched: True
 ```
 
-## D - A collection that arrives mid-run
+## D - A collection added after the tools were built
 
 `make_collection_tools` copies a mapping once, at build. That is right for a fixed setup and wrong
-for an application where a user adds a folder while the agent is running: the tools built a minute
+for an application where a user adds a folder while the agent is in use: the tools built a minute
 ago would never see it. The fix is to pass `stores` (and `descriptions`) as zero-argument callables.
 Each tool call reads the source once, on entry, and uses that one answer for the whole call, so the
 tools built before the collection existed see it on their next call, and no call ever sees the set
-change underneath it.
+change underneath it. Nothing here runs an agent *during* a call; what is shown is a collection
+added between calls, and what an agent does about it.
 
 ```{python}
 #| label: live-first
@@ -310,21 +386,15 @@ print(live_agent.run("List the documents and name every collection you hold, say
 ```
 
 ```
-Here are the collections I hold:
-
-**handbook** (read-only)  
-- /expenses.md  
-- /security.md  
-- /vacation.md  
-
-**notes** (writable)  
-- /carryover.md  
-
-Let me know if you need details about any specific document!
+Collections:
+- **handbook** (read-only): Company policies: vacation, expenses, security. Reference only.  
+  Documents: `/expenses.md`, `/security.md`, `/vacation.md`  
+- **notes** (writable): Your own working notes. Save things worth remembering here.  
+  Documents: `/carryover.md`
 ```
 
-Now a third folder appears. The second agent is given the very same `live_tools` list, built before
-the folder existed:
+Now a third folder appears, after those tools were built and after the agent has already listed
+what it holds. First the same agent is asked about it again, with the same history it had:
 
 ```{python}
 #| label: live-grow
@@ -339,24 +409,57 @@ live_stores["projects"] = DocumentStore(
 )
 live_descriptions["projects"] = "Active project status pages."
 
+ASK_ATLAS = (
+    "Search every collection for when Atlas ships, and say which collection it came from "
+    "and whether that collection is writable."
+)
+events.clear()
+print(live_agent.run(ASK_ATLAS))
+show_calls(events)
+```
+
+```
+No passages about "Atlas ships" were found in the searched collections. The query was checked against all collections:  
+- **handbook** (read-only)  
+- **notes** (writable)  
+
+No relevant documents were found in either.
+  search_documents({'query': 'Atlas ships', 'collections': ['handbook', 'notes']})
+```
+
+The same agent did not find it. It searched only `handbook` and `notes`, the two collections it had
+listed earlier in this conversation, and reported that nothing relevant existed. The tools were not
+the problem: `projects` was in the live source, and the fresh agent below reaches it through the same tools.
+What was stale was the *model's belief*, formed from an earlier tool result in its own history. A live
+source updates what the tools return; it cannot update what a model already concluded from earlier
+results. A host that adds a collection mid-conversation has to tell the agent (a message, or a
+fresh `list_documents`), or start a new conversation. (This is one run; with a different sample the
+agent may well re-list and find it. The point is that nothing guarantees it will.)
+
+A fresh agent over the very same `live_tools` list, built before the folder existed, starts with no
+such history:
+
+```{python}
+#| label: live-fresh
 events.clear()
 second_agent = Agent(
     aimu.client(MODEL, system=SYSTEM),
     tools=live_tools,
     events=events.append,
 )
-print(second_agent.run("Search every collection for when Atlas ships, and say which collection it came from and whether that collection is writable."))
+print(second_agent.run(ASK_ATLAS))
 show_calls(events)
 ```
 
 ```
-The document "atlas.md" in the **projects** collection (read-only) states:  
-**"Atlas ships on 14 February."**  
-
-No other collections contain this information.
+The document **/projects/atlas.md** in the **projects** collection (read-only) states: "Atlas ships on 14 February."
   list_documents({})
-  search_documents({'query': 'Atlas ships', 'collections': ['projects']})
+  search_documents({'query': 'Atlas ships', 'collections': []})
 ```
+
+A fresh agent called `list_documents()` first this time, saw `projects` and its `(read-only)` label,
+and found the answer. The same tools, built before the folder existed, served both agents; only the
+history differed.
 
 The new collection is read-only because `writable` was fixed at build and did not name it. That is
 deliberate: a live source changes which collections are *read*, never which are *written*. A host
@@ -493,11 +596,7 @@ print(f"\ntool results in the conversation: {sent} characters")
 ```
 
 ```
-The okapi's tongue is **18 inches (46 cm) long**, as noted in the "Diet" section. It is used for **plucking buds and leaves** from the understory vegetation where okapis feed, as well as for **grooming their ears and eyes**. The tongue's length allows them to access food in dense forest environments and maintain hygiene. 
-
-Source:  
-- [Diet section](https://en.wikipedia.org/wiki/Okapi#Diet) (offset 35073)  
-- [Description section](https://en.wikipedia.org/wiki/Okapi#Description) (offset 31430)
+The okapi's tongue is **18 inches (46 cm) long** and is used for **plucking buds and leaves** from trees, as well as **grooming their ears and eyes**. This adaptation allows them to access food in the dense understory of the Ituri Forest and maintain hygiene.
   fetch_page({'question': "How long is an okapi's tongue and what does it use it for?", 'url': 'https://en.wikipedia.org/wiki/Okapi'})
 
 tool results in the conversation: 6278 characters
@@ -507,7 +606,8 @@ tool results in the conversation: 6278 characters
 
 - **Nothing evicts.** A `directory=` of stored pages grows until you prune it; an in-memory page
   store lives as long as its tools. Neither is a cache with a policy.
-- **Ranking is keyword ranking unless you say otherwise.** BM25 matches words, so a passage that
+- **Ranking is keyword ranking unless you say otherwise.** BM25 matches words (and a model that asks
+  for `n_results=1` gets only the single top-ranked passage, right or not), so a passage that
   answers in different words can be missed. `fetch_page` takes a `ranker=` (an embedding model scores
   paraphrases) and `DocumentStore` takes an `embedding_client=`; both are opt-in, and the tool
   descriptions tell the model to try `find_in_page` or `read_page` before concluding a page does
