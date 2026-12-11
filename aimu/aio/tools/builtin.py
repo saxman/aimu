@@ -345,11 +345,14 @@ def make_async_subagent_tool(
     the ``tool_approval`` gate forwarded to every spawned sub-agent). The rule there holds here: a spec
     describes the worker, and a hook into the worker's loop (compaction, an inbox, an approval gate, tool
     groups) is set roster-wide by this factory's ``compaction=`` / ``inbox=`` / ``tool_approval=`` or per
-    type by constructing the agent in ``build_agent``; a spec naming one raises as an unknown key. ``build_agent`` is the same host-supplied
-    builder, called synchronously with ``(agent_type, client)`` where the client is an
-    :class:`~aimu.aio.AsyncBaseModelClient` and the result must be an :class:`aimu.aio.Agent` (or subclass,
-    e.g. ``SkillAgent``); the sync docstring has its contract, and the returned agent goes through the same
-    dispatch as AIMU's own, observer included.
+    type by constructing the agent in ``build_agent``; a spec naming one raises as an unknown key.
+    ``build_agent`` is the same host-supplied builder, called synchronously with ``(agent_type, client)``
+    where the client is an :class:`~aimu.aio.AsyncBaseModelClient` and the result must be an
+    :class:`aimu.aio.Agent` (or subclass, e.g. ``SkillAgent``); the sync docstring has its contract (a new
+    agent per call, the agent's ``name`` as the run identity, which sink the run reports to, and how to
+    nest under ``max_depth``), and the returned agent goes through the same dispatch as AIMU's own,
+    observer included. With a builder, a nested spawn tool you give the built agent inherits neither
+    ``observer=`` nor ``events=``, so pass both explicitly.
 
     In-process providers (HuggingFace, LlamaCpp) are wrapped per spawn via a fresh sync client (the aio
     surface can't construct them from an enum); the process weight cache prevents reloading weights.
@@ -377,7 +380,8 @@ def make_async_subagent_tool(
     nested ones) sharing one source never share a cursor. A per-type inbox is built into the agent in
     ``build_agent``. A nested spawn tool (``max_depth > 1``) carries **this** factory-level source to
     the grandchildren it builds, by the same argument as ``max_iterations``: a nested tool serves the
-    whole roster again, so it is built from the factory's tier. See the sync :func:`aimu.tools.builtin.make_subagent_tool`.
+    whole roster again, so it is built from the factory's tier. See the sync
+    :func:`aimu.tools.builtin.make_subagent_tool`.
     """
     from aimu.models.base import BaseModelClient
 
@@ -408,7 +412,7 @@ def make_async_subagent_tool(
         from aimu.aio.agent import Agent
 
         agent = build_agent(agent_type, _build_client(spec.get("model"), spec.get("generate_kwargs")))
-        _check_built_agent(agent, Agent)
+        _check_built_agent(agent, Agent, "aimu.aio.Agent")
         return agent
 
     def _build_agent(
@@ -419,9 +423,6 @@ def make_async_subagent_tool(
         thinking=None,
         generate_kwargs=None,
         max_iter=None,
-        compact=None,
-        agent_inbox=None,
-        agent_approval=None,
     ):
         from aimu.aio.agent import Agent
 
@@ -458,11 +459,11 @@ def make_async_subagent_tool(
             max_iterations=cap,
             concurrent_tool_calls=concurrent_tool_calls,
             deps=deps,
-            tool_approval=agent_approval,
+            tool_approval=tool_approval,
             thinking=thinking,
             events=events,
-            compaction=compact,
-            inbox=agent_inbox,
+            compaction=compaction,
+            inbox=inbox,
         )
 
     async def _dispatch(agent, agent_type: Optional[str], task: str, parent_run_id: Optional[str]) -> str:
@@ -474,7 +475,8 @@ def make_async_subagent_tool(
         explanation. See :func:`aimu.tools.builtin._subagent_overflow_result`.
         """
         run_id = new_run_id(agent.name)
-        watch = _RunEndingWatch(events, run_id)
+        # The factory sink wins; a sink the builder set on its own agent is the fallback, so it is not replaced.
+        watch = _RunEndingWatch(events if events is not None else agent.events, run_id)
         try:
             if observer is None:
                 answer = await agent.run(task, run_id=run_id, parent_run_id=parent_run_id, events=watch)
@@ -498,9 +500,6 @@ def make_async_subagent_tool(
                     system_message,
                     tools,
                     name="subagent",
-                    compact=compaction,
-                    agent_inbox=inbox,
-                    agent_approval=tool_approval,
                 )
             return await _dispatch(agent, None, task, ctx.run_id if ctx is not None else None)
 
@@ -524,9 +523,6 @@ def make_async_subagent_tool(
                 thinking=spec.get("thinking"),
                 generate_kwargs=spec.get("generate_kwargs"),
                 max_iter=spec.get("max_iterations"),
-                compact=compaction,
-                agent_inbox=inbox,
-                agent_approval=tool_approval,
             )
             return await _dispatch(agent, agent_type, task, ctx.run_id if ctx is not None else None)
 

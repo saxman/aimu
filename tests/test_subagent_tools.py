@@ -840,6 +840,7 @@ def test_build_agent_in_generic_mode_receives_none():
     calls = []
     make_subagent_tool(MODEL, build_agent=_builder(calls))("a task")
     assert [agent_type for agent_type, _ in calls] == [None]
+    assert calls[0][1].model == MODEL
 
 
 def test_build_agent_client_carries_the_spec_model_and_generate_kwargs():
@@ -865,6 +866,43 @@ def test_build_agent_run_keeps_run_identity_and_the_round_cap_note():
     assert agent.run_kwargs["run_id"].startswith("subagent-worker-")
 
 
+def test_build_agent_a_sink_set_on_the_built_agent_receives_the_childs_events():
+    from aimu.events import RunFinished
+
+    seen = []
+
+    def build(agent_type, client):
+        return _BuiltAgent(client, name="subagent-worker", events=seen.append)
+
+    spawn = make_subagent_tool(MODEL, agent_types={"worker": {"system_message": "w"}}, build_agent=build)
+    spawn("worker", "a")
+    assert [type(e) for e in seen] == [RunFinished]
+
+
+def test_build_agent_the_factory_sink_wins_over_one_set_on_the_built_agent():
+    factory_seen, agent_seen = [], []
+
+    def build(agent_type, client):
+        return _BuiltAgent(client, name="subagent-worker", events=agent_seen.append)
+
+    spawn = make_subagent_tool(
+        MODEL, agent_types={"worker": {"system_message": "w"}}, build_agent=build, events=factory_seen.append
+    )
+    spawn("worker", "a")
+    assert len(factory_seen) == 1 and agent_seen == []
+
+
+def test_the_spec_path_builds_no_fail_open_parameters():
+    """The roster-wide gate, inbox, and compaction are read from the factory, never passed per call site."""
+    import inspect
+
+    spawn = make_subagent_tool(MODEL, tool_approval=lambda n, a: True)
+    closure = {name: cell.cell_contents for name, cell in zip(spawn.__code__.co_freevars, spawn.__closure__)}
+    assert set(inspect.signature(closure["_build_agent"]).parameters).isdisjoint(
+        {"compact", "agent_inbox", "agent_approval"}
+    )
+
+
 def test_build_agent_overflow_becomes_the_sub_agent_result():
     _RecordingAgent.raises = ContextOverflowError(OVERFLOW_MESSAGE)
     spawn = make_subagent_tool(MODEL, agent_types=TYPES, build_agent=_builder([]))
@@ -875,7 +913,19 @@ def test_build_agent_returning_a_non_agent_raises_type_error_naming_it():
     spawn = make_subagent_tool(
         MODEL, agent_types={"worker": {"system_message": "w"}}, build_agent=lambda agent_type, client: "nope"
     )
-    with pytest.raises(TypeError, match=r"build_agent returned str, expected .*Agent"):
+    with pytest.raises(TypeError, match=r"build_agent returned str, expected aimu\.agents\.Agent"):
+        spawn("worker", "a")
+
+
+def test_build_agent_refuses_an_async_agent_naming_both_public_paths():
+    from aimu.aio.agent import Agent as AsyncAgent
+
+    spawn = make_subagent_tool(
+        MODEL,
+        agent_types={"worker": {"system_message": "w"}},
+        build_agent=lambda agent_type, client: AsyncAgent.__new__(AsyncAgent),
+    )
+    with pytest.raises(TypeError, match=r"returned aimu\.aio\.agent\.Agent, expected aimu\.agents\.Agent"):
         spawn("worker", "a")
 
 

@@ -3119,9 +3119,15 @@ def _check_builder_config(build_agent, agent_types: Optional[dict[str, dict]], *
         raise ValueError(f"build_agent must be a callable (agent_type, client) -> Agent, got {build_agent!r}.")
     conflicts = sorted(name for name, is_set in construction.items() if is_set)
     if conflicts:
+        hint = "Apply them inside build_agent instead."
+        if "max_depth" in conflicts:
+            hint += (
+                " For max_depth, nest by giving the built agent its own spawn tool, passing events="
+                " (and observer=, on the async surface) explicitly, since it inherits neither."
+            )
         raise ValueError(
             f"build_agent constructs each sub-agent itself, so these arguments would be ignored: "
-            f"{', '.join(conflicts)}. Apply them inside build_agent instead."
+            f"{', '.join(conflicts)}. {hint}"
         )
     for type_name, spec in (agent_types or {}).items():
         unsupported = sorted(set(spec) - _BUILDER_SPEC_KEYS)
@@ -3133,13 +3139,18 @@ def _check_builder_config(build_agent, agent_types: Optional[dict[str, dict]], *
             )
 
 
-def _check_built_agent(agent, expected: type) -> None:
-    """Raise ``TypeError`` for a ``build_agent`` that returned something other than the surface's ``Agent``."""
+def _check_built_agent(agent, expected: type, public_name: str) -> None:
+    """Raise ``TypeError`` for a ``build_agent`` that returned something other than the surface's ``Agent``.
+
+    Both surfaces share this check and both have a class called ``Agent``, so the message qualifies the
+    returned type's module and names the public path expected (``public_name``), not the defining module.
+    """
     if not isinstance(agent, expected):
-        raise TypeError(
-            f"build_agent returned {type(agent).__name__}, expected an {expected.__module__}.{expected.__name__} "
-            "(or a subclass)."
-        )
+        returned = type(agent)
+        qualified = returned.__qualname__
+        if returned.__module__ != "builtins":
+            qualified = f"{returned.__module__}.{qualified}"
+        raise TypeError(f"build_agent returned {qualified}, expected {public_name} (or a subclass).")
 
 
 def _subagent_overflow_result(agent_type: Optional[str], exc: BaseException) -> str:
@@ -3280,8 +3291,7 @@ def make_subagent_tool(
       of named specialists (each value a dict with ``"system_message"`` and optional ``"tools"`` /
       ``"model"`` / ``"thinking"`` / ``"generate_kwargs"`` / ``"max_iterations"``, and nothing else -- an
       unrecognized spec key raises at factory-call time rather than being ignored, since an ignored key
-      reads exactly like an applied one); the available names
-      are listed in the tool description. An
+      reads exactly like an applied one); the available names are listed in the tool description. An
       unknown ``agent_type``, by contrast, is returned to the model as a tool result (self-correction),
       not raised: that one is the model's mistake to recover from, where a bad spec key is the
       programmer's.
@@ -3301,9 +3311,9 @@ def make_subagent_tool(
       without being written into each spec. It must be an int >= 1, checked at factory-call time, because
       ``bool`` is an ``int`` subclass (so ``True`` would read as a cap of 1) and a cap below 1 is a loop
       that makes no model call at all.
-      A spec describes the worker; a hook into the worker's loop goes through ``build_agent``. The six
-      keys are plain settings read with ``.get()`` (``"tools"`` is the stated exception, being callables,
-      and the reason a spec exists). Compaction, an inbox, an approval gate, and tool groups are live
+      A spec describes the worker; a hook into the worker's loop goes through ``build_agent``. Of the
+      six keys ``"system_message"`` is required and the rest are read with ``.get()`` (``"tools"`` holds
+      callables, which is the reason a spec exists). Compaction, an inbox, an approval gate, and tool groups are live
       objects that hook into the loop, so they are not spec keys: a roster-wide one stays on this factory
       (``compaction=``, ``inbox=``, ``tool_approval=``), and a per-type one is set by constructing the
       agent in ``build_agent``. A spec naming one of those four raises as an unknown key, with a pointer
@@ -3321,7 +3331,10 @@ def make_subagent_tool(
 
     ``max_depth`` (default 1) is the recursion guard: it counts the caller's agent as level 1, so the
     default gives spawned sub-agents *no* spawn tool of their own. ``max_depth=2`` lets one more level
-    spawn, and so on; the nested tool is rebuilt with a decremented depth, so recursion is finite.
+    spawn, and so on; the nested tool is rebuilt with a decremented depth, so recursion is finite. With
+    ``build_agent``, ``max_depth`` must stay at 1 (AIMU does not construct the agent that would carry the
+    nested tool): to nest, give the built agent its own spawn tool, and pass it ``events=`` (and, on the
+    async surface, ``observer=``) explicitly, since a host-built nested tool inherits neither.
 
     Args:
         model: A ``Model`` enum member, a ``"provider:model_id"`` string, or a ``BaseModelClient``
@@ -3362,14 +3375,26 @@ def make_subagent_tool(
             ``"model"`` (or this factory's ``model``) with the spec's ``"generate_kwargs"`` applied. Any
             :class:`~aimu.agents.Agent` subclass is accepted; anything else raises ``TypeError``. The
             returned agent is then run exactly as AIMU's own worker is (run id, ``parent_run_id``, round-cap
-            note, overflow and missing-model results). The builder owns construction, so the other
-            construction arguments (``system_message``, ``tools``, ``max_iterations``,
-            ``concurrent_tool_calls``, ``deps``, ``tool_approval``, ``compaction``, ``inbox``,
-            ``max_depth``) must stay at their defaults and a spec may carry only ``"system_message"``,
-            ``"model"`` and ``"generate_kwargs"``; both raise at factory-call time rather than being
-            ignored. Of those three, ``"model"`` and ``"generate_kwargs"`` shape the client the builder
-            receives, but ``"system_message"`` feeds only the tool's menu: the builder is not handed the
-            spec, so it must apply the persona itself (e.g. by closing over ``agent_types[agent_type]``). An exception the builder raises propagates, as a construction error does without one.
+            note, overflow and missing-model results).
+
+            The builder must return a **new** agent on every call: one cached per type would share a client
+            and its history between concurrent spawns, which is the isolation this tool exists to give. The
+            agent's ``name`` is the run's identity (``new_run_id(agent.name)``, the observer's ``spawn_id``,
+            the inbox reader's label), so name it ``subagent-<agent_type>`` for the ids AIMU's own workers
+            carry. The run reports to this factory's ``events`` when it is set; otherwise to a sink the
+            builder set on the agent itself (``Agent(events=...)``).
+
+            The builder owns construction, so the other construction arguments (``system_message``,
+            ``tools``, ``max_iterations``, ``concurrent_tool_calls``, ``deps``, ``tool_approval``,
+            ``compaction``, ``inbox``, ``max_depth``) must stay at their defaults and a spec may carry only
+            ``"system_message"``, ``"model"`` and ``"generate_kwargs"``; both raise at factory-call time
+            rather than being ignored. Of those three, ``"model"`` and ``"generate_kwargs"`` shape the
+            client the builder receives, but ``"system_message"`` feeds only the tool's menu: the builder
+            is not handed the spec, so it must apply the persona itself (e.g. by closing over
+            ``agent_types[agent_type]``). A builder builds every type, so a roster cannot mix built and
+            plain types: build the plain ones from their own spec data in the builder, or mint two spawn
+            tools with different ``tool_name`` values. An exception the builder raises propagates, as a
+            construction error does without one.
 
     Example::
 
@@ -3414,12 +3439,13 @@ def make_subagent_tool(
         from aimu.agents.agent import Agent
 
         agent = build_agent(agent_type, _build_client(spec.get("model"), spec.get("generate_kwargs")))
-        _check_built_agent(agent, Agent)
+        _check_built_agent(agent, Agent, "aimu.agents.Agent")
         return agent
 
     def _dispatch(agent, agent_type: Optional[str], task: str, ctx: Optional[ToolContext]) -> str:
         run_id = new_run_id(agent.name)
-        watch = _RunEndingWatch(events, run_id)
+        # The factory sink wins; a sink the builder set on its own agent is the fallback, so it is not replaced.
+        watch = _RunEndingWatch(events if events is not None else agent.events, run_id)
         try:
             parent_run_id = ctx.run_id if ctx is not None else None
             answer = agent.run(task, run_id=run_id, parent_run_id=parent_run_id, events=watch)
@@ -3437,9 +3463,6 @@ def make_subagent_tool(
         thinking=None,
         generate_kwargs=None,
         max_iter=None,
-        compact=None,
-        agent_inbox=None,
-        agent_approval=None,
     ):
         from aimu.agents.agent import Agent
 
@@ -3476,11 +3499,11 @@ def make_subagent_tool(
             max_iterations=cap,
             concurrent_tool_calls=concurrent_tool_calls,
             deps=deps,
-            tool_approval=agent_approval,
+            tool_approval=tool_approval,
             thinking=thinking,
             events=events,
-            compaction=compact,
-            inbox=agent_inbox,
+            compaction=compaction,
+            inbox=inbox,
         )
 
     if agent_types is None:
@@ -3493,9 +3516,6 @@ def make_subagent_tool(
                     system_message,
                     tools,
                     name="subagent",
-                    compact=compaction,
-                    agent_inbox=inbox,
-                    agent_approval=tool_approval,
                 )
             return _dispatch(agent, None, task, ctx)
 
@@ -3517,9 +3537,6 @@ def make_subagent_tool(
                 thinking=spec.get("thinking"),
                 generate_kwargs=spec.get("generate_kwargs"),
                 max_iter=spec.get("max_iterations"),
-                compact=compaction,
-                agent_inbox=inbox,
-                agent_approval=tool_approval,
             )
             return _dispatch(agent, agent_type, task, ctx)
 
