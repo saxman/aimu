@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.47.0 (2026-12-11): a spawn tool the host builds workers for, and a smaller spawn spec
 
 ### Tools
 
