@@ -264,8 +264,11 @@ concurrency primitive (`asyncio.TaskGroup` vs `ThreadPoolExecutor`), and the str
 (`AsyncIterator[StreamChunk]` vs `Iterator[StreamChunk]` — a deliberate asymmetry).
 
 The async surface also carries a few **async-only** primitives for always-on assistants: the
-`Channel` transport (`CLIChannel`, `WebChannel`), the `Scheduler` for proactive triggers, and
-`RunHandle` for cooperative run cancellation. See [Async design](async-design.md).
+`Channel` transport (`CLIChannel`, `WebChannel`), the `Scheduler` for proactive triggers,
+`RunHandle` for cooperative run cancellation, and `SubagentObserver` for watching a spawned
+sub-agent live. Each exists to feed a live front end, and every front-end primitive is async, so a
+sync twin would have nothing to feed. Everything else keeps full parity, classes and arguments
+alike. See [Async design](async-design.md).
 
 ## Streaming: one chunk type everywhere
 

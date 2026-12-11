@@ -32,7 +32,9 @@ The async surface mirrors the public sync surface inside `aimu.aio` using the sa
 
 ## Decision 2: Full parity
 
-Every sync class has an async twin in `aimu.aio`: `Agent`, `SkillAgent`, `Chain`, `Router`, `Parallel`, `EvaluatorOptimizer`, `PlanExecuteEvaluator`, `OrchestratorAgent`, `MCPClient`.
+Every sync class has an async twin in `aimu.aio`: `Agent`, `SkillAgent`, `Chain`, `Router`, `Parallel`, `EvaluatorOptimizer`, `PlanExecuteEvaluator`, `OrchestratorAgent`, `MCPClient`. Parity covers every class and every argument: a parameter one surface's factory takes (`build_agent`, `compaction`, `inbox`, `events` on the spawn tools) the other takes too, with the same meaning.
+
+The one deliberate exception is a primitive that exists to feed a live front end, and every front-end primitive AIMU has is async: `channels` (`CLIChannel`, `WebChannel`), `Scheduler`, `RunHandle`, and `SubagentObserver`. `SubagentObserver` reports a spawned child's progress as it happens so a front end can draw it, and a sync observer would have nothing to feed, so it stays async-only, and `observer=` exists only on `make_async_subagent_tool`.
 
 **Why:** preserves [composability through uniform interfaces](design-principles.md#3-composability-through-uniform-interfaces) inside each world. Without full parity you can't drop an async `Agent` into an async `Chain`, and the substitutability principle breaks.
 
@@ -99,7 +101,7 @@ State (`messages`, `system_message`, `tools`) is shared with the wrapped sync cl
 
 ## What follows from these decisions
 
-The async surface is a strict mirror of the sync one: same names, same shapes, same `Runner` decision tree, same `StreamChunk` type. The two surfaces differ in three concrete places:
+The async surface is a strict mirror of the sync one (same names, same shapes, same `Runner` decision tree, same `StreamChunk` type), apart from the async-only front-end primitives named in Decision 2. The two surfaces differ in three concrete places:
 
 - **Construction site.** `from aimu import aio` (or `aio.client(...)`) instead of top-level imports.
 - **Call site.** `await ...` and `async for ...`.

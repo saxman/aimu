@@ -16,7 +16,6 @@ from aimu.aio.agent import Agent as _RealAsyncAgent
 from aimu.aio.tools import builtin as _aio_builtin
 from aimu.aio.tools.builtin import make_async_subagent_tool
 from aimu.models import ContextOverflowError, ModelNotInstalledError, OllamaModel, StreamChunk, StreamingContentType
-from aimu.tools import ToolGroup
 from aimu.tools.context import ToolContext
 
 # Capture the real fresh-client builder and Agent before the autouse fixture patches the module
@@ -750,30 +749,14 @@ def _noop_compaction(messages):
     return messages
 
 
-def _other_compaction(messages):
-    return messages
-
-
 async def test_the_factory_compaction_reaches_every_spawned_agent():
     await make_async_subagent_tool(MODEL, compaction=_noop_compaction)("task")
     assert _RecordingAsyncAgent.instances[-1].compaction is _noop_compaction
 
 
-async def test_a_spec_compaction_overrides_the_factory_one():
-    types = {"heavy": {"system_message": "Read a lot.", "compaction": _other_compaction}}
-    await make_async_subagent_tool(MODEL, agent_types=types, compaction=_noop_compaction)("heavy", "task")
-    assert _RecordingAsyncAgent.instances[-1].compaction is _other_compaction
-
-
 async def test_a_spec_omitting_compaction_inherits_the_factory_one():
     await make_async_subagent_tool(MODEL, agent_types=TYPES, compaction=_noop_compaction)("writer", "task")
     assert _RecordingAsyncAgent.instances[-1].compaction is _noop_compaction
-
-
-async def test_a_spec_can_turn_the_factory_compaction_off():
-    types = {"short": {"system_message": "Answer briefly.", "compaction": None}}
-    await make_async_subagent_tool(MODEL, agent_types=types, compaction=_noop_compaction)("short", "task")
-    assert _RecordingAsyncAgent.instances[-1].compaction is None
 
 
 async def test_no_compaction_by_default():
@@ -806,7 +789,6 @@ class _NoopAsyncInbox:
 
 
 _noop_async_inbox = _NoopAsyncInbox()
-_other_async_inbox = _NoopAsyncInbox()
 
 
 async def test_the_factory_inbox_reaches_every_spawned_agent():
@@ -814,21 +796,9 @@ async def test_the_factory_inbox_reaches_every_spawned_agent():
     assert _RecordingAsyncAgent.instances[-1].inbox is _noop_async_inbox
 
 
-async def test_a_spec_inbox_overrides_the_factory_one():
-    types = {"heavy": {"system_message": "Read a lot.", "inbox": _other_async_inbox}}
-    await make_async_subagent_tool(MODEL, agent_types=types, inbox=_noop_async_inbox)("heavy", "task")
-    assert _RecordingAsyncAgent.instances[-1].inbox is _other_async_inbox
-
-
 async def test_a_spec_omitting_inbox_inherits_the_factory_one():
     await make_async_subagent_tool(MODEL, agent_types=TYPES, inbox=_noop_async_inbox)("writer", "task")
     assert _RecordingAsyncAgent.instances[-1].inbox is _noop_async_inbox
-
-
-async def test_a_spec_can_turn_the_factory_inbox_off():
-    types = {"short": {"system_message": "Answer briefly.", "inbox": None}}
-    await make_async_subagent_tool(MODEL, agent_types=types, inbox=_noop_async_inbox)("short", "task")
-    assert _RecordingAsyncAgent.instances[-1].inbox is None
 
 
 async def test_no_inbox_by_default():
@@ -926,64 +896,9 @@ async def test_a_nested_spawn_opens_under_the_grandchilds_label_not_its_parents(
     assert inbox.asked == ["subagent-lead", "subagent-researcher"]
 
 
-def test_inbox_is_an_accepted_spec_key():
-    from aimu.tools.builtin import SUBAGENT_SPEC_KEYS
-
-    assert "inbox" in SUBAGENT_SPEC_KEYS
-
-
-def test_a_spec_carrying_an_inbox_is_accepted_by_the_validator():
-    from aimu.tools.builtin import _validate_subagent_config
-
-    class NoopInbox:
-        def reader(self, agent=None):
-            return lambda: []
-
-    # Raises ValueError naming the key if "inbox" is not in SUBAGENT_SPEC_KEYS.
-    _validate_subagent_config(1, {"worker": {"system_message": "work", "inbox": NoopInbox()}})
-
-
-def test_a_spec_level_source_reaches_the_agent_the_spawn_builds(monkeypatch):
-    from aimu.tools import builtin
-
-    class NoopInbox:
-        def reader(self, agent=None):
-            return lambda: []
-
-    source = NoopInbox()
-    built = {}
-
-    class RecordingAgent:
-        def __init__(self, client, **kwargs):
-            built.update(kwargs)
-            self.name = kwargs.get("name")
-
-        def run(self, task, **kwargs):
-            return "done"
-
-    monkeypatch.setattr("aimu.agents.agent.Agent", RecordingAgent)
-    # This file's autouse fixture patches only the async agent/client; the sync ModelClient this
-    # factory builds would otherwise resolve "ollama:test" against the real Ollama model enum and
-    # raise. Faked as identity, since nothing here reads the client beyond passing it to Agent.
-    monkeypatch.setattr("aimu.models.model_client.ModelClient", lambda m: m)
-    spawn = builtin.make_subagent_tool(
-        "ollama:test",
-        agent_types={"worker": {"system_message": "work", "inbox": source}},
-    )
-    spawn("worker", "do the thing")
-
-    assert built["inbox"] is source
-
-
 def test_a_non_inbox_factory_argument_raises_at_factory_call_time():
     with pytest.raises(ValueError, match="inbox must implement"):
         make_async_subagent_tool(MODEL, inbox="yes")
-
-
-def test_a_non_inbox_spec_value_raises_at_factory_call_time():
-    types = {"bad": {"system_message": "x", "inbox": 5}}
-    with pytest.raises(ValueError, match=r"agent_types\['bad'\]\['inbox'\]"):
-        make_async_subagent_tool(MODEL, agent_types=types)
 
 
 async def test_a_spawn_names_the_childs_run_and_parents_it_to_the_caller():
@@ -1027,21 +942,33 @@ def test_the_spawn_tool_schema_does_not_expose_the_context():
     assert "ctx" not in spec["function"]["parameters"]["properties"]
 
 
-_WEB_GROUP = ToolGroup("web", "Search the web.", build=list)
-
-
 def _gate(name, arguments):
     return True
 
 
-def _other_gate(name, arguments):
-    return False
+def test_spec_keys_are_the_six_aimu_applies():
+    from aimu.tools.builtin import SUBAGENT_SPEC_KEYS
+
+    assert SUBAGENT_SPEC_KEYS == {
+        "system_message",
+        "tools",
+        "model",
+        "thinking",
+        "generate_kwargs",
+        "max_iterations",
+    }
 
 
-async def test_a_spec_tool_groups_reach_the_spawned_agent():
-    types = {"researcher": {"system_message": "Research.", "tool_groups": [_WEB_GROUP]}}
-    await make_async_subagent_tool(MODEL, agent_types=types)("researcher", "task")
-    assert _RecordingAsyncAgent.instances[-1].tool_groups == [_WEB_GROUP]
+@pytest.mark.parametrize("key", ["tool_approval", "tool_groups", "compaction", "inbox"])
+def test_a_removed_spec_key_names_build_agent(key):
+    with pytest.raises(ValueError, match=rf"unknown key\(s\): {key}.*build_agent"):
+        make_async_subagent_tool(MODEL, agent_types={"w": {"system_message": "x", key: None}})
+
+
+def test_a_misspelled_spec_key_does_not_point_at_build_agent():
+    with pytest.raises(ValueError, match="thinkng") as raised:
+        make_async_subagent_tool(MODEL, agent_types={"w": {"system_message": "x", "thinkng": "high"}})
+    assert "build_agent" not in str(raised.value)
 
 
 async def test_a_spec_without_tool_groups_spawns_none():
@@ -1049,65 +976,8 @@ async def test_a_spec_without_tool_groups_spawns_none():
     assert _RecordingAsyncAgent.instances[-1].tool_groups == []
 
 
-async def test_a_spec_tool_approval_overrides_the_factory_one():
-    types = {"coder": {"system_message": "Code.", "tool_approval": _other_gate}}
-    await make_async_subagent_tool(MODEL, agent_types=types, tool_approval=_gate)("coder", "task")
-    assert _RecordingAsyncAgent.instances[-1].tool_approval is _other_gate
-
-
 async def test_a_spec_omitting_tool_approval_inherits_the_factory_one():
     await make_async_subagent_tool(MODEL, agent_types=TYPES, tool_approval=_gate)("writer", "task")
-    assert _RecordingAsyncAgent.instances[-1].tool_approval is _gate
-
-
-async def test_a_spec_can_turn_the_factory_tool_approval_off():
-    types = {"trusted": {"system_message": "Read.", "tool_approval": None}}
-    await make_async_subagent_tool(MODEL, agent_types=types, tool_approval=_gate)("trusted", "task")
-    assert _RecordingAsyncAgent.instances[-1].tool_approval is None
-
-
-async def test_a_nested_spawn_tool_carries_the_factory_tool_approval():
-    types = {"coder": {"system_message": "Code.", "tool_approval": _other_gate}}
-    spawn = make_async_subagent_tool(MODEL, agent_types=types, max_depth=2, tool_approval=_gate)
-    await spawn("coder", "task")
-    nested = [t for t in _RecordingAsyncAgent.instances[-1].tools if getattr(t, "__name__", "") == "spawn_subagent"]
-    assert nested
-    await nested[0]("coder", "deeper task")
-    # The grandchild is built from the coder spec again, so it gets that spec's gate; the factory gate is
-    # what the nested tool itself was built with.
-    assert _RecordingAsyncAgent.instances[-1].tool_approval is _other_gate
-
-
-async def test_a_spec_with_malformed_tool_groups_is_refused_at_factory_time():
-    types = {"bad": {"system_message": "x", "tool_groups": ["web"]}}
-    with pytest.raises(ValueError, match=r"agent_types\['bad'\]\['tool_groups'\] must contain only ToolGroup"):
-        make_async_subagent_tool(MODEL, agent_types=types)
-
-
-async def test_a_spec_with_a_non_callable_tool_approval_is_refused_at_factory_time():
-    types = {"bad": {"system_message": "x", "tool_approval": "yes"}}
-    with pytest.raises(ValueError, match=r"agent_types\['bad'\]\['tool_approval'\] must be a callable"):
-        make_async_subagent_tool(MODEL, agent_types=types)
-
-
-def test_spec_keys_include_the_two_new_members():
-    from aimu.tools.builtin import SUBAGENT_SPEC_KEYS
-
-    assert {"tool_groups", "tool_approval"} <= SUBAGENT_SPEC_KEYS
-
-
-async def test_a_nested_spawn_tool_gives_an_ungated_specialist_the_factory_gate():
-    # The grandchild's type names no gate, so only the nested tool's own gate can reach it: the factory's,
-    # never the gate of the spec that happened to build its parent.
-    types = {
-        "coder": {"system_message": "Code.", "tool_approval": _other_gate},
-        "writer": {"system_message": "Write."},
-    }
-    spawn = make_async_subagent_tool(MODEL, agent_types=types, max_depth=2, tool_approval=_gate)
-    await spawn("coder", "task")
-    nested = [t for t in _RecordingAsyncAgent.instances[-1].tools if getattr(t, "__name__", "") == "spawn_subagent"]
-    assert nested
-    await nested[0]("writer", "deeper task")
     assert _RecordingAsyncAgent.instances[-1].tool_approval is _gate
 
 

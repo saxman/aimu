@@ -213,25 +213,36 @@ C-implemented function), since an unreadable signature is no evidence of a wrong
 
 ## One mailbox for a roster of sub-agents
 
-An `Inbox` reaches spawned sub-agents through the same two seams `compaction` uses. The factory
-takes one, and a typed `agent_types` spec may carry its own:
+An `Inbox` reaches spawned sub-agents through the factory's `inbox=` argument, which every spawned
+agent reads. A spec has no `inbox` key: an inbox is a hook into the worker's loop, so a per-type one
+goes through [`build_agent`](spawn-subagents.md#build-each-worker-yourself).
 
 ```python
+from aimu.agents import Agent
 from aimu.tools import builtin
 from aimu.tools.builtin import make_subagent_tool
 
-spawn = make_subagent_tool(
-    "ollama:qwen3:8b",
-    inbox=mailbox,                                     # every spawned agent reads this
-    agent_types={
-        "researcher": {"system_message": "You research.", "tools": builtin.web},
-        "writer": {"system_message": "You write.", "inbox": None},   # this one reads nothing
-    },
-)
+ROSTER = {
+    "researcher": {"system_message": "You research."},
+    "writer": {"system_message": "You write."},
+}
+
+
+def build_agent(agent_type, client):
+    spec = ROSTER[agent_type]
+    return Agent(
+        client,
+        spec["system_message"],
+        name=f"subagent-{agent_type}",
+        tools=builtin.web if agent_type == "researcher" else [],
+        inbox=None if agent_type == "writer" else mailbox,   # the writer reads nothing
+    )
+
+
+spawn = make_subagent_tool("ollama:qwen3:8b", agent_types=ROSTER, build_agent=build_agent)
 ```
 
-Both tiers read the key by **membership**, not by `.get()`: an absent key inherits the factory's
-source, and `"inbox": None` turns it off for one specialist. A `.get()` cannot tell those apart.
+Without a builder, pass `inbox=mailbox` to the factory and every spawned agent reads it.
 
 Each spawned run opens **its own** reader, so a caller's run and a delegate's run never share a
 cursor even when both read the same `Inbox` object. The label a spawned run opens under is its own:
@@ -240,7 +251,7 @@ specialist), and the fixed `subagent` on the generic shape, where there is no ty
 spawn (`max_depth > 1`) carries the same source to a grandchild, so one host mailbox reaches however
 deep a roster's delegation goes.
 
-A value that does not implement the protocol raises `ValueError` at factory-call time at both tiers.
+A factory `inbox=` that does not implement the protocol raises `ValueError` at factory-call time.
 Deferred, it would arrive from inside the child's loop as
 `AttributeError: 'str' object has no attribute 'reader'`, which the parent turns into a *tool*
 failure the parent model is asked to recover from, and a programmer error reported to a model has
@@ -262,7 +273,7 @@ have the whole language of your own application available.
 - Notebook [29 - An Agent's Inbox](https://github.com/saxman/aimu/blob/main/notebooks/29-agent-inbox.qmd):
   the runnable version of this page, including a threaded host and the async twin
 - [Cancel a run](cancel-a-run.md): stop a run instead of redirecting it
-- [Spawn sub-agents](spawn-subagents.md): the `"inbox"` spec key among the rest of a spawn roster
+- [Spawn sub-agents](spawn-subagents.md): the factory `inbox=` and `build_agent` among the rest of a spawn roster
 - [Stream phases](../reference/stream-phases.md): `INBOX` next to the other phases, and how it
   differs from `CONTINUING`
 - [Observe a run](observe-a-run.md): the telemetry channel, for what the library did with a message

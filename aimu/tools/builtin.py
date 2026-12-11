@@ -47,7 +47,6 @@ from aimu.models._base.shared import ContextOverflowError, ModelNotInstalledErro
 # claim, `get_type_hints` cannot resolve it either, since the import never runs).
 from aimu.agents.inbox import Inbox
 from aimu.agents._tool_loop import new_run_id
-from aimu.tools.groups import check_tool_groups
 from aimu.tools.context import ToolContext
 from aimu.tools.result import ToolResult
 
@@ -3036,12 +3035,12 @@ SUBAGENT_SPEC_KEYS = frozenset(
         "thinking",
         "generate_kwargs",
         "max_iterations",
-        "compaction",
-        "inbox",
-        "tool_groups",
-        "tool_approval",
     }
 )
+
+# The keys a spec once carried that now go through ``build_agent``: each is a live object hooking into the
+# worker's loop, so a spec that names one is told where it went rather than just that it is unknown.
+_REMOVED_SPEC_KEYS = frozenset({"compaction", "inbox", "tool_approval", "tool_groups"})
 
 
 def _check_compaction(compaction, where: str) -> None:
@@ -3067,18 +3066,6 @@ def _check_inbox(inbox, where: str) -> None:
         raise ValueError(f"{where} must implement Inbox (a reader() method), got {inbox!r}.")
 
 
-def _check_tool_approval(tool_approval, where: str) -> None:
-    """Reject a gate that is neither callable nor ``None`` at factory-call time, naming where it came from.
-
-    ``_check_compaction``'s argument again: deferred, a string gate would fail inside the child's loop as a
-    tool error the parent model is asked to recover from, and a truthy string would never be called at all.
-    """
-    if tool_approval is not None and not callable(tool_approval):
-        raise ValueError(
-            f"{where} must be a callable (name, arguments) -> bool | Denied, or None, got {tool_approval!r}."
-        )
-
-
 def _validate_subagent_config(
     max_depth: int, agent_types: Optional[dict[str, dict]], compaction=None, inbox=None
 ) -> None:
@@ -3095,9 +3082,14 @@ def _validate_subagent_config(
                 raise ValueError(f"agent_types[{type_name!r}] is missing the required 'system_message' key.")
             unknown = set(spec) - SUBAGENT_SPEC_KEYS
             if unknown:
+                hint = (
+                    " Build that agent yourself with build_agent= to set it per type."
+                    if unknown & _REMOVED_SPEC_KEYS
+                    else ""
+                )
                 raise ValueError(
                     f"agent_types[{type_name!r}] has unknown key(s): {', '.join(sorted(unknown))}. "
-                    f"A spec may carry: {', '.join(sorted(SUBAGENT_SPEC_KEYS))}."
+                    f"A spec may carry: {', '.join(sorted(SUBAGENT_SPEC_KEYS))}.{hint}"
                 )
             if "max_iterations" in spec:
                 cap = spec["max_iterations"]
@@ -3105,14 +3097,6 @@ def _validate_subagent_config(
                 # accepted as a cap of 1. A cap below 1 is a loop that makes no model call at all.
                 if isinstance(cap, bool) or not isinstance(cap, int) or cap < 1:
                     raise ValueError(f"agent_types[{type_name!r}]['max_iterations'] must be an int >= 1, got {cap!r}.")
-            if "compaction" in spec:
-                _check_compaction(spec["compaction"], f"agent_types[{type_name!r}]['compaction']")
-            if "inbox" in spec:
-                _check_inbox(spec["inbox"], f"agent_types[{type_name!r}]['inbox']")
-            if "tool_groups" in spec:
-                check_tool_groups(spec["tool_groups"], f"agent_types[{type_name!r}]['tool_groups']")
-            if "tool_approval" in spec:
-                _check_tool_approval(spec["tool_approval"], f"agent_types[{type_name!r}]['tool_approval']")
 
 
 # The spec keys that still mean something with a builder: "model" and "generate_kwargs" shape the client AIMU
@@ -3294,9 +3278,9 @@ def make_subagent_tool(
       sub-agent using ``system_message`` + ``tools``.
     * Typed (``agent_types`` given): the tool is ``spawn_subagent(agent_type, task)`` over a registry
       of named specialists (each value a dict with ``"system_message"`` and optional ``"tools"`` /
-      ``"model"`` / ``"thinking"`` / ``"generate_kwargs"`` / ``"max_iterations"`` / ``"compaction"`` /
-      ``"inbox"`` / ``"tool_groups"`` / ``"tool_approval"``, and nothing else -- an unrecognized spec key raises at factory-call time rather
-      than being ignored, since an ignored key reads exactly like an applied one); the available names
+      ``"model"`` / ``"thinking"`` / ``"generate_kwargs"`` / ``"max_iterations"``, and nothing else -- an
+      unrecognized spec key raises at factory-call time rather than being ignored, since an ignored key
+      reads exactly like an applied one); the available names
       are listed in the tool description. An
       unknown ``agent_type``, by contrast, is returned to the model as a tool result (self-correction),
       not raised: that one is the model's mistake to recover from, where a bad spec key is the
@@ -3317,22 +3301,14 @@ def make_subagent_tool(
       without being written into each spec. It must be an int >= 1, checked at factory-call time, because
       ``bool`` is an ``int`` subclass (so ``True`` would read as a cap of 1) and a cap below 1 is a loop
       that makes no model call at all.
-      ``"compaction"`` is the callable :class:`~aimu.agents.Agent` applies to every request, and it
-      is read by *membership* rather than ``.get()``: an absent key falls back to this factory's own
-      ``compaction`` (a third key with a factory tier, alongside ``"model"`` and ``"max_iterations"``),
-      while a spec naming ``"compaction": None`` turns that policy off for one specialist. Those two
-      cases are indistinguishable to ``.get()``, which is why this key does not follow the others.
-      ``"inbox"`` is an :class:`~aimu.agents.inbox.Inbox` source of mid-run messages for one
-      spawned agent, read by the same *membership* rule as ``"compaction"`` and for the same reason: a
-      spec naming ``"inbox": None`` is turning the factory's source off for this one specialist,
-      which ``.get()`` cannot tell apart from a spec that never mentioned the key.
-      ``"tool_groups"`` is a list of :class:`~aimu.tools.ToolGroup` the specialist can load on demand.
-      There is no factory tier, so a spec omitting it spawns none; each spawn builds a fresh agent, so
-      its loads are its own even when several spawns of one type run at once.
-      ``"tool_approval"`` is this specialist's own approval gate, read by the *membership* rule:
-      omitted, it inherits the factory's ``tool_approval``; ``"tool_approval": None`` turns gating off
-      for this one specialist. A nested spawn tool keeps the factory's gate, for the reason it keeps
-      the factory's ``inbox``.
+      A spec describes the worker; a hook into the worker's loop goes through ``build_agent``. The six
+      keys are plain settings read with ``.get()`` (``"tools"`` is the stated exception, being callables,
+      and the reason a spec exists). Compaction, an inbox, an approval gate, and tool groups are live
+      objects that hook into the loop, so they are not spec keys: a roster-wide one stays on this factory
+      (``compaction=``, ``inbox=``, ``tool_approval=``), and a per-type one is set by constructing the
+      agent in ``build_agent``. A spec naming one of those four raises as an unknown key, with a pointer
+      here. Without a builder a spawned worker gets no tool groups, since there is no factory-level
+      ``tool_groups``. Compaction itself is unchanged: :class:`~aimu.agents.Agent` still takes it.
 
     A spawned sub-agent that runs out of context does not raise: the ``ContextOverflowError`` becomes a
     tool result naming the *sub-agent's* window as the one that filled. Uncaught, it would reach the
@@ -3372,16 +3348,13 @@ def make_subagent_tool(
         compaction: A ``list[dict] -> list[dict]`` callable applied to every request of every spawned
             agent, so a long-running worker sends a trimmed context rather than dying in it; its own
             history stays whole. The parent's requests are untouched: this reaches the child's only. A
-            spec's own ``"compaction"`` overrides it, and ``"compaction": None`` in a spec turns it off.
+            per-type policy is built into the agent in ``build_agent``.
         inbox: An :class:`~aimu.agents.inbox.Inbox` source of mid-run messages for every
             spawned agent. Each spawn opens its own reader from it, so several spawns (or nested
-            ones) sharing one source never share a cursor. A spec's own ``"inbox"`` overrides it,
-            and ``"inbox": None`` in a spec turns it off for that one specialist. A nested spawn
-            tool (``max_depth > 1``) carries **this** factory-level source to the grandchildren it
-            builds, never the spec-level one that happened to build its parent, by the same argument
-            as ``max_iterations``: a nested tool serves the whole roster again, so it is built from
-            the factory's tier rather than from one specialist's. So ``"inbox": None`` in a spec
-            turns the source off for that one agent and not for anything it goes on to spawn.
+            ones) sharing one source never share a cursor. A per-type inbox is built into the agent in
+            ``build_agent``. A nested spawn tool (``max_depth > 1``) carries **this** factory-level source
+            to the grandchildren it builds, by the same argument as ``max_iterations``: a nested tool
+            serves the whole roster again, so it is built from the factory's tier.
         build_agent: A host-supplied ``(agent_type, client) -> Agent`` that constructs each worker, so a
             host needing a setting AIMU's spec has no key for (a subclass, a different gate per worker)
             does not wait on a new key. Called synchronously once per spawn; ``agent_type`` is ``None`` in
@@ -3466,7 +3439,6 @@ def make_subagent_tool(
         max_iter=None,
         compact=None,
         agent_inbox=None,
-        groups=None,
         agent_approval=None,
     ):
         from aimu.agents.agent import Agent
@@ -3509,7 +3481,6 @@ def make_subagent_tool(
             events=events,
             compaction=compact,
             inbox=agent_inbox,
-            tool_groups=list(groups or []),
         )
 
     if agent_types is None:
@@ -3546,17 +3517,9 @@ def make_subagent_tool(
                 thinking=spec.get("thinking"),
                 generate_kwargs=spec.get("generate_kwargs"),
                 max_iter=spec.get("max_iterations"),
-                # Membership, not ``.get()``: a spec naming ``"compaction": None`` is turning the
-                # factory's policy *off* for this one specialist, which ``.get()`` cannot distinguish
-                # from a spec that never mentioned the key.
-                compact=spec["compaction"] if "compaction" in spec else compaction,
-                # Membership, not ``.get()``, for the same reason: a spec naming ``"inbox": None``
-                # is turning the factory's source off for this one specialist.
-                agent_inbox=spec["inbox"] if "inbox" in spec else inbox,
-                groups=spec.get("tool_groups"),
-                # Membership, not ``.get()``: ``"tool_approval": None`` turns the factory's gate off for this
-                # one specialist, which ``.get()`` cannot tell from a spec that never mentioned the key.
-                agent_approval=spec["tool_approval"] if "tool_approval" in spec else tool_approval,
+                compact=compaction,
+                agent_inbox=inbox,
+                agent_approval=tool_approval,
             )
             return _dispatch(agent, agent_type, task, ctx)
 

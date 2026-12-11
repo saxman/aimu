@@ -78,12 +78,20 @@ model's `load_tools` call does.
 
 ## Give a sub-agent groups
 
-A typed spawn spec takes `"tool_groups"`; each spawn builds a fresh agent, so its loads are its own:
+A spawn spec has no `tool_groups` key, and the spawn factories have no tool-group argument, so a spawned worker
+gets none unless you build it yourself with [`build_agent`](spawn-subagents.md#build-each-worker-yourself); each
+spawn builds a fresh agent, so its loads are its own:
 
 ```python
+from aimu.aio import Agent
 from aimu.aio.tools.builtin import make_async_subagent_tool
 
-spawn = make_async_subagent_tool(model, agent_types={
-    "researcher": {"system_message": "Research the task.", "tool_groups": [web]},
-})
+
+def build_agent(agent_type, client):
+    return Agent(client, "Research the task.", name=f"subagent-{agent_type}", tool_groups=[web])
+
+
+spawn = make_async_subagent_tool(
+    model, agent_types={"researcher": {"system_message": "Research the task."}}, build_agent=build_agent
+)
 ```

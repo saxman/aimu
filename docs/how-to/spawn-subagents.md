@@ -28,7 +28,11 @@ The tool the model sees is `spawn_subagent(task: str) -> str`. Give each sub-age
 
 ## Typed sub-agents (a registry of specialists)
 
-Pass `agent_types` to switch the tool to `spawn_subagent(agent_type, task)`, mirroring Claude Code's `subagent_type` + `prompt`. Each entry is a dict with `system_message` and optional `tools` / `model` / `thinking` (see [Control thinking effort](control-thinking.md)) / `generate_kwargs` / `max_iterations` / `compaction` / `inbox` / `tool_groups` / `tool_approval`: those ten keys and no others. `generate_kwargs` is a dict assigned to the spawned client's `default_generate_kwargs`, so one specialist can run at a cold temperature while another runs at a long context window; like `thinking` and unlike `model`, an omitted `generate_kwargs` inherits nothing, since there is no factory-level generation tier to fall back to. `max_iterations` is that specialist's tool-loop cap, and it goes the other way: like `model` and unlike the two keys above, an omitted `max_iterations` falls back to the one this factory was built with, so a roster can share a default and let a single search-heavy specialist run longer. `compaction`, `inbox`, and `tool_approval` are the three keys with a factory-level tier that are read by *membership* rather than by lookup: an absent key inherits the factory's callable, source, or gate, while `"compaction": None` / `"inbox": None` / `"tool_approval": None` written into a spec turns it off for that one specialist. Those two cases are indistinguishable to a `.get()`, which is why these keys alone are read that way. `inbox` is an [`Inbox`](../reference/api/agents.md) source of mid-run messages, `aimu.agents.inbox.Inbox`; a nested spawn (`max_depth > 1`) carries the same source to a grandchild it spawns in turn, and each spawned agent still opens its own reader over it, under its own run name (`subagent-<agent_type>`), which is the argument `reader(agent)` receives: one mailbox can serve a whole roster and still be routed to one worker. `tool_groups` is a list of [tool groups](defer-tools.md) the specialist can load on demand; it has no factory tier, so an omitted key spawns none, and each spawn gets fresh load state. `tool_approval` is that specialist's own [approval gate](gate-tool-calls.md), read by membership like `inbox`: omitted, it inherits the factory's `tool_approval=`, `None` turns gating off for that one specialist, and a nested spawn tool keeps the factory's gate. The available type names are listed in the tool description, so the model knows the menu.
+Pass `agent_types` to switch the tool to `spawn_subagent(agent_type, task)`, mirroring Claude Code's `subagent_type` + `prompt`. Each entry is a dict with `system_message` and optional `tools` / `model` / `thinking` (see [Control thinking effort](control-thinking.md)) / `generate_kwargs` / `max_iterations`: those six keys and no others.
+
+**A spec describes the worker; a hook into the worker's loop goes through `build_agent`.** The six keys are plain settings, each read with `.get()`; `tools` is the stated exception (it holds callables), being the reason a spec exists. Compaction, an inbox, an approval gate, and tool groups are live objects that hook into the worker's loop, so they are not spec keys. A roster-wide one stays on the factory (`compaction=`, `inbox=`, `tool_approval=`), and a per-type one is set by [building the agent yourself](#build-each-worker-yourself). Compaction itself is unchanged: `Agent(compaction=)`, `Agent.run(compaction=)`, the factory's `compaction=`, and `aimu.context.compaction` all remain. A spec that names one of the four removed keys raises as an unknown key, with a pointer to `build_agent`. Without a builder a spawned worker gets no [tool groups](defer-tools.md), since there is no factory-level `tool_groups`.
+
+`generate_kwargs` is a dict assigned to the spawned client's `default_generate_kwargs`, so one specialist can run at a cold temperature while another runs at a long context window; like `thinking` and unlike `model`, an omitted `generate_kwargs` inherits nothing, since there is no factory-level generation tier to fall back to. `max_iterations` is that specialist's tool-loop cap, and it goes the other way: like `model` and unlike the two keys above, an omitted `max_iterations` falls back to the one this factory was built with, so a roster can share a default and let a single search-heavy specialist run longer. The factory's `inbox=` is an [`Inbox`](../reference/api/agents.md) source of mid-run messages, `aimu.agents.inbox.Inbox`; a nested spawn (`max_depth > 1`) carries the same source to a grandchild it spawns in turn, and each spawned agent opens its own reader over it, under its own run name (`subagent-<agent_type>`), which is the argument `reader(agent)` receives: one mailbox can serve a whole roster and still be routed to one worker. The factory's `tool_approval=` is the [approval gate](gate-tool-calls.md) every spawned worker inherits, and a nested spawn tool keeps it. The available type names are listed in the tool description, so the model knows the menu.
 
 ```python
 spawn = make_subagent_tool(
@@ -41,9 +45,37 @@ spawn = make_subagent_tool(
 agent = Agent(client, "Delegate to researcher then writer.", tools=[spawn], concurrent_tool_calls=True)
 ```
 
-An unknown `agent_type` is returned to the model as a tool result (so it self-corrects), not raised. Programmer errors — `max_depth < 1`, an empty `agent_types`, a type missing `system_message`, a spec carrying a key outside the eight above, a `max_iterations` that is not an int >= 1, or a `compaction` that is not callable — raise `ValueError` at `make_subagent_tool(...)` call time.
+An unknown `agent_type` is returned to the model as a tool result (so it self-corrects), not raised. Programmer errors (`max_depth < 1`, an empty `agent_types`, a type missing `system_message`, a spec carrying a key outside the six above, a `max_iterations` that is not an int >= 1, or a factory `compaction` that is not callable) raise `ValueError` at `make_subagent_tool(...)` call time.
 
 The spec key set is closed on purpose, because an ignored key reads exactly like an applied one: a misspelled `thinkng` or a hopeful `temperature` would leave the spawned agent at its default with nothing raised anywhere. Note the split in who is expected to recover: a bad *spec key* is the programmer's mistake and raises, while a bad *`agent_type`* is the model's and comes back as a tool result it can retry from.
+
+## Build each worker yourself
+
+When a worker needs something a spec has no key for (a different gate or inbox per type, tool groups, an `Agent` subclass such as `SkillAgent`), pass `build_agent`, a `(agent_type, client) -> Agent` called once per spawn. AIMU still builds the client, from the spec's `model` and `generate_kwargs`, and still runs the returned agent exactly as it runs its own worker (run ids, round-cap note, overflow handling). The full contract, including which other arguments must stay at their defaults, is in the [`make_subagent_tool` docstring](../reference/api/tools.md).
+
+```python
+ROSTER = {
+    "researcher": {"system_message": "Research the topic and cite sources."},
+    "writer": {"system_message": "Write clear, concise prose."},
+}
+
+
+def build_agent(agent_type, client):
+    spec = ROSTER[agent_type]
+    return Agent(
+        client,
+        spec["system_message"],
+        name=f"subagent-{agent_type}",
+        tools=web if agent_type == "researcher" else [],
+        tool_approval=gate if agent_type == "researcher" else None,
+        inbox=None if agent_type == "writer" else inbox,
+    )
+
+
+spawn = make_subagent_tool("anthropic:claude-sonnet-4-6", agent_types=ROSTER, build_agent=build_agent)
+```
+
+With a builder a spec may carry only `system_message`, `model`, and `generate_kwargs`, and the `system_message` only labels the tool's menu: the builder applies the persona and the tools itself, as above.
 
 ## Run them in parallel
 
@@ -170,7 +202,7 @@ Streaming a spawned sub-agent's tokens through the parent stream is intentionall
 ## See also
 
 - [Build an orchestrator](build-orchestrator.md): the static-roster counterpart
-- [Give a running agent an inbox](use-an-inbox.md): the `"inbox"` spec key in full, including
+- [Give a running agent an inbox](use-an-inbox.md): the `inbox=` argument and `build_agent` for a per-type one, including
   the `subagent-<agent_type>` name each spawned run opens its reader under
 - The `--method spawn` variant in [`examples/news-summarizer`](https://github.com/saxman/aimu/blob/main/examples/news-summarizer/news_summarizer.py)
 - [`aimu.tools.builtin.make_subagent_tool`](../reference/api/tools.md)

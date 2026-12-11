@@ -4,6 +4,15 @@
 
 ### Tools
 
+- **Breaking: the `"compaction"`, `"inbox"`, `"tool_approval"`, and `"tool_groups"` spawn spec keys are removed**
+  from `make_subagent_tool` and `make_async_subagent_tool`; `SUBAGENT_SPEC_KEYS` is now `system_message`,
+  `tools`, `model`, `thinking`, `generate_kwargs`, `max_iterations`. A spec describes the worker; a hook into the
+  worker's loop goes through `build_agent`. A roster-wide hook stays on the factory (`compaction=`, `inbox=`,
+  `tool_approval=`), and a per-type one is set by constructing the agent in `build_agent`, which is also how a
+  spawned worker gets tool groups (without a builder it gets none). A spec naming a removed key raises as an
+  unknown key, with a pointer to `build_agent`. Compaction itself is unchanged: `Agent(compaction=)`,
+  `Agent.run(compaction=)`, the factory's `compaction=`, and `aimu.context.compaction` all remain. The four were
+  live objects, three of them read by membership because a present `None` meant "off".
 - **New: `build_agent` on `make_subagent_tool` and `make_async_subagent_tool`.** A host-supplied
   `(agent_type, client) -> Agent` that constructs each spawned worker, so a host needing a setting the
   `agent_types` spec has no key for (an `Agent` subclass such as `SkillAgent`, a gate per worker) does not wait
@@ -14,6 +23,12 @@
   `"model"` and `"generate_kwargs"`; both raise at factory-call time rather than being ignored. The spec's
   `"system_message"` feeds only the tool's menu, so the builder must apply the persona itself (for example by
   closing over `agent_types[agent_type]`).
+
+### Documentation
+
+- **Async-design Decision 2 now says what parity covers.** Parity is every class and every argument; the only
+  exceptions are the async-only front-end primitives (`channels`, `Scheduler`, `RunHandle`, `SubagentObserver`),
+  which exist to feed a live front end that is itself async. `architecture.md` says the same.
 
 ## v0.46.0 (2026-12-10): approval policies that know which call they are judging
 

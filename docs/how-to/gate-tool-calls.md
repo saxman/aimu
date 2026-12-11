@@ -120,5 +120,6 @@ user confirms before the assistant writes and runs code.
 
 ## Gate each sub-agent type differently
 
-A typed spawn spec can carry its own `"tool_approval"`, so a coder can be asked about `run_command` while a
-researcher is not. Omitted, a spec inherits the factory's gate. See [Spawn sub-agents](spawn-subagents.md).
+The spawn factory's `tool_approval=` is the gate every spawned worker inherits. To ask about `run_command` for a
+coder and not for a researcher, build each worker with `build_agent` and give it its own `tool_approval=`; a spec
+has no gate key. See [Spawn sub-agents](spawn-subagents.md#build-each-worker-yourself).

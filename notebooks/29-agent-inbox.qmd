@@ -508,7 +508,7 @@ outside the run that got it, so **name your agents if you intend to route**: oth
 with runs you have a label for but cannot address.
 
 A spawn roster is where this pays off. `make_subagent_tool` takes a factory-level `inbox`, and a
-typed `agent_types` spec may carry its own:
+per-type one is set by building the worker yourself with `build_agent`:
 
 ```{python}
 from aimu.tools.builtin import make_subagent_tool
@@ -516,14 +516,24 @@ from aimu.tools.builtin import make_subagent_tool
 roster_mailbox = RoutedInbox()
 roster_mailbox.send("subagent-researcher", "Actually, check the staging log instead.")
 
-spawn = make_subagent_tool(
-    MODEL,
-    inbox=roster_mailbox,                        # every spawned agent reads this
-    agent_types={
-        "researcher": {"system_message": SYSTEM, "tools": [read_log]},
-        "writer": {"system_message": "You write one-sentence summaries. Be brief.", "inbox": None},
-    },
-)
+ROSTER = {
+    "researcher": {"system_message": SYSTEM},
+    "writer": {"system_message": "You write one-sentence summaries. Be brief."},
+}
+
+
+def build_agent(agent_type, client):
+    spec = ROSTER[agent_type]
+    return Agent(
+        client,
+        spec["system_message"],
+        name=f"subagent-{agent_type}",
+        tools=[read_log] if agent_type == "researcher" else [],
+        inbox=None if agent_type == "writer" else roster_mailbox,   # the writer reads nothing
+    )
+
+
+spawn = make_subagent_tool(MODEL, agent_types=ROSTER, build_agent=build_agent)
 
 print(spawn("researcher", "Check the prod log."))
 print("---")
@@ -532,10 +542,11 @@ print("readers opened under:", roster_mailbox.opened)
 ```
 
 ```
-The staging log shows an ERROR: "connection refused on port 5432." Would you like me to
-investigate further or take action?
+The **staging** log shows an **ERROR**:  
+`connection refused on port 5432`  
+(This typically indicates a database service issue or network blockage.)
 ---
-The staging environment is refusing connections on port 5432.
+The staging environment's PostgreSQL service is refusing connections on port 5432.
 readers opened under: ['subagent-researcher']
 ```
 
@@ -545,12 +556,9 @@ under is its own, `subagent-<agent_type>`, which is what made addressing one spe
 And each spawned run opens **its own** reader, so a caller's run and a delegate's run never share a
 cursor even when both read the same object.
 
-The `writer` opened no reader at all, which is the third thing: `inbox` and `compaction` are the
-two spec keys read by **membership** rather than by `.get()`. An absent key inherits the factory's
-source, and `"inbox": None` written into a spec turns it off for that one specialist. Those two
-cases are indistinguishable to a `.get()`, which is why these keys alone are read that way. Drop
-the `"inbox"` key from the `writer` spec and it would appear in `opened` alongside the
-researcher.
+The `writer` opened no reader at all, which is the third thing: its builder gave it `inbox=None`.
+Per-type settings beyond the six spec keys go through `build_agent`; change the `writer`'s
+`inbox=` to `roster_mailbox` and it would appear in `opened` alongside the researcher.
 
 A nested spawn (`max_depth > 1`) carries the same source to a grandchild, so one host mailbox
 reaches however deep a roster's delegation goes.

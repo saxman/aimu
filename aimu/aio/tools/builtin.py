@@ -341,9 +341,11 @@ def make_async_subagent_tool(
     isolated :class:`aimu.aio.Agent` per call and awaits its ``run``. Parallelism is free: give the
     parent :class:`aimu.aio.Agent` ``concurrent_tool_calls=True`` and multiple spawn calls in one turn
     overlap under an ``asyncio.TaskGroup``. See the sync docstring for the full contract (generic vs
-    typed mode, the per-spec ``"model"`` / ``"thinking"`` / ``"generate_kwargs"`` / ``"max_iterations"`` /
-    ``"inbox"`` / ``"tool_groups"`` / ``"tool_approval"`` keys, ``max_depth`` recursion guard, unknown-``agent_type`` handling, and the
-    ``tool_approval`` gate forwarded to every spawned sub-agent). ``build_agent`` is the same host-supplied
+    typed mode, the six per-spec keys, ``max_depth`` recursion guard, unknown-``agent_type`` handling, and
+    the ``tool_approval`` gate forwarded to every spawned sub-agent). The rule there holds here: a spec
+    describes the worker, and a hook into the worker's loop (compaction, an inbox, an approval gate, tool
+    groups) is set roster-wide by this factory's ``compaction=`` / ``inbox=`` / ``tool_approval=`` or per
+    type by constructing the agent in ``build_agent``; a spec naming one raises as an unknown key. ``build_agent`` is the same host-supplied
     builder, called synchronously with ``(agent_type, client)`` where the client is an
     :class:`~aimu.aio.AsyncBaseModelClient` and the result must be an :class:`aimu.aio.Agent` (or subclass,
     e.g. ``SkillAgent``); the sync docstring has its contract, and the returned agent goes through the same
@@ -357,8 +359,8 @@ def make_async_subagent_tool(
     concurrent dispatch). Nested spawns inherit it.
 
     ``compaction`` is the ``list[dict] -> list[dict]`` callable each spawned agent applies to every
-    request, so a long-running worker sends a trimmed context rather than dying in it; a spec's own
-    ``"compaction"`` key overrides it, and ``"compaction": None`` in a spec turns it off. When a child
+    request, so a long-running worker sends a trimmed context rather than dying in it; a per-type policy
+    is built into the agent in ``build_agent``. When a child
     runs out of context anyway, the ``ContextOverflowError`` becomes a tool result attributing the full
     window to the sub-agent rather than to the caller, which is what an uncaught one would imply.
 
@@ -372,14 +374,10 @@ def make_async_subagent_tool(
 
     ``inbox`` is the :class:`~aimu.agents.inbox.Inbox` source each spawned agent's loop drains
     for mid-run messages. Each spawn opens its own reader from it, so several concurrent spawns (or
-    nested ones) sharing one source never share a cursor. A spec's own ``"inbox"`` key overrides it,
-    and ``"inbox": None`` in a spec turns it off for that one specialist, read by the same
-    *membership* rule as ``"compaction"``. A nested spawn tool (``max_depth > 1``) carries **this**
-    factory-level source to the grandchildren it builds, never the spec-level one that happened to
-    build its parent, by the same argument as ``max_iterations``: a nested tool serves the whole
-    roster again, so it is built from the factory's tier rather than from one specialist's. So
-    ``"inbox": None`` in a spec turns the source off for that one agent and not for anything it goes
-    on to spawn. See the sync :func:`aimu.tools.builtin.make_subagent_tool`.
+    nested ones) sharing one source never share a cursor. A per-type inbox is built into the agent in
+    ``build_agent``. A nested spawn tool (``max_depth > 1``) carries **this** factory-level source to
+    the grandchildren it builds, by the same argument as ``max_iterations``: a nested tool serves the
+    whole roster again, so it is built from the factory's tier. See the sync :func:`aimu.tools.builtin.make_subagent_tool`.
     """
     from aimu.models.base import BaseModelClient
 
@@ -423,7 +421,6 @@ def make_async_subagent_tool(
         max_iter=None,
         compact=None,
         agent_inbox=None,
-        groups=None,
         agent_approval=None,
     ):
         from aimu.aio.agent import Agent
@@ -466,7 +463,6 @@ def make_async_subagent_tool(
             events=events,
             compaction=compact,
             inbox=agent_inbox,
-            tool_groups=list(groups or []),
         )
 
     async def _dispatch(agent, agent_type: Optional[str], task: str, parent_run_id: Optional[str]) -> str:
@@ -528,16 +524,9 @@ def make_async_subagent_tool(
                 thinking=spec.get("thinking"),
                 generate_kwargs=spec.get("generate_kwargs"),
                 max_iter=spec.get("max_iterations"),
-                # Membership, not `.get()`: see the sync twin. A spec naming `"compaction": None` is
-                # turning the factory's policy off, not omitting the key.
-                compact=spec["compaction"] if "compaction" in spec else compaction,
-                # Membership, not `.get()`, for the same reason: a spec naming `"inbox": None` is
-                # turning the factory's source off, not omitting the key.
-                agent_inbox=spec["inbox"] if "inbox" in spec else inbox,
-                groups=spec.get("tool_groups"),
-                # Membership, not ``.get()``: ``"tool_approval": None`` turns the factory's gate off for this
-                # one specialist, which ``.get()`` cannot tell from a spec that never mentioned the key.
-                agent_approval=spec["tool_approval"] if "tool_approval" in spec else tool_approval,
+                compact=compaction,
+                agent_inbox=inbox,
+                agent_approval=tool_approval,
             )
             return await _dispatch(agent, agent_type, task, ctx.run_id if ctx is not None else None)
 
