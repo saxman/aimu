@@ -2723,25 +2723,27 @@ def make_collection_tools(
     def list_documents(collection: str = "", prefix: str = "") -> str:
         """List document paths by collection.
 
-        With no collection, names every held collection, whether it is writable or read-only, and what it
-        holds where that is described, then lists each one's paths. Collections are folders the user adds files to directly, so call this
-        before concluding a document does not exist. Files found unreadable are listed with why. A large
-        collection is listed in part, with its folders and their sizes: narrow to one with prefix.
+        Opens by naming each listed collection, whether it is writable or read-only, and what it holds where
+        that is described, then lists its paths. Collections are folders the user adds files to directly, so
+        call this before concluding a document does not exist. Files found unreadable are listed with why. A
+        large collection is listed in part, with its folders and their sizes: narrow to one with prefix.
 
         Args:
             collection: List only this collection. Omit to list them all.
             prefix: Only list paths starting with this, e.g. "/Papers/".
         """
         held = snapshot()
+        described = dict(current_descriptions())
         if collection:
             resolved = resolve(collection, held)
             if isinstance(resolved, str):
                 return resolved
             listed = [resolved]
-            sections = []
+            # Narrowed listings carry the access label too: the truncation note below sends a model here, and
+            # one that never sees the overview otherwise guesses a collection's access from its name.
+            sections = ["Collection:\n" + overview_line(resolved[0], described)]
         else:
             listed = list(held.items())
-            described = dict(current_descriptions())
             sections = ["Collections:\n" + "\n".join(overview_line(name, described) for name in held)]
         advise_export = False
         for name, store in listed:

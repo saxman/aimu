@@ -569,8 +569,22 @@ def test_list_documents_describes_each_collection_it_was_given_a_description_for
         "- personal (read-only): Research notes.",
         "- work (writable)",
     ]
-    # A listing narrowed to one collection has no overview to describe.
-    assert "Research notes." not in tools["list_documents"](collection="personal")
+
+
+def test_a_listing_narrowed_to_one_collection_states_its_access():
+    """The truncation note steers a model to list_documents(collection=...), so that listing must carry the
+    access label too: without it, a model narrowing to a read-only collection was left to guess, and guessed
+    writable (notebook 31, issue #31)."""
+    tools = _collection_tools(_two_collections(), writable=["work"], descriptions={"personal": "Research notes."})
+
+    personal = tools["list_documents"](collection="personal").split("\n\n")
+    work = tools["list_documents"](collection="work").split("\n\n")
+
+    assert personal[0].splitlines() == ["Collection:", "- personal (read-only): Research notes."]
+    assert personal[1].startswith("personal:\n")
+    assert work[0].splitlines() == ["Collection:", "- work (writable)"]
+    # Only the named collection is described; the others are left to the unnarrowed overview.
+    assert "work" not in tools["list_documents"](collection="personal")
 
 
 def test_descriptions_must_name_held_collections():

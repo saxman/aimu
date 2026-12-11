@@ -260,9 +260,9 @@ from run to run, which is why the tools below are built so the dangerous outcome
 than hoped against.
 
 The model decides which collection a call is about, and the access label for each one ("read-only"
-or "writable") is how it knows what it may write. That label is not in every tool result. It is in
-the overview `list_documents` returns when called with *no* collection; naming a collection returns
-that collection's paths alone:
+or "writable") is how it knows what it may write. That label comes from `list_documents`: called with
+no collection it opens with an overview of every collection, and naming one opens with that
+collection's own line from the same overview:
 
 ```{python}
 #| label: overview-vs-one
@@ -285,15 +285,21 @@ handbook:
 notes:
 - /carryover.md
 -----
+Collection:
+- handbook (read-only): Company policies: vacation, expenses, security. Reference only.
+
 handbook:
 - /expenses.md
 - /security.md
 - /vacation.md
 ```
 
-So an agent that never calls `list_documents()` bare has to guess each collection's access from
-names and descriptions, and a small model does guess. The next runs give the agent a system prompt
-whose first instruction is to read that overview. The note is removed first so each run starts
+The narrowed listing carries the label because a model is sent there: a collection too large to list
+in full ends with a note saying to call `list_documents` again with that collection and a prefix.
+That call used to return paths alone, and `qwen3:8b`, having narrowed to a read-only
+collection, called it writable. Search and read results still carry no label, so an agent that
+never lists has to guess each collection's access from names and descriptions, and a small model
+does guess. The next runs give the agent a system prompt whose first instruction is to read the overview. The note is removed first so each run starts
 from the same folder:
 
 ```{python}

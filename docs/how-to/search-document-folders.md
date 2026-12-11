@@ -149,7 +149,8 @@ agent.tools += make_collection_tools(stores, writable=["work"], descriptions={"w
 It returns `list_documents`, `read_document`, and `search_documents`, plus `save_document` and `edit_document`
 only for the collections named in `writable`, so an agent given read-only folders holds no tool that writes.
 `descriptions` puts what each collection holds beside its name in `list_documents`' overview, which is where the
-model chooses a collection. Its
+model chooses a collection. A listing narrowed with `collection=` opens with that collection's own overview line,
+so the model sees its access either way. Its
 search ends with a note when an index is still building or has a problem (a file that failed to index is a
 problem, not progress, so it never reads as indexing still to finish), so an incomplete search does not read as
 one that found nothing; a collection whose search fails is skipped and named in a note while the others' results

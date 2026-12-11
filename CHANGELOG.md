@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Tools
+
+- **`list_documents(collection=X)` from `make_collection_tools` now states X's access.** A listing narrowed to one
+  collection opens with that collection's overview line under `Collection:` (`- notes (writable): <description>`),
+  the same line the unnarrowed overview gives it. Before, only `list_documents()` with no collection said which
+  collections were read-only, though the tool's own truncation note points a model at the narrowed call, and a
+  model that never saw the overview guessed a collection's access from its name (in notebook 31, `qwen3:8b` called
+  a read-only collection writable). Writes were never affected: the write tools refuse a read-only collection by
+  name. (#31)
+
 ## v0.47.0 (2026-12-11): a spawn tool the host builds workers for, and a smaller spawn spec
 
 ### Tools
