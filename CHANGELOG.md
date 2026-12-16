@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.48.0 (2026-12-15): a spawn timeout, collection access in a narrowed listing, and `~` in the fs tools
 
 ### Tools
 
