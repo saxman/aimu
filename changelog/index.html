@@ -3285,15 +3285,15 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#unreleased" class="md-nav__link">
+  <a href="#v0480-2026-12-15-a-spawn-timeout-collection-access-in-a-narrowed-listing-and-in-the-fs-tools" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Unreleased
+        v0.48.0 (2026-12-15): a spawn timeout, collection access in a narrowed listing, and ~ in the fs tools
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Unreleased">
+    <nav class="md-nav" aria-label="v0.48.0 (2026-12-15): a spawn timeout, collection access in a narrowed listing, and ~ in the fs tools">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -6140,15 +6140,15 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#unreleased" class="md-nav__link">
+  <a href="#v0480-2026-12-15-a-spawn-timeout-collection-access-in-a-narrowed-listing-and-in-the-fs-tools" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Unreleased
+        v0.48.0 (2026-12-15): a spawn timeout, collection access in a narrowed listing, and ~ in the fs tools
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Unreleased">
+    <nav class="md-nav" aria-label="v0.48.0 (2026-12-15): a spawn timeout, collection access in a narrowed listing, and ~ in the fs tools">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -8960,9 +8960,15 @@ not this stub.
 -->
 
 <h1 id="changelog">Changelog<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
-<h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
+<h2 id="v0480-2026-12-15-a-spawn-timeout-collection-access-in-a-narrowed-listing-and-in-the-fs-tools">v0.48.0 (2026-12-15): a spawn timeout, collection access in a narrowed listing, and <code>~</code> in the fs tools<a class="headerlink" href="#v0480-2026-12-15-a-spawn-timeout-collection-access-in-a-narrowed-listing-and-in-the-fs-tools" title="Permanent link">&para;</a></h2>
 <h3 id="tools">Tools<a class="headerlink" href="#tools" title="Permanent link">&para;</a></h3>
 <ul>
+<li><strong><code>make_subagent_tool</code> and <code>make_async_subagent_tool</code> take a <code>timeout</code></strong> (seconds), passed as <code>timeout</code> to every
+  client a spawn builds. A spawn builds its own client, so a host's timeout never reached a worker, and on Ollama,
+  whose client has no default timeout, a stalled server held the spawn and the parent's turn indefinitely. <code>None</code>
+  (the default) keeps each provider's own default. It applies with <code>build_agent</code> (the client the builder receives
+  carries it), a nested spawn tool keeps it, and an in-process client (HuggingFace, LlamaCpp) is never given one. A
+  value that is not a positive number raises <code>ValueError</code> at factory-call time.</li>
 <li><strong><code>list_documents(collection=X)</code> from <code>make_collection_tools</code> now states X's access.</strong> A listing narrowed to one
   collection opens with that collection's overview line under <code>Collection:</code> (<code>- notes (writable): &lt;description&gt;</code>),
   the same line the unnarrowed overview gives it. Before, only <code>list_documents()</code> with no collection said which
