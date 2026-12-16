@@ -3091,11 +3091,14 @@ def _check_inbox(inbox, where: str) -> None:
 
 
 def _validate_subagent_config(
-    max_depth: int, agent_types: Optional[dict[str, dict]], compaction=None, inbox=None
+    max_depth: int, agent_types: Optional[dict[str, dict]], compaction=None, inbox=None, timeout=None
 ) -> None:
     """Raise ``ValueError`` for programmer errors at factory-call time (failures apparent)."""
     if max_depth < 1:
         raise ValueError(f"max_depth must be >= 1 (got {max_depth}).")
+    # `bool` first, because it is an int subclass: `timeout=True` would otherwise be a one-second timeout.
+    if timeout is not None and (isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0):
+        raise ValueError(f"timeout must be a positive number of seconds, or None (got {timeout!r}).")
     _check_compaction(compaction, "compaction")
     _check_inbox(inbox, "inbox")
     if agent_types is not None:
@@ -3121,6 +3124,41 @@ def _validate_subagent_config(
                 # accepted as a cap of 1. A cap below 1 is a loop that makes no model call at all.
                 if isinstance(cap, bool) or not isinstance(cap, int) or cap < 1:
                     raise ValueError(f"agent_types[{type_name!r}]['max_iterations'] must be an int >= 1, got {cap!r}.")
+
+
+def _is_in_process_model(model) -> bool:
+    """True for HuggingFace / LlamaCpp enum members, which load weights in-process rather than make requests."""
+    try:
+        from aimu.models.providers.hf.text import HuggingFaceModel
+
+        if isinstance(model, HuggingFaceModel):
+            return True
+    except ImportError:
+        pass
+    try:
+        from aimu.models.providers.llamacpp import LlamaCppModel
+
+        if isinstance(model, LlamaCppModel):
+            return True
+    except ImportError:
+        pass
+    return False
+
+
+def _spawn_timeout_kwargs(model, timeout: Optional[float]) -> dict:
+    """The ``timeout`` constructor kwarg for one spawned client, or nothing.
+
+    Nothing when unset, so the provider's own default stands, and nothing for an in-process provider, which
+    makes no request to time out and whose constructor takes no ``timeout``. A string is resolved only to
+    answer that question; the client is still built from the string, for the endpoint reason
+    ``aimu.aio.tools.builtin._fresh_async_subagent_client`` gives.
+    """
+    if timeout is None:
+        return {}
+    from aimu.models.model_client import resolve_model
+
+    resolved = resolve_model(model).model if isinstance(model, str) else model
+    return {} if _is_in_process_model(resolved) else {"timeout": timeout}
 
 
 # The spec keys that still mean something with a builder: "model" and "generate_kwargs" shape the client AIMU
@@ -3291,6 +3329,7 @@ def make_subagent_tool(
     compaction: Optional[Callable[[list[dict]], list[dict]]] = None,
     inbox: Optional[Inbox] = None,
     build_agent: Optional[Callable[[Optional[str], BaseModelClient], Agent]] = None,
+    timeout: Optional[float] = None,
 ) -> Callable:
     """Build a ``spawn_subagent`` tool that delegates subtasks to fresh, isolated sub-agents.
 
@@ -3392,6 +3431,12 @@ def make_subagent_tool(
             ``build_agent``. A nested spawn tool (``max_depth > 1``) carries **this** factory-level source
             to the grandchildren it builds, by the same argument as ``max_iterations``: a nested tool
             serves the whole roster again, so it is built from the factory's tier.
+        timeout: The request timeout, in seconds, of every client a spawn builds, passed to the provider's
+            constructor as ``timeout``. ``None`` (default) leaves each provider's own default, which for Ollama
+            is no timeout, so a stalled server holds the spawn, and with it the parent's turn, indefinitely.
+            Withheld from in-process providers (HuggingFace, LlamaCpp), which make no request to time out.
+            A client shape rather than an agent setting, so it applies with ``build_agent`` too (the client
+            the builder receives carries it), and a nested spawn tool carries it like ``max_iterations``.
         build_agent: A host-supplied ``(agent_type, client) -> Agent`` that constructs each worker, so a
             host needing a setting AIMU's spec has no key for (a subclass, a different gate per worker)
             does not wait on a new key. Called synchronously once per spawn; ``agent_type`` is ``None`` in
@@ -3431,7 +3476,7 @@ def make_subagent_tool(
     """
     from aimu.models.base import BaseModelClient
 
-    _validate_subagent_config(max_depth, agent_types, compaction, inbox)
+    _validate_subagent_config(max_depth, agent_types, compaction, inbox, timeout)
     _check_builder_config(
         build_agent,
         agent_types,
@@ -3452,7 +3497,8 @@ def make_subagent_tool(
     def _build_client(model_override=None, generate_kwargs=None):
         from aimu.models.model_client import ModelClient
 
-        client = ModelClient(model_override if model_override is not None else default_model)
+        chosen = model_override if model_override is not None else default_model
+        client = ModelClient(chosen, **_spawn_timeout_kwargs(chosen, timeout))
         if generate_kwargs:
             # Copied, not aliased: the spec's dict is reused by every spawn of this agent_type, and a
             # client that later mutates its own defaults would otherwise edit the roster.
@@ -3513,6 +3559,7 @@ def make_subagent_tool(
                     events=events,
                     compaction=compaction,
                     inbox=inbox,
+                    timeout=timeout,
                 )
             )
         return Agent(

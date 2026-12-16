@@ -15,6 +15,7 @@ import pytest
 # recording fake; importing it fresh inside a test would just re-fetch the fake.
 from aimu.agents.agent import Agent as _RealAgent
 from aimu.models import ContextOverflowError, ModelNotInstalledError
+from aimu.tools import builtin
 from aimu.tools.builtin import make_subagent_tool
 from aimu.tools.context import ToolContext
 
@@ -24,8 +25,9 @@ class _RecordingModelClient:
 
     instances: list = []
 
-    def __init__(self, model):
+    def __init__(self, model, **kwargs):
         self.model = model
+        self.kwargs = kwargs
         self.messages: list = []
         # Mirrors a real client, whose default_generate_kwargs starts empty, so a test can assert that
         # a spec omitting the key leaves it untouched rather than that the attribute is missing.
@@ -945,3 +947,53 @@ def test_build_agent_refuses_construction_arguments_it_would_ignore():
 def test_a_non_callable_build_agent_raises_at_factory_call_time():
     with pytest.raises(ValueError, match="build_agent must be a callable"):
         make_subagent_tool(MODEL, build_agent="yes")
+
+
+# ---------------------------------------------------------------------------
+# timeout
+# ---------------------------------------------------------------------------
+
+
+def test_a_spawned_client_gets_no_timeout_unless_one_is_given():
+    """Unset leaves the provider's own default, rather than AIMU choosing one."""
+    make_subagent_tool(MODEL)("task")
+    assert _RecordingModelClient.instances[-1].kwargs == {}
+
+
+def test_a_spawned_client_is_built_with_the_factory_timeout():
+    make_subagent_tool(MODEL, timeout=42.0)("task")
+    assert _RecordingModelClient.instances[-1].kwargs == {"timeout": 42.0}
+
+
+def test_a_per_type_model_override_still_gets_the_timeout():
+    types = {"worker": {"system_message": "Work.", "model": "ollama:qwen3.5:9b"}}
+    make_subagent_tool(MODEL, agent_types=types, timeout=42.0)("worker", "task")
+    assert _RecordingModelClient.instances[-1].kwargs == {"timeout": 42.0}
+
+
+def test_the_client_a_builder_receives_carries_the_timeout():
+    """A client shape, not an agent setting, so builder mode does not refuse it."""
+    calls = []
+    make_subagent_tool(MODEL, build_agent=_builder(calls), timeout=42.0)("task")
+    assert calls[0][1].kwargs == {"timeout": 42.0}
+
+
+def test_a_nested_spawn_tool_carries_the_factory_timeout():
+    spawn = make_subagent_tool(MODEL, max_depth=2, timeout=42.0)
+    spawn("task")
+    nested = [t for t in _RecordingAgent.instances[-1].tools if getattr(t, "__name__", "") == "spawn_subagent"]
+    nested[0]("deeper task")
+    assert [client.kwargs for client in _RecordingModelClient.instances] == [{"timeout": 42.0}] * 2
+
+
+def test_an_in_process_client_is_never_given_a_timeout(monkeypatch):
+    """HuggingFace and LlamaCpp make no request to time out, and their constructors take no ``timeout``."""
+    monkeypatch.setattr(builtin, "_is_in_process_model", lambda model: True)
+    make_subagent_tool(MODEL, timeout=42.0)("task")
+    assert _RecordingModelClient.instances[-1].kwargs == {}
+
+
+@pytest.mark.parametrize("timeout", [0, -1, True, "600"])
+def test_a_timeout_that_is_not_a_positive_number_raises_at_factory_call_time(timeout):
+    with pytest.raises(ValueError, match="timeout must be a positive number"):
+        make_subagent_tool(MODEL, timeout=timeout)

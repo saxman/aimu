@@ -1443,7 +1443,9 @@ async def test_a_real_spawn_reports_a_child_run_parented_to_the_parent(monkeypat
     from aimu.aio.tools.builtin import make_async_subagent_tool
     from aimu.events import RunStarted
 
-    monkeypatch.setattr(aio_builtin, "_fresh_async_subagent_client", lambda model: MockAsyncModelClient(["child done"]))
+    monkeypatch.setattr(
+        aio_builtin, "_fresh_async_subagent_client", lambda model, timeout=None: MockAsyncModelClient(["child done"])
+    )
     seen = []
     spawn = make_async_subagent_tool("anthropic:claude-sonnet-4-6", system_message="Help.", events=seen.append)
     parent = Agent(

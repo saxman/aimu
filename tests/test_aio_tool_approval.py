@@ -190,7 +190,7 @@ async def test_async_subagent_factory_deny_gate_prevents_child_tool_execution(mo
     monkeypatch.setattr(
         _aio_builtin,
         "_fresh_async_subagent_client",
-        lambda model: MockAsyncModelClient(["tool", "done"]),
+        lambda model, timeout=None: MockAsyncModelClient(["tool", "done"]),
     )
 
     from aimu.aio.tools.builtin import make_async_subagent_tool

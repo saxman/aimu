@@ -4,6 +4,12 @@
 
 ### Tools
 
+- **`make_subagent_tool` and `make_async_subagent_tool` take a `timeout`** (seconds), passed as `timeout` to every
+  client a spawn builds. A spawn builds its own client, so a host's timeout never reached a worker, and on Ollama,
+  whose client has no default timeout, a stalled server held the spawn and the parent's turn indefinitely. `None`
+  (the default) keeps each provider's own default. It applies with `build_agent` (the client the builder receives
+  carries it), a nested spawn tool keeps it, and an in-process client (HuggingFace, LlamaCpp) is never given one. A
+  value that is not a positive number raises `ValueError` at factory-call time.
 - **`list_documents(collection=X)` from `make_collection_tools` now states X's access.** A listing narrowed to one
   collection opens with that collection's overview line under `Collection:` (`- notes (writable): <description>`),
   the same line the unnarrowed overview gives it. Before, only `list_documents()` with no collection said which

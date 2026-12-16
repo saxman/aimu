@@ -44,6 +44,7 @@ from aimu.tools.builtin import _reference_image_path, _require_reference_support
 from aimu.tools.builtin import (
     _check_built_agent,
     _check_builder_config,
+    _is_in_process_model,
     _RunEndingWatch,
     _subagent_docstring,
     _subagent_missing_model_result,
@@ -274,26 +275,7 @@ def make_async_image_tool(client, *, preview_every: Optional[int] = None):
 image = [generate_image]
 
 
-def _is_in_process_model(model) -> bool:
-    """True for HuggingFace / LlamaCpp enum members (which the aio surface must wrap, not construct)."""
-    try:
-        from aimu.models.providers.hf.text import HuggingFaceModel
-
-        if isinstance(model, HuggingFaceModel):
-            return True
-    except ImportError:
-        pass
-    try:
-        from aimu.models.providers.llamacpp import LlamaCppModel
-
-        if isinstance(model, LlamaCppModel):
-            return True
-    except ImportError:
-        pass
-    return False
-
-
-def _fresh_async_subagent_client(model):
+def _fresh_async_subagent_client(model, timeout: Optional[float] = None):
     """Build a fresh isolated :class:`AsyncModelClient` for one spawn.
 
     Cloud/Ollama models are constructed directly. In-process providers (HuggingFace, LlamaCpp) can't
@@ -305,6 +287,8 @@ def _fresh_async_subagent_client(model):
     ``@base_url`` and ``;flags`` that no resolved enum can hold, so resolving *for* the constructor
     would drop the endpoint and run the sub-agent against the provider default while its parent
     talked to the override. The sync twin hands its string to ``ModelClient`` for the same reason.
+
+    ``timeout`` reaches only the constructed branch: an in-process client makes no request to time out.
     """
     from aimu.aio._model_client import AsyncModelClient
     from aimu.models.model_client import resolve_model
@@ -314,7 +298,8 @@ def _fresh_async_subagent_client(model):
         import aimu
 
         return AsyncModelClient(aimu.client(resolved))
-    return AsyncModelClient(model if isinstance(model, str) else resolved)
+    timeout_kwargs = {} if timeout is None else {"timeout": timeout}
+    return AsyncModelClient(model if isinstance(model, str) else resolved, **timeout_kwargs)
 
 
 def make_async_subagent_tool(
@@ -334,6 +319,7 @@ def make_async_subagent_tool(
     compaction: Optional[Callable[[list[dict]], list[dict]]] = None,
     inbox: Optional[Inbox] = None,
     build_agent: Optional[Callable[[Optional[str], AsyncBaseModelClient], Agent]] = None,
+    timeout: Optional[float] = None,
 ) -> Callable:
     """Async twin of :func:`aimu.tools.builtin.make_subagent_tool`.
 
@@ -356,6 +342,10 @@ def make_async_subagent_tool(
 
     In-process providers (HuggingFace, LlamaCpp) are wrapped per spawn via a fresh sync client (the aio
     surface can't construct them from an enum); the process weight cache prevents reloading weights.
+
+    ``timeout`` is the request timeout of every client a spawn builds, ``None`` leaving each provider's
+    default (none at all, on Ollama); see the sync docstring. It applies with ``build_agent`` too, and is
+    withheld from an in-process client.
 
     Passing ``observer`` (a :class:`SubagentObserver`) switches each spawn to a streamed child run and
     reports it as it happens, without making this a streaming tool (which would disable the parent's
@@ -385,7 +375,7 @@ def make_async_subagent_tool(
     """
     from aimu.models.base import BaseModelClient
 
-    _validate_subagent_config(max_depth, agent_types, compaction, inbox)
+    _validate_subagent_config(max_depth, agent_types, compaction, inbox, timeout)
     _check_builder_config(
         build_agent,
         agent_types,
@@ -402,7 +392,7 @@ def make_async_subagent_tool(
     default_model = model.model if isinstance(model, BaseModelClient) else model
 
     def _build_client(model_override=None, generate_kwargs=None):
-        client = _fresh_async_subagent_client(model_override if model_override is not None else default_model)
+        client = _fresh_async_subagent_client(model_override if model_override is not None else default_model, timeout)
         if generate_kwargs:
             # Copied, not aliased: see the sync twin.
             client.default_generate_kwargs = dict(generate_kwargs)
@@ -449,6 +439,7 @@ def make_async_subagent_tool(
                     events=events,
                     compaction=compaction,
                     inbox=inbox,
+                    timeout=timeout,
                 )
             )
         return Agent(

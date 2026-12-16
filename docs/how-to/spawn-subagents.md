@@ -45,7 +45,7 @@ spawn = make_subagent_tool(
 agent = Agent(client, "Delegate to researcher then writer.", tools=[spawn], concurrent_tool_calls=True)
 ```
 
-An unknown `agent_type` is returned to the model as a tool result (so it self-corrects), not raised. Programmer errors (`max_depth < 1`, an empty `agent_types`, a type missing `system_message`, a spec carrying a key outside the six above, a `max_iterations` that is not an int >= 1, a factory `compaction` that is not callable, an `inbox=` that is not an `Inbox`, or a `build_agent` that is not callable or comes with arguments it would ignore) raise `ValueError` at `make_subagent_tool(...)` call time.
+An unknown `agent_type` is returned to the model as a tool result (so it self-corrects), not raised. Programmer errors (`max_depth < 1`, an empty `agent_types`, a type missing `system_message`, a spec carrying a key outside the six above, a `max_iterations` that is not an int >= 1, a factory `compaction` that is not callable, an `inbox=` that is not an `Inbox`, a `timeout` that is not a positive number, or a `build_agent` that is not callable or comes with arguments it would ignore) raise `ValueError` at `make_subagent_tool(...)` call time.
 
 The spec key set is closed on purpose, because an ignored key reads exactly like an applied one: a misspelled `thinkng` or a hopeful `temperature` would leave the spawned agent at its default with nothing raised anywhere. Note the split in who is expected to recover: a bad *spec key* is the programmer's mistake and raises, while a bad *`agent_type`* is the model's and comes back as a tool result it can retry from.
 
@@ -139,6 +139,16 @@ spawn = make_subagent_tool(model, max_depth=2)   # sub-agents may spawn one more
 `max_depth` cannot be combined with `build_agent`, since AIMU does not construct the agent that would carry the nested tool. To nest with a builder, give the agent you build its own spawn tool. A tool you build yourself inherits neither `observer=` nor `events=`, so pass them explicitly.
 
 The nested tool is rebuilt with a decremented depth, so recursion always terminates.
+
+## Bound a stalled request with `timeout`
+
+A spawn builds its own client, so a timeout set on the parent's client does not reach the worker. Pass the factory's `timeout` (seconds) and every client a spawn builds gets it as the provider's `timeout`:
+
+```python
+spawn = make_subagent_tool(model, timeout=600)
+```
+
+`None`, the default, leaves each provider's own: 600 seconds for the OpenAI and Anthropic SDKs (and the OpenAI-compatible servers and Gemini, which use the OpenAI SDK), and **no timeout at all for Ollama**, where a stalled server holds the spawn, and the parent's turn with it, indefinitely. The timeout is applied to each read, so on a streamed run it bounds a silence, not the whole answer; size it for a local model's cold start and a long prompt's prefill. It applies with `build_agent` too (the client the builder receives carries it), a nested spawn tool keeps it, and an in-process client (HuggingFace, LlamaCpp) is never given one, since it makes no request to time out.
 
 ## Gate a sub-agent's tools
 

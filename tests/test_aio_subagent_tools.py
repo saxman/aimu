@@ -89,8 +89,10 @@ class _RecordingAsyncAgent:
         self.exit = time.perf_counter()
 
 
-def _fake_fresh_client(model):
-    return _FakeAsyncClient(model)
+def _fake_fresh_client(model, timeout=None):
+    client = _FakeAsyncClient(model)
+    client.timeout = timeout
+    return client
 
 
 @pytest.fixture(autouse=True)
@@ -620,7 +622,7 @@ async def test_spawn_forwards_events_to_the_child_agents_sink(monkeypatch):
     monkeypatch.setattr("aimu.aio.agent.Agent", _RealAsyncAgent)
     monkeypatch.setattr(
         "aimu.aio.tools.builtin._fresh_async_subagent_client",
-        lambda model: MockAsyncModelClient(["done"]),
+        lambda model, timeout=None: MockAsyncModelClient(["done"]),
     )
 
     seen = []
@@ -842,7 +844,7 @@ async def test_a_spawned_worker_opens_its_reader_under_its_own_label(monkeypatch
     monkeypatch.setattr("aimu.aio.agent.Agent", _RealAsyncAgent)
     monkeypatch.setattr(
         "aimu.aio.tools.builtin._fresh_async_subagent_client",
-        lambda model: MockAsyncModelClient(["done"]),
+        lambda model, timeout=None: MockAsyncModelClient(["done"]),
     )
 
     inbox = RecordingInbox()
@@ -875,7 +877,7 @@ async def test_a_nested_spawn_opens_under_the_grandchilds_label_not_its_parents(
     ]
     spawned = 0
 
-    def client_factory(model):
+    def client_factory(model, timeout=None):
         nonlocal spawned
         script = scripts[spawned] if spawned < len(scripts) else ["done"]
         spawned += 1
@@ -992,7 +994,7 @@ def _real_async_child(monkeypatch, responses):
 
     monkeypatch.setattr("aimu.aio.agent.Agent", _RealAsyncAgent)
     monkeypatch.setattr(
-        "aimu.aio.tools.builtin._fresh_async_subagent_client", lambda m: MockAsyncModelClient(responses)
+        "aimu.aio.tools.builtin._fresh_async_subagent_client", lambda m, timeout=None: MockAsyncModelClient(responses)
     )
 
 
@@ -1046,7 +1048,7 @@ async def test_a_capped_grandchild_is_reported_to_its_parent_not_past_it(monkeyp
     grandchild = MockAsyncModelClient(["tool", "tool", "partial answer"])
     clients = iter([child, grandchild])
     monkeypatch.setattr("aimu.aio.agent.Agent", _RealAsyncAgent)
-    monkeypatch.setattr("aimu.aio.tools.builtin._fresh_async_subagent_client", lambda m: next(clients))
+    monkeypatch.setattr("aimu.aio.tools.builtin._fresh_async_subagent_client", lambda m, timeout=None: next(clients))
 
     spawn = make_async_subagent_tool(
         MODEL, agent_types={"worker": {"system_message": "w", "max_iterations": 2}}, max_depth=2
@@ -1214,3 +1216,65 @@ async def test_build_agent_spawn_is_reported_to_the_observer():
     assert await spawn("researcher", "find X") == "the answer"
     assert observer.events[0][0] == "spawned"
     assert observer.events[-1][0] == "finished"
+
+
+# ---------------------------------------------------------------------------
+# timeout
+# ---------------------------------------------------------------------------
+
+
+async def test_a_spawned_async_client_is_built_with_the_factory_timeout():
+    spawn = make_async_subagent_tool(MODEL, timeout=42.0)
+    await spawn("task")
+    assert _FakeAsyncClient.instances[-1].timeout == 42.0
+
+
+async def test_the_async_client_a_builder_receives_carries_the_timeout():
+    seen = []
+
+    def build(agent_type, client):
+        seen.append(client)
+        return _RecordingAsyncAgent(client, name="subagent-worker")
+
+    await make_async_subagent_tool(MODEL, build_agent=build, timeout=42.0)("task")
+    assert seen[0].timeout == 42.0
+
+
+async def test_a_nested_async_spawn_tool_carries_the_factory_timeout():
+    spawn = make_async_subagent_tool(MODEL, max_depth=2, timeout=42.0)
+    await spawn("task")
+    nested = [t for t in _RecordingAsyncAgent.instances[-1].tools if getattr(t, "__name__", "") == "spawn_subagent"]
+    await nested[0]("deeper task")
+    assert [client.timeout for client in _FakeAsyncClient.instances] == [42.0, 42.0]
+
+
+def test_fresh_client_passes_the_timeout_only_when_given(monkeypatch):
+    seen = []
+    monkeypatch.setattr(_aio_builtin, "_is_in_process_model", lambda m: False)
+    monkeypatch.setattr("aimu.aio._model_client.AsyncModelClient", lambda m, **kwargs: seen.append(kwargs))
+    _REAL_FRESH_CLIENT("ollama:qwen3.5:9b")
+    _REAL_FRESH_CLIENT("ollama:qwen3.5:9b", 42.0)
+    assert seen == [{}, {"timeout": 42.0}]
+
+
+def test_fresh_client_withholds_the_timeout_from_an_in_process_model(monkeypatch):
+    import aimu
+
+    seen = []
+    monkeypatch.setattr(_aio_builtin, "_is_in_process_model", lambda m: True)
+    monkeypatch.setattr(aimu, "client", lambda m, **kwargs: seen.append(kwargs))
+    monkeypatch.setattr("aimu.aio._model_client.AsyncModelClient", lambda c, **kwargs: seen.append(kwargs))
+    _REAL_FRESH_CLIENT(object(), 42.0)
+    assert seen == [{}, {}]
+
+
+def test_fresh_client_builds_a_real_client_with_the_timeout():
+    """End to end: the value reaches the httpx client the spawned agent's requests go through."""
+    client = _REAL_FRESH_CLIENT("ollama:qwen3.5:9b@http://example.local:11434", 42.0)
+    assert client._client._client._client.timeout.read == 42.0
+
+
+@pytest.mark.parametrize("timeout", [0, True])
+def test_an_async_timeout_that_is_not_a_positive_number_raises(timeout):
+    with pytest.raises(ValueError, match="timeout must be a positive number"):
+        make_async_subagent_tool(MODEL, timeout=timeout)
