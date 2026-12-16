@@ -726,6 +726,14 @@ def test_cwd_defaults_to_the_process_working_directory(tmp_path, monkeypatch):
     assert "marker.txt" in builtin.run_command("ls")
 
 
+def test_cwd_expands_a_leading_tilde(tmp_path, monkeypatch):
+    """`cwd` never reaches a shell, so a `~` in it is expanded by the tool, not by `sh`."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    (tmp_path / "proj").mkdir()
+    (tmp_path / "proj" / "marker.txt").write_text("here")
+    assert "marker.txt" in builtin.run_command("ls", cwd="~/proj")
+
+
 def test_a_nonexistent_cwd_returns_a_message_naming_the_path():
     """Popen raises FileNotFoundError for a missing cwd, and a model passing a path that
     does not exist is a routine mistake rather than a program fault: it should be told,

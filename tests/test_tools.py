@@ -936,6 +936,70 @@ def test_edit_file_missing_path(tmp_path):
 
 
 # ---------------------------------------------------------------------------
+# Home-relative paths: a leading ~ is the home directory, not a folder named "~"
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    """A temporary home directory, so `~` resolves somewhere the test owns."""
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    # A cwd that is not the home, so a path read as a relative "~" lands somewhere else.
+    cwd = tmp_path / "cwd"
+    cwd.mkdir()
+    monkeypatch.chdir(cwd)
+    return home
+
+
+def test_list_directory_expands_a_leading_tilde(home):
+    (home / "notes.md").write_text("x")
+    assert builtin.list_directory("~") == "notes.md"
+
+
+def test_read_file_expands_a_leading_tilde(home):
+    (home / "notes.md").write_text("hello")
+    assert builtin.read_file("~/notes.md") == "hello"
+
+
+def test_write_file_writes_under_the_home_directory_not_a_folder_named_tilde(home):
+    # Before expansion this created ./~/notes.md and reported "Created ~/notes.md", which read
+    # as success at the home path.
+    result = builtin.write_file("~/notes.md", "hello")
+
+    assert (home / "notes.md").read_text() == "hello"
+    assert not Path("~").exists()
+    assert str(home / "notes.md") in result
+
+
+def test_edit_file_expands_a_leading_tilde(home):
+    (home / "config.py").write_text("PORT = 8080\n")
+
+    result = builtin.edit_file("~/config.py", "8080", "9090")
+
+    assert (home / "config.py").read_text() == "PORT = 9090\n"
+    assert str(home / "config.py") in result
+
+
+def test_a_missing_tilde_path_is_reported_as_the_path_it_expanded_to(home):
+    # The model needs to see where the call actually looked, not the string it sent.
+    assert str(home / "nope") in builtin.list_directory("~/nope")
+    assert str(home / "nope.md") in builtin.read_file("~/nope.md")
+
+
+def test_a_relative_path_stays_relative(home):
+    # Expansion only: a relative path is not resolved against anything new.
+    assert builtin.write_file("rel.md", "x") == "Created rel.md: 1 lines written."
+    assert Path("rel.md").read_text() == "x"
+
+
+def test_environment_variables_in_a_path_are_not_expanded(home, monkeypatch):
+    monkeypatch.setenv("SOMEDIR", str(home))
+    assert "does not exist" in builtin.list_directory("$SOMEDIR")
+
+
+# ---------------------------------------------------------------------------
 # Tool scoping: groups, ALL_TOOLS, select()
 # ---------------------------------------------------------------------------
 

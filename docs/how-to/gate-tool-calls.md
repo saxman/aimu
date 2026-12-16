@@ -69,6 +69,35 @@ tool's own limits in the tool — AIMU's own submit tools do exactly that, refus
 [cross-host redirect](browse-and-submit-forms.md#redirects-stop-at-the-host-boundary) precisely
 because no dispatch-time policy could see one.
 
+### Checking a path
+
+The policy sees the path exactly as the model wrote it, but the `builtin.fs` tools and
+`run_command`'s `cwd` expand a leading `~` to the home directory before using it. A check on the
+raw string is therefore checking a different path from the one the tool opens: `~/.ssh/config`
+does not start with `/Users/me/.ssh`, so a denylist written in absolute paths lets it through. A
+relative path with `..` gets past a raw-string prefix check the same way. Normalize the path the
+way the tool reads it, then resolve it, before comparing:
+
+```python
+from pathlib import Path
+
+import aimu
+
+PROJECT = Path("~/proj").expanduser().resolve()
+
+def confine_writes(name: str, arguments: dict) -> bool | aimu.Denied:
+    if name not in ("write_file", "edit_file"):
+        return True
+    target = Path(arguments.get("path", "")).expanduser().resolve()
+    if target.is_relative_to(PROJECT):
+        return True
+    return aimu.Denied(f"writes are limited to {PROJECT}")
+```
+
+`resolve()` follows symlinks and collapses `..`. A relative path resolves against the process's
+working directory, which is also what the tool uses. Write the rule as an allowlist like this
+one: a path that slips past normalization then fails the check instead of passing it.
+
 ## Use it
 
 Approval is part of the agent's tool-loop, so it lives on the `Agent` — a constructor field and a

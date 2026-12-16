@@ -11,6 +11,15 @@
   model that never saw the overview guessed a collection's access from its name (in notebook 31, `qwen3:8b` called
   a read-only collection writable). Writes were never affected: the write tools refuse a read-only collection by
   name. (#31)
+- **The `builtin.fs` tools and `run_command`'s `cwd` now expand a leading `~` to the home directory.**
+  `list_directory`, `read_file`, `write_file`, and `edit_file` used to read `~/notes.md` as a relative path to a
+  folder literally named `~`. A read reported it missing, and `write_file` created `./~/notes.md` under the
+  working directory while reporting `Created ~/notes.md`, which read as success at the home path. `run_command`
+  refused `cwd="~/proj"` as nonexistent (a `~` inside `command` already worked, since the shell expands it). Only
+  `~` is expanded, not `$VARS`, and relative paths stay relative. Results and errors now name the expanded path,
+  so the transcript shows where the call went. This reaches nothing an absolute path could not already. A
+  `tool_approval` policy still sees the raw argument, so a path check should expand and resolve it first; see
+  "Checking a path" in docs/how-to/gate-tool-calls.md.
 
 ## v0.47.0 (2026-12-11): a spawn tool the host builds workers for, and a smaller spawn spec
 

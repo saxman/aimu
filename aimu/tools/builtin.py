@@ -1037,9 +1037,13 @@ def make_command_tool(*, env_passthrough: tuple[str, ...] = ()) -> Callable:
             command: The command line to run. Interpreted by /bin/sh, so pipes, redirects,
                 globs, and && work (on Windows, by COMSPEC instead, where quoting and glob
                 rules differ).
-            cwd: Directory to run in. Defaults to this process's working directory.
+            cwd: Directory to run in; a leading ~ means the home directory. Defaults to this
+                process's working directory.
             timeout: Seconds to allow, clamped to 600.
         """
+        # The shell expands a ``~`` inside *command*, but *cwd* never reaches a shell, so it
+        # is expanded here, the same way the filesystem tools expand theirs.
+        cwd = os.path.expanduser(cwd)
         if cwd and not os.path.isdir(cwd):
             return f"Error: working directory does not exist: {cwd}"
 
@@ -1658,18 +1662,35 @@ def wikipedia(query: str) -> str:
     return f"{title}\n\n{extract}\n\n{url}" if url else f"{title}\n\n{extract}"
 
 
+def _local_path(path: str) -> Path:
+    """Return *path* with a leading ``~`` expanded, as the filesystem tools read it.
+
+    Models and users both write home-relative paths, and ``Path("~/notes")`` is a relative
+    path to a directory literally named ``~``: a read reported it missing, and a write created
+    ``./~/notes`` while reporting success at what looked like the home path. Only ``~`` is
+    expanded, never ``$VARS``, and the path is not resolved, so a relative path stays relative.
+    This reaches nothing an absolute path could not already. Each tool reports the expanded
+    path, so the transcript shows where the call actually went.
+
+    A ``tool_approval`` policy sees the model's raw argument, before this runs: a policy that
+    checks paths should apply ``os.path.expanduser`` first, or ``~/.ssh`` slips past a
+    denylist written in absolute paths.
+    """
+    return Path(path).expanduser()
+
+
 @tool
 def list_directory(path: str) -> str:
     """Lists files and subdirectories at the given path.
 
     Args:
-        path: Directory path to list.
+        path: Directory path to list; a leading ~ means the home directory.
     """
-    p = Path(path)
+    p = _local_path(path)
     if not p.exists():
-        return f"Path does not exist: {path}"
+        return f"Path does not exist: {p}"
     if not p.is_dir():
-        return f"Not a directory: {path}"
+        return f"Not a directory: {p}"
     entries = sorted(p.iterdir(), key=lambda e: (e.is_file(), e.name.lower()))
     lines = [f"{e.name}/" if e.is_dir() else e.name for e in entries]
     return "\n".join(lines) if lines else "(empty)"
@@ -1685,15 +1706,15 @@ def read_file(path: str, max_lines: int = 2000, offset: int = 1) -> str:
     file in one call spends the context window the rest of the task needs.
 
     Args:
-        path: Path to the file to read.
+        path: Path to the file to read; a leading ~ means the home directory.
         max_lines: Maximum number of lines to return (default 2000).
         offset: 1-indexed line to start reading from (default 1, the start of the file).
     """
-    p = Path(path)
+    p = _local_path(path)
     if not p.exists():
-        return f"File does not exist: {path}"
+        return f"File does not exist: {p}"
     if not p.is_file():
-        return f"Not a file: {path}"
+        return f"Not a file: {p}"
     complaint = _window_complaint(offset=offset, limit=max_lines, limit_name="max_lines", unit="line")
     if complaint:
         return complaint
@@ -1703,7 +1724,7 @@ def read_file(path: str, max_lines: int = 2000, offset: int = 1) -> str:
         return f"Error reading file: {e}"
     # An empty file read from the top is a legitimate whole-file read, not a bad offset.
     if offset > len(lines) and offset > 1:
-        return _past_end(offset=offset, total=len(lines), unit="line", describe=path)
+        return _past_end(offset=offset, total=len(lines), unit="line", describe=str(p))
     return _window(lines, offset=offset, limit=max_lines, unit="line", tool="read_file", join="\n")
 
 
@@ -1727,12 +1748,13 @@ def write_file(path: str, content: str) -> str:
     untouched and fails loudly if what you meant to change is not where you thought.
 
     Args:
-        path: Path to the file to write. Parent directories are created as needed.
+        path: Path to the file to write; a leading ~ means the home directory. Parent
+            directories are created as needed.
         content: The full text to write.
     """
-    p = Path(path)
+    p = _local_path(path)
     if p.exists() and not p.is_file():
-        return f"Not a file: {path}"
+        return f"Not a file: {p}"
     try:
         existed = p.exists()
         # Reported below, so an overwrite is legible in the transcript as an overwrite. Read
@@ -1747,8 +1769,8 @@ def write_file(path: str, content: str) -> str:
     if existed:
         # Name what was destroyed. A bare "wrote N lines" reads the same whether the file was
         # new or held a thousand lines of someone else's work a moment ago.
-        return f"Overwrote {path}: {written} lines written, {previous_lines} lines replaced."
-    return f"Created {path}: {written} lines written."
+        return f"Overwrote {p}: {written} lines written, {previous_lines} lines replaced."
+    return f"Created {p}: {written} lines written."
 
 
 @tool
@@ -1760,15 +1782,15 @@ def edit_file(path: str, old_str: str, new_str: str) -> str:
     rather than retrying with the same ambiguous string.
 
     Args:
-        path: Path to the file to edit.
+        path: Path to the file to edit; a leading ~ means the home directory.
         old_str: Exact text to find, unique within the file.
         new_str: Text to replace it with. Pass an empty string to delete it.
     """
-    p = Path(path)
+    p = _local_path(path)
     if not p.exists():
-        return f"File does not exist: {path}"
+        return f"File does not exist: {p}"
     if not p.is_file():
-        return f"Not a file: {path}"
+        return f"Not a file: {p}"
     try:
         # Strict, unlike read_file: that one substitutes U+FFFD for undecodable bytes so a model
         # can still read a mostly-text file, which is harmless when the result is only displayed.
@@ -1776,16 +1798,16 @@ def edit_file(path: str, old_str: str, new_str: str) -> str:
         # every such byte in the user's file.
         content = p.read_text(encoding="utf-8")
     except UnicodeDecodeError:
-        return f"Cannot edit {path}: it is not valid UTF-8 text, and editing it would corrupt it."
+        return f"Cannot edit {p}: it is not valid UTF-8 text, and editing it would corrupt it."
     except OSError as e:
         return f"Error reading file: {e}"
 
     occurrences = content.count(old_str)
     if occurrences == 0:
-        return f"No match in {path}: that exact text does not appear. Check whitespace and indentation."
+        return f"No match in {p}: that exact text does not appear. Check whitespace and indentation."
     if occurrences > 1:
         return (
-            f"Ambiguous edit in {path}: that text appears {occurrences} times, so it is unclear "
+            f"Ambiguous edit in {p}: that text appears {occurrences} times, so it is unclear "
             "which to change. Nothing was written. Include surrounding lines to make it unique."
         )
 
@@ -1793,7 +1815,7 @@ def edit_file(path: str, old_str: str, new_str: str) -> str:
         p.write_text(content.replace(old_str, new_str), encoding="utf-8")
     except OSError as e:
         return f"Error writing file: {e}"
-    return f"Edited {path}: replaced 1 occurrence."
+    return f"Edited {p}: replaced 1 occurrence."
 
 
 # ---- Image generation (diffusion) --------------------------------------------
