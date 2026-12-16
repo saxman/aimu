@@ -3561,9 +3561,14 @@ raising, so moving a working client default to another provider never breaks the
 round.</p>
 <h2 id="raising-it-to-fix-a-failing-request">Raising it to fix a failing request<a class="headerlink" href="#raising-it-to-fix-a-failing-request" title="Permanent link">&para;</a></h2>
 <p>A request that no longer fits raises
-<a href="../../reference/provider-matrix/"><code>ContextOverflowError</code></a> on Ollama, and a turn cut off before it
-produced anything raises <code>TruncatedTurnError</code>. Both are worth reading as "the window is too small
-for this conversation": raise <code>context_length</code>, shorten the history, or advertise fewer tools.</p>
+<a href="../../reference/provider-matrix/"><code>ContextOverflowError</code></a> on Ollama: the window is too small for
+this conversation, so raise <code>context_length</code>, shorten the history, or advertise fewer tools.</p>
+<p>A turn cut off before it produced anything raises <code>TruncatedTurnError</code>, which has two possible
+causes, and its message reports the input and output token counts so you can tell which. An output
+count at the request's <code>max_tokens</code> means the cap ran out, not the window: raise <code>max_tokens</code>, or
+lower the thinking level, since thinking spends the same cap on models that think. This is the usual
+cause on a cloud backend, where <code>context_length</code> cannot be set at all. A small output count beside
+an input that fills the window means the prompt left no room, and the remedies above apply.</p>
 <p><code>TruncatedTurnError</code> fires on every provider as of v0.27.0. Before that only Ollama reported the
 signal it reads (<code>client.last_output_truncated</code>), so on the other backends a cut-off turn came back
 as a bare empty string. <code>client.last_stop_reason</code> carries the provider's own word for how the turn
