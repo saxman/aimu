@@ -896,10 +896,11 @@ def test_agent_empty_turn_that_was_truncated_raises_instead_of_nudging():
     client.last_usage = {"input_tokens": 32693, "output_tokens": 75, "total_tokens": 32768}
     agent = Agent(client, name="squeezed")
 
-    with pytest.raises(TruncatedTurnError, match="32693"):
+    with pytest.raises(TruncatedTurnError, match="32693 input and 75 output") as raised:
         agent.run("summarize the news")
 
     assert client._call_count == 1  # stopped at the truncated turn, no nudge round
+    assert "'max_tokens'" in str(raised.value)  # the cap, which every backend accepts
     assert not [m for m in client.messages if m.get(PROVENANCE_KEY) == PROVENANCE_CONTINUATION]
 
 

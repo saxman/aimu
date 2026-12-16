@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Agents
+
+- **`TruncatedTurnError` names `max_tokens`, and reports output tokens as well as input** (`aimu.agents`,
+  `aimu.aio`). The message used to suggest only `context_length`, which a cloud backend drops because its window
+  is fixed by the vendor. On those backends the usual cause is the output reaching its `max_tokens` cap (16000 by
+  default), often spent on thinking, so the advice sent callers after a knob that could not help. The message now
+  names both remedies, and the token counts say which one applies. Wording only; the error type and when it is
+  raised are unchanged.
+
 ### Tools
 
 - **`list_documents` from `make_collection_tools` takes `changed_since` and `changed_before`**, so a scheduled

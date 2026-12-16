@@ -58,9 +58,15 @@ round.
 ## Raising it to fix a failing request
 
 A request that no longer fits raises
-[`ContextOverflowError`](../reference/provider-matrix.md) on Ollama, and a turn cut off before it
-produced anything raises `TruncatedTurnError`. Both are worth reading as "the window is too small
-for this conversation": raise `context_length`, shorten the history, or advertise fewer tools.
+[`ContextOverflowError`](../reference/provider-matrix.md) on Ollama: the window is too small for
+this conversation, so raise `context_length`, shorten the history, or advertise fewer tools.
+
+A turn cut off before it produced anything raises `TruncatedTurnError`, which has two possible
+causes, and its message reports the input and output token counts so you can tell which. An output
+count at the request's `max_tokens` means the cap ran out, not the window: raise `max_tokens`, or
+lower the thinking level, since thinking spends the same cap on models that think. This is the usual
+cause on a cloud backend, where `context_length` cannot be set at all. A small output count beside
+an input that fills the window means the prompt left no room, and the remedies above apply.
 
 `TruncatedTurnError` fires on every provider as of v0.27.0. Before that only Ollama reported the
 signal it reads (`client.last_output_truncated`), so on the other backends a cut-off turn came back
