@@ -1942,6 +1942,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#finding-what-changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Finding what changed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-folder-stays-the-source-of-truth" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3516,6 +3527,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#finding-what-changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Finding what changed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-folder-stays-the-source-of-truth" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3714,6 +3736,28 @@ a file that exists but cannot be read. An agent carries either this set or <code
 <p>Each tool call reads the function once, so a collection added later is seen on the next call, even within the
 same run. It can only add to what is read: which collections may be written is fixed by <code>writable</code> when the
 tools are built, so a collection that arrives later is read-only.</p>
+<h2 id="finding-what-changed">Finding what changed<a class="headerlink" href="#finding-what-changed" title="Permanent link">&para;</a></h2>
+<p>An agent that scans a collection on a schedule ("look for anything new about the user") should not reread
+everything each time. <code>list_documents</code> takes a time window for that:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">list_documents</span><span class="p">(</span><span class="n">collection</span><span class="o">=</span><span class="s2">"personal"</span><span class="p">,</span> <span class="n">changed_since</span><span class="o">=</span><span class="s2">"2026-12-15T09:00:00-08:00"</span><span class="p">)</span>
+</span></code></pre></div>
+<p>It lists only the documents that changed in the window, newest first, each with when it changed:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>personal:
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>- /Daily/2026-12-16.md (changed 2026-12-16T08:41:07-08:00)
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>- /journal.md (changed in folder 2026-12-15T14:02:11-08:00; last edited 2019-03-02T09:30:00-08:00)
+</span></code></pre></div>
+<p>Two dates appear when a file's own edit date is more than a minute older than when it changed in the folder,
+which is what a copy or sync looks like: <code>cp -p</code>, <code>rsync -a</code>, and iCloud keep the original's modification date.
+The window filters on the later date, so such a file is listed when it arrives, and the earlier one says how old
+its content may be. A rename or permission change also counts as a change, so expect the occasional file you
+have seen before. <code>changed_before</code> bounds the other end; a window holding more than 200 documents ends with the
+<code>changed_before=</code> call that lists the older ones.</p>
+<p>Where the "since" comes from matters more than the filter. If the agent has to remember when it last scanned,
+one forgotten note means rescanning everything or missing files, so have the host record each run's start time
+and put the previous one in the task's prompt. Use the start rather than the end, so a file edited during a scan
+is picked up by the next.</p>
+<p>Your own code gets the same answer from <code>DocumentStore.inventory()</code>, a <code>DocumentInfo(path, changed, modified,
+size, unreadable)</code> per file, read from metadata alone. Compare <code>changed</code>, not <code>modified</code>, for the reason above.</p>
 <h2 id="the-folder-stays-the-source-of-truth">The folder stays the source of truth<a class="headerlink" href="#the-folder-stays-the-source-of-truth" title="Permanent link">&para;</a></h2>
 <p>The index is a derived cache. Everything in it is rebuilt from the files, so deleting <code>index_path</code> costs only
 rebuild time, and editing, adding, or removing a file in the folder is picked up on the next search. An index that

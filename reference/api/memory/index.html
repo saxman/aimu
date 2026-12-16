@@ -2753,6 +2753,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#aimu.memory.DocumentStore.inventory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        inventory
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#aimu.memory.DocumentStore.search_full_text" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2955,6 +2966,17 @@
     <span class="md-ellipsis">
       
         DocumentListing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#aimu.memory.DocumentInfo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DocumentInfo
       
     </span>
   </a>
@@ -4009,6 +4031,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#aimu.memory.DocumentStore.inventory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        inventory
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#aimu.memory.DocumentStore.search_full_text" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4211,6 +4244,17 @@
     <span class="md-ellipsis">
       
         DocumentListing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#aimu.memory.DocumentInfo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DocumentInfo
       
     </span>
   </a>
@@ -5368,7 +5412,8 @@ folder, :meth:<code>listing</code> reads nothing.</p>
 every candidate file as a document unless it is already known not to be one: over
 <em>max_file_bytes</em> (from its size), or found unreadable by an earlier read (a search, an index
 build, :meth:<code>read</code>, :meth:<code>unreadable</code>) and unchanged since. So a file nothing has read yet is
-listed, and turns up in <em>unreadable</em> once something has read it.</p>
+listed, and turns up in <em>unreadable</em> once something has read it. :meth:<code>inventory</code> is the same
+walk with each file's size and change times.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -5418,6 +5463,94 @@ listed, and turns up in <em>unreadable</em> once something has read it.</p>
             <td>
               <div class="doc-md-description">
                 <p>class:<code>DocumentListing</code> of <code>(paths, unreadable)</code>; an ephemeral store has no unreadable files.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="aimu.memory.DocumentStore.inventory" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">inventory</span>
+
+
+<a href="#aimu.memory.DocumentStore.inventory" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">inventory</span><span class="p">(</span><span class="n">prefix</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">DocumentInfo</span><span class="p">]</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Every file :meth:<code>listing</code> would report, with its size and when it changed, from metadata alone.</p>
+<p>For finding what changed since some moment, compare :attr:<code>DocumentInfo.changed</code>, never
+:attr:<code>DocumentInfo.modified</code>: a file copied or synced in keeps its original's modification date,
+so filtering on that misses it. Like :meth:<code>listing</code>, no file is opened, so an unreadable file shows
+up as one only once something has read it.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>prefix</code>
+            </td>
+            <td>
+                  <code><span title="typing.Optional">Optional</span>[<span title="str">str</span>]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Only report paths that start with this string.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+<th>Name</th>          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+<td><code>One</code></td>            <td>
+                  <code><span title="list">list</span>[<a class="autorefs autorefs-internal" title="aimu.memory.DocumentInfo (aimu.memory.document_store.DocumentInfo)" href="#aimu.memory.DocumentInfo">DocumentInfo</a>]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>class:<code>DocumentInfo</code> per file, sorted by path, with <code>unreadable</code> set for the files known</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+<td></td>            <td>
+                  <code><span title="list">list</span>[<a class="autorefs autorefs-internal" title="aimu.memory.DocumentInfo (aimu.memory.document_store.DocumentInfo)" href="#aimu.memory.DocumentInfo">DocumentInfo</a>]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>not to be documents.</p>
               </div>
             </td>
           </tr>
@@ -6536,6 +6669,128 @@ the background build stopped on a failure outside any one file; the next refresh
             <td>
               <div class="doc-md-description">
                 <p>Memory path to reason, for the files already found not to be documents.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="aimu.memory.DocumentInfo" class="doc doc-heading">
+            <span class="doc doc-object-name doc-class-name">aimu.memory.DocumentInfo</span>
+
+
+<a href="#aimu.memory.DocumentInfo" class="headerlink" title="Permanent link">&para;</a></h2>
+
+
+    <div class="doc doc-contents first">
+            <p class="doc doc-class-bases">
+              Bases: <code><span title="typing.NamedTuple">NamedTuple</span></code></p>
+
+
+
+        <p>One file in a store's folder, as :meth:<code>DocumentStore.inventory</code> reports it from metadata alone.</p>
+
+
+<p><span class="doc-section-title">Attributes:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td><code><span title="aimu.memory.DocumentInfo.path">path</span></code></td>
+            <td>
+                  <code><span title="str">str</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The file's memory path.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="aimu.memory.DocumentInfo.changed">changed</span></code></td>
+            <td>
+                  <code><span title="typing.Optional">Optional</span>[<span title="datetime.datetime">datetime</span>]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>When the file last changed in the folder: the later of its modification time and its inode
+change time. A copy or sync that keeps the original's modification date (<code>cp -p</code>,
+<code>rsync -a</code>, iCloud) still moves the inode change time, so a file that arrived recently counts
+as changed when it arrived; a rename or <code>chmod</code> moves it too. None when the file could not be
+stat'ed.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="aimu.memory.DocumentInfo.modified">modified</span></code></td>
+            <td>
+                  <code><span title="typing.Optional">Optional</span>[<span title="datetime.datetime">datetime</span>]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The file's own modification time, which such copies carry over from the original: closer
+to when its content was last edited, and no guide to when it arrived. None as above.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="aimu.memory.DocumentInfo.size">size</span></code></td>
+            <td>
+                  <code><span title="typing.Optional">Optional</span>[<span title="int">int</span>]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Its size in bytes (of its UTF-8 text, for an ephemeral store). None as above.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td><code><span title="aimu.memory.DocumentInfo.unreadable">unreadable</span></code></td>
+            <td>
+                  <code><span title="typing.Optional">Optional</span>[<span title="str">str</span>]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Why the file is not a document, or None when it is one or nothing has read it yet.</p>
               </div>
             </td>
           </tr>
