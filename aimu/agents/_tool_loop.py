@@ -397,13 +397,23 @@ class _BaseToolLoop:
         if not getattr(self._client, "last_output_truncated", False):
             return
         usage = getattr(self._client, "last_usage", None) or {}
-        spent = usage.get("input_tokens")
-        detail = f" The prompt used {spent} input tokens." if spent else ""
+        counts = [
+            f"{usage[key]} {label}"
+            for key, label in (("input_tokens", "input"), ("output_tokens", "output"))
+            if usage.get(key)
+        ]
+        detail = f" The request used {' and '.join(counts)} tokens." if counts else ""
+        # Two causes end a turn this way, and only the counts tell them apart: the output reached its
+        # max_tokens cap (any backend), or the prompt left too little of the window to generate in
+        # (only where the window is sized per request). Naming context_length alone sent cloud callers,
+        # whose window is fixed, after a knob their backend drops.
         raise TruncatedTurnError(
             "The model's output was cut off before it produced an answer, so there is nothing to "
-            f"continue from.{detail} Shorten the conversation or advertise fewer tools, or raise the "
-            "model's context window (generate_kwargs={'context_length': N} where the backend "
-            "accepts it; see docs/how-to/set-context-length.md)."
+            f"continue from.{detail} If the output reached its max_tokens cap, raise it "
+            "(generate_kwargs={'max_tokens': N}) or lower the thinking level, which shares that cap. "
+            "If the prompt filled the context window instead, shorten the conversation, advertise fewer "
+            "tools, or raise context_length where the backend sizes the window per request (see "
+            "docs/how-to/set-context-length.md)."
         )
 
     def _tag_injected(self, index: int, provenance: str) -> None:
