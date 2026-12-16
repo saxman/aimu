@@ -5706,7 +5706,7 @@ engines). Comma-separated for multiple, e.g. "news,science".</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Directory path to list.</p>
+                <p>Directory path to list; a leading ~ means the home directory.</p>
               </div>
             </td>
             <td>
@@ -5761,7 +5761,7 @@ file in one call spends the context window the rest of the task needs.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Path to the file to read.</p>
+                <p>Path to the file to read; a leading ~ means the home directory.</p>
               </div>
             </td>
             <td>
@@ -5846,7 +5846,8 @@ untouched and fails loudly if what you meant to change is not where you thought.
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Path to the file to write. Parent directories are created as needed.</p>
+                <p>Path to the file to write; a leading ~ means the home directory. Parent
+directories are created as needed.</p>
               </div>
             </td>
             <td>
@@ -5916,7 +5917,7 @@ rather than retrying with the same ambiguous string.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Path to the file to edit.</p>
+                <p>Path to the file to edit; a leading ~ means the home directory.</p>
               </div>
             </td>
             <td>

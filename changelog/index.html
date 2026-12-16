@@ -8970,6 +8970,15 @@ not this stub.
   model that never saw the overview guessed a collection's access from its name (in notebook 31, <code>qwen3:8b</code> called
   a read-only collection writable). Writes were never affected: the write tools refuse a read-only collection by
   name. (#31)</li>
+<li><strong>The <code>builtin.fs</code> tools and <code>run_command</code>'s <code>cwd</code> now expand a leading <code>~</code> to the home directory.</strong>
+  <code>list_directory</code>, <code>read_file</code>, <code>write_file</code>, and <code>edit_file</code> used to read <code>~/notes.md</code> as a relative path to a
+  folder literally named <code>~</code>. A read reported it missing, and <code>write_file</code> created <code>./~/notes.md</code> under the
+  working directory while reporting <code>Created ~/notes.md</code>, which read as success at the home path. <code>run_command</code>
+  refused <code>cwd="~/proj"</code> as nonexistent (a <code>~</code> inside <code>command</code> already worked, since the shell expands it). Only
+  <code>~</code> is expanded, not <code>$VARS</code>, and relative paths stay relative. Results and errors now name the expanded path,
+  so the transcript shows where the call went. This reaches nothing an absolute path could not already. A
+  <code>tool_approval</code> policy still sees the raw argument, so a path check should expand and resolve it first; see
+  "Checking a path" in docs/how-to/gate-tool-calls.md.</li>
 </ul>
 <h2 id="v0470-2026-12-11-a-spawn-tool-the-host-builds-workers-for-and-a-smaller-spawn-spec">v0.47.0 (2026-12-11): a spawn tool the host builds workers for, and a smaller spawn spec<a class="headerlink" href="#v0470-2026-12-11-a-spawn-tool-the-host-builds-workers-for-and-a-smaller-spawn-spec" title="Permanent link">&para;</a></h2>
 <h3 id="tools_1">Tools<a class="headerlink" href="#tools_1" title="Permanent link">&para;</a></h3>
