@@ -1276,3 +1276,139 @@ def test_search_documents_tells_the_model_to_pass_the_cited_collection():
     tools = _collection_tools(_two_collections())
     description = tools["search_documents"].__tool_spec__["function"]["description"]
     assert "read_document" in description and "[collection]" in description
+
+
+# ---------------------------------------------------------------------------
+# list_documents(changed_since=..., changed_before=...): what changed, newest first
+# ---------------------------------------------------------------------------
+
+import os  # noqa: E402
+import re  # noqa: E402
+from datetime import datetime, timedelta, timezone  # noqa: E402
+
+from aimu.memory import DocumentInfo  # noqa: E402
+
+_UTC = timezone.utc
+
+
+def _at(day: int, hour: int = 12, second: int = 0, microsecond: int = 0) -> datetime:
+    return datetime(2026, 12, day, hour, 0, second, microsecond, tzinfo=_UTC)
+
+
+def _info(path: str, changed: datetime, modified: datetime | None = None, unreadable: str | None = None):
+    return DocumentInfo(path, changed, modified or changed, 10, unreadable)
+
+
+def _stubbed(*infos):
+    store = DocumentStore()
+
+    def inventory(prefix=None):
+        return sorted((i for i in infos if prefix is None or i.path.startswith(prefix)), key=lambda i: i.path)
+
+    store.inventory = inventory
+    return store
+
+
+def _listed(listing: str) -> list[str]:
+    return [line.split(" (")[0][2:] for line in listing.splitlines() if line.startswith("- /")]
+
+
+def test_changed_since_lists_only_newer_documents_newest_first():
+    store = _stubbed(_info("/old.md", _at(1)), _info("/mid.md", _at(10)), _info("/new.md", _at(14)))
+    tools = _collection_tools({"vault": store})
+
+    listing = tools["list_documents"](changed_since="2026-12-05T00:00:00+00:00")
+    assert _listed(listing) == ["/new.md", "/mid.md"]
+    assert f"- /new.md (changed {_at(14).astimezone().isoformat()})" in listing
+
+
+def test_changed_before_bounds_the_window_inclusively_to_the_second():
+    store = _stubbed(_info("/a.md", _at(10, microsecond=700_000)), _info("/b.md", _at(11)))
+    tools = _collection_tools({"vault": store})
+
+    listing = tools["list_documents"](changed_before="2026-12-10T12:00:00Z")
+    assert _listed(listing) == ["/a.md"]
+
+
+def test_a_truncated_window_names_the_call_that_reaches_the_older_changes():
+    # 198 distinct changes and five sharing one second: the page boundary falls among those five, and the
+    # boundary shown is floored to the second, so the unseen ones are later than it by milliseconds.
+    infos = [_info(f"/d{n:03}.md", _at(1) + timedelta(minutes=n)) for n in range(7, 205)]
+    infos += [_info(f"/tie{n}.md", _at(1, microsecond=(n + 1) * 1000)) for n in range(5)]
+    tools = _collection_tools({"vault": _stubbed(*infos)})
+
+    first = tools["list_documents"](changed_since="2026-11-01T00:00:00Z")
+    assert len(_listed(first)) == 200
+    call = re.search(r"Call (list_documents\(.*?\)) to see them", first).group(1)
+    assert "collection='vault'" in call and "changed_since='2026-11-01T00:00:00Z'" in call
+    arguments = dict(re.findall(r"(\w+)='([^']*)'", call))
+    rest = tools["list_documents"](**arguments)
+    assert set(_listed(first)) | set(_listed(rest)) == {info.path for info in infos}
+
+
+def test_a_document_whose_edit_date_is_older_than_its_arrival_shows_both():
+    arrived, edited = _at(15), datetime(2019, 3, 2, tzinfo=_UTC)
+    store = _stubbed(_info("/journal.md", arrived, edited), _info("/fresh.md", _at(15), _at(15) - timedelta(seconds=1)))
+    listing = _collection_tools({"vault": store})["list_documents"](changed_since="2026-12-14T00:00:00Z")
+
+    assert (
+        f"- /journal.md (changed in folder {arrived.astimezone().isoformat()}; "
+        f"last edited {edited.astimezone().isoformat()})"
+    ) in listing
+    assert f"- /fresh.md (changed {_at(15).astimezone().isoformat()})" in listing
+
+
+def test_a_window_reports_only_the_unreadable_files_that_changed_in_it():
+    store = _stubbed(
+        _info("/a.md", _at(15)),
+        _info("/old-scan.pdf", _at(1), unreadable="no extractable text"),
+        _info("/new-scan.pdf", _at(15), unreadable="no extractable text"),
+    )
+    listing = _collection_tools({"vault": store})["list_documents"](changed_since="2026-12-14T00:00:00Z")
+
+    assert "/new-scan.pdf: no extractable text" in listing and "/old-scan.pdf" not in listing
+    assert _listed(listing.split("Note:")[0]) == ["/a.md"]
+
+
+def test_an_empty_window_says_so():
+    tools = _collection_tools({"vault": _stubbed(_info("/a.md", _at(1)))})
+    assert "No documents changed since 2026-12-05T00:00:00Z." in tools["list_documents"](
+        changed_since="2026-12-05T00:00:00Z"
+    )
+
+
+@pytest.mark.parametrize(
+    "arguments, complaint",
+    [
+        ({"changed_since": "yesterday"}, "not an ISO-8601 timestamp"),
+        ({"changed_since": "2026-12-05T00:00:00"}, "no UTC offset"),
+        ({"changed_since": "2026-12-05T00:00:00Z", "changed_before": "2026-12-01T00:00:00Z"}, "is after"),
+    ],
+)
+def test_a_bad_window_is_returned_as_a_sentence(arguments, complaint):
+    tools = _collection_tools({"vault": _stubbed(_info("/a.md", _at(1)))})
+    assert complaint in tools["list_documents"](**arguments)
+
+
+def test_an_unbounded_listing_shows_no_dates():
+    tools = _collection_tools({"vault": _stubbed(_info("/a.md", _at(1)))})
+    assert "changed" not in tools["list_documents"]()
+
+
+def test_a_file_synced_in_with_an_old_date_is_listed_as_changed(tmp_path):
+    (tmp_path / "old.md").write_text("from 2019")
+    long_ago = datetime(2019, 3, 2, tzinfo=_UTC).timestamp()
+    os.utime(tmp_path / "old.md", (long_ago, long_ago))
+    since = (datetime.now(_UTC) - timedelta(hours=1)).isoformat()
+    listing = _collection_tools({"vault": DocumentStore(persist_path=str(tmp_path))})["list_documents"](
+        changed_since=since
+    )
+
+    assert "- /old.md (changed in folder " in listing and "; last edited 2019-03-0" in listing
+
+
+def test_a_document_written_to_an_ephemeral_store_is_in_the_window():
+    store = DocumentStore()
+    store.write("/a.md", "alpha")
+    since = (datetime.now(_UTC) - timedelta(hours=1)).isoformat()
+    assert _listed(_collection_tools({"vault": store})["list_documents"](changed_since=since)) == ["/a.md"]

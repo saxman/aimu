@@ -172,6 +172,38 @@ Each tool call reads the function once, so a collection added later is seen on t
 same run. It can only add to what is read: which collections may be written is fixed by `writable` when the
 tools are built, so a collection that arrives later is read-only.
 
+## Finding what changed
+
+An agent that scans a collection on a schedule ("look for anything new about the user") should not reread
+everything each time. `list_documents` takes a time window for that:
+
+```python
+list_documents(collection="personal", changed_since="2026-12-15T09:00:00-08:00")
+```
+
+It lists only the documents that changed in the window, newest first, each with when it changed:
+
+```
+personal:
+- /Daily/2026-12-16.md (changed 2026-12-16T08:41:07-08:00)
+- /journal.md (changed in folder 2026-12-15T14:02:11-08:00; last edited 2019-03-02T09:30:00-08:00)
+```
+
+Two dates appear when a file's own edit date is more than a minute older than when it changed in the folder,
+which is what a copy or sync looks like: `cp -p`, `rsync -a`, and iCloud keep the original's modification date.
+The window filters on the later date, so such a file is listed when it arrives, and the earlier one says how old
+its content may be. A rename or permission change also counts as a change, so expect the occasional file you
+have seen before. `changed_before` bounds the other end; a window holding more than 200 documents ends with the
+`changed_before=` call that lists the older ones.
+
+Where the "since" comes from matters more than the filter. If the agent has to remember when it last scanned,
+one forgotten note means rescanning everything or missing files, so have the host record each run's start time
+and put the previous one in the task's prompt. Use the start rather than the end, so a file edited during a scan
+is picked up by the next.
+
+Your own code gets the same answer from `DocumentStore.inventory()`, a `DocumentInfo(path, changed, modified,
+size, unreadable)` per file, read from metadata alone. Compare `changed`, not `modified`, for the reason above.
+
 ## The folder stays the source of truth
 
 The index is a derived cache. Everything in it is rebuilt from the files, so deleting `index_path` costs only

@@ -33,6 +33,7 @@ import threading
 import uuid
 from collections.abc import Callable, Collection
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any, Mapping, NamedTuple, Optional
 
 from aimu.memory._index import IndexStatus, Passage, PassageIndex, TransientLoadError
@@ -59,12 +60,40 @@ class DocumentListing(NamedTuple):
     unreadable: dict[str, str]
 
 
+class DocumentInfo(NamedTuple):
+    """One file in a store's folder, as :meth:`DocumentStore.inventory` reports it from metadata alone.
+
+    Attributes:
+        path: The file's memory path.
+        changed: When the file last changed in the folder: the later of its modification time and its inode
+            change time. A copy or sync that keeps the original's modification date (``cp -p``,
+            ``rsync -a``, iCloud) still moves the inode change time, so a file that arrived recently counts
+            as changed when it arrived; a rename or ``chmod`` moves it too. None when the file could not be
+            stat'ed.
+        modified: The file's own modification time, which such copies carry over from the original: closer
+            to when its content was last edited, and no guide to when it arrived. None as above.
+        size: Its size in bytes (of its UTF-8 text, for an ephemeral store). None as above.
+        unreadable: Why the file is not a document, or None when it is one or nothing has read it yet.
+    """
+
+    path: str
+    changed: Optional[datetime]
+    modified: Optional[datetime]
+    size: Optional[int]
+    unreadable: Optional[str] = None
+
+
 class _Read(NamedTuple):
     """One attempt to read a file: its text, or why there is none and whether that may pass on its own."""
 
     text: Optional[str]
     reason: Optional[str] = None
     transient: bool = False
+
+
+def _local_time(timestamp: float) -> datetime:
+    """A POSIX timestamp as an aware datetime in the local timezone."""
+    return datetime.fromtimestamp(timestamp, timezone.utc).astimezone()
 
 
 def _extract_pdf(data: bytes) -> tuple[Optional[str], Optional[str]]:
@@ -163,6 +192,8 @@ class DocumentStore(MemoryStore):
         self._indexed_paths: Collection[str] = ()
         # Ephemeral backing store; unused when persist_path is set (disk is authoritative then).
         self._docs: dict[str, str] = {}
+        # When each ephemeral document was last written: what a file's stat answers for a persistent store.
+        self._written: dict[str, datetime] = {}
         # Absolute path -> (signature it was found at, why it could not be read). The signature is None for
         # a failure to open the file, which says nothing about its contents and stands until a read works.
         # Doubles as the already-warned set, so a scan on every list/search call warns once per file.
@@ -538,6 +569,7 @@ class DocumentStore(MemoryStore):
             self._extractions.pop(self._abs_path(path), None)
         else:
             self._docs[path] = content
+            self._written[path] = datetime.now(timezone.utc).astimezone()
         self._index_document(path, content)
 
     def read(self, path: str) -> str:
@@ -628,7 +660,8 @@ class DocumentStore(MemoryStore):
         every candidate file as a document unless it is already known not to be one: over
         *max_file_bytes* (from its size), or found unreadable by an earlier read (a search, an index
         build, :meth:`read`, :meth:`unreadable`) and unchanged since. So a file nothing has read yet is
-        listed, and turns up in *unreadable* once something has read it.
+        listed, and turns up in *unreadable* once something has read it. :meth:`inventory` is the same
+        walk with each file's size and change times.
 
         Args:
             prefix: Only list paths that start with this string.
@@ -636,12 +669,41 @@ class DocumentStore(MemoryStore):
         Returns:
             A :class:`DocumentListing` of ``(paths, unreadable)``; an ephemeral store has no unreadable files.
         """
+        paths, unreadable = [], {}
+        for info in self.inventory(prefix):
+            if info.unreadable is None:
+                paths.append(info.path)
+            else:
+                unreadable[info.path] = info.unreadable
+        return DocumentListing(paths, unreadable)
+
+    def inventory(self, prefix: Optional[str] = None) -> list[DocumentInfo]:
+        """
+        Every file :meth:`listing` would report, with its size and when it changed, from metadata alone.
+
+        For finding what changed since some moment, compare :attr:`DocumentInfo.changed`, never
+        :attr:`DocumentInfo.modified`: a file copied or synced in keeps its original's modification date,
+        so filtering on that misses it. Like :meth:`listing`, no file is opened, so an unreadable file shows
+        up as one only once something has read it.
+
+        Args:
+            prefix: Only report paths that start with this string.
+
+        Returns:
+            One :class:`DocumentInfo` per file, sorted by path, with ``unreadable`` set for the files known
+            not to be documents.
+        """
         wanted = self._normalize(prefix) if prefix else None
         if not self._persist_path:
             with self._lock:
-                paths = sorted(self._docs)
-            return DocumentListing([p for p in paths if wanted is None or p.startswith(wanted)], {})
-        paths, unreadable = [], {}
+                docs = sorted(self._docs.items())
+                written = dict(self._written)
+            return [
+                DocumentInfo(path, written[path], written[path], len(content.encode("utf-8")))
+                for path, content in docs
+                if wanted is None or path.startswith(wanted)
+            ]
+        inventory = []
         for mem_path, abs_file in sorted(self._walk()):
             if wanted is not None and not mem_path.startswith(wanted):
                 continue
@@ -650,18 +712,23 @@ class DocumentStore(MemoryStore):
             except FileNotFoundError:
                 continue
             except OSError as exc:
-                unreadable[mem_path] = str(exc)
+                inventory.append(DocumentInfo(mem_path, None, None, None, str(exc)))
                 continue
             if stat.st_size > self._max_file_bytes:
-                unreadable[mem_path] = self._too_large(stat.st_size)
-                continue
-            with self._lock:
-                reason = self._reason_on_record(abs_file, (stat.st_mtime_ns, stat.st_size))
-            if reason is None:
-                paths.append(mem_path)
+                reason = self._too_large(stat.st_size)
             else:
-                unreadable[mem_path] = reason
-        return DocumentListing(paths, unreadable)
+                with self._lock:
+                    reason = self._reason_on_record(abs_file, (stat.st_mtime_ns, stat.st_size))
+            inventory.append(
+                DocumentInfo(
+                    mem_path,
+                    _local_time(max(stat.st_mtime, stat.st_ctime)),
+                    _local_time(stat.st_mtime),
+                    stat.st_size,
+                    reason,
+                )
+            )
+        return inventory
 
     def search_full_text(self, query: str, n_results: int = 10) -> list[dict]:
         """
@@ -843,6 +910,7 @@ class DocumentStore(MemoryStore):
             self._extractions.pop(self._abs_path(identifier), None)
         else:
             self._docs.pop(identifier, None)
+            self._written.pop(identifier, None)
         if self._index is not None:
             self._index.remove(identifier)
 

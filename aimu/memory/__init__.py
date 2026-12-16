@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 # base, document_store, and the passage index are chromadb-free, so they stay eager.
 from ._index import IndexProblem, IndexStatus, Passage
 from .base import MemoryStore
-from .document_store import CollectionPassage, DocumentListing, DocumentStore, search_collections
+from .document_store import CollectionPassage, DocumentInfo, DocumentListing, DocumentStore, search_collections
 
 if TYPE_CHECKING:
     from .semantic_store import SemanticMemoryStore
@@ -31,6 +31,7 @@ __all__ = [
     "IndexStatus",
     "IndexProblem",
     "DocumentListing",
+    "DocumentInfo",
     "CollectionPassage",
     "search_collections",
 ]

@@ -14,6 +14,7 @@ import re
 import sqlite3
 import threading
 import time
+from datetime import datetime, timedelta, timezone
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -1641,3 +1642,61 @@ def test_a_failing_store_is_skipped_and_reported():
     results = search_collections(stores, "glacier", on_error=lambda name, exc: failures.setdefault(name, exc))
     assert [result.collection for result in results] == ["good"]
     assert isinstance(failures["bad"], RuntimeError)
+
+
+# ---------------------------------------------------------------------------
+# inventory: when each document changed, from metadata alone
+# ---------------------------------------------------------------------------
+
+
+def test_inventory_reports_when_each_document_changed(tmp_path):
+    (tmp_path / "a.md").write_text("alpha")
+    (tmp_path / "bin.md").write_bytes(b"\xff\xfe\x00")
+    store = DocumentStore(persist_path=str(tmp_path))
+    store.unreadable()
+    before = datetime.now(timezone.utc) - timedelta(seconds=5)
+
+    a, binary = store.inventory()
+    assert (a.path, a.size, a.unreadable) == ("/a.md", 5, None)
+    assert a.changed.tzinfo is not None and a.modified.tzinfo is not None
+    assert a.changed >= a.modified and a.changed > before
+    assert (binary.path, binary.unreadable) == ("/bin.md", "not UTF-8 text")
+    assert [info.path for info in store.inventory(prefix="/b")] == ["/bin.md"]
+
+
+def test_a_file_copied_in_with_an_old_date_counts_as_changed_now(tmp_path):
+    # cp -p, rsync -a, and sync clients keep the original's modification time; the inode change time still
+    # moves when the file lands, and a scan for new documents must not miss it.
+    (tmp_path / "old.md").write_text("from 2019")
+    long_ago = datetime(2019, 3, 2, tzinfo=timezone.utc).timestamp()
+    os.utime(tmp_path / "old.md", (long_ago, long_ago))
+    store = DocumentStore(persist_path=str(tmp_path))
+
+    (info,) = store.inventory()
+    assert info.modified.year == 2019
+    assert info.changed > datetime.now(timezone.utc) - timedelta(minutes=5)
+
+
+def test_an_ephemeral_store_records_when_each_document_was_written():
+    store = DocumentStore()
+    before = datetime.now(timezone.utc)
+    store.write("/a.md", "alpha")
+    store.write("/b.md", "beta")
+    store.delete("/b.md")
+
+    (info,) = store.inventory()
+    assert info.path == "/a.md" and info.size == 5 and info.unreadable is None
+    assert info.changed == info.modified and info.changed >= before
+
+
+def test_inventory_reads_no_file_contents(tmp_path, monkeypatch):
+    (tmp_path / "a.md").write_text("alpha")
+    (tmp_path / "p.pdf").write_bytes(minimal_pdf(["alpha"]))
+
+    def no_reading(*args, **kwargs):
+        raise AssertionError("inventory read a file")
+
+    monkeypatch.setattr(document_store_module, "open", no_reading, raising=False)
+    monkeypatch.setattr(document_store_module, "pdf_to_markdown", no_reading)
+    store = DocumentStore(persist_path=str(tmp_path))
+    assert [info.path for info in store.inventory()] == ["/a.md", "/p.pdf"]

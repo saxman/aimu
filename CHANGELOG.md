@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+### Tools
+
+- **`list_documents` from `make_collection_tools` takes `changed_since` and `changed_before`**, so a scheduled
+  "scan what is new" task can list only the documents that changed since its last run instead of rereading a
+  collection. Both take an ISO-8601 time with a UTC offset (one without an offset, or not a timestamp at all, is
+  returned as a sentence saying so). A windowed listing shows each document newest first with when it changed, and,
+  when the file's own edit date is more than a minute older than that, the edit date too: `- /journal.md (changed
+  in folder 2026-12-15T14:02:11-08:00; last edited 2019-03-02T09:30:00-08:00)`, since a note synced in today
+  can hold content from years ago. A window wider than 200 documents ends with the exact `changed_before=` call
+  that reaches the older ones; the boundary is inclusive and to the second, so that call repeats any document
+  changed in the same second as the oldest shown rather than skipping it. Unreadable files are reported only when
+  they changed in the window. Without either argument the listing is unchanged, with no dates.
+- **"Changed" is the later of a file's modification time and its inode change time, not its modification time.**
+  `cp -p`, `rsync -a`, and sync clients such as iCloud keep the original's modification date, so a filter on that
+  alone misses exactly the files that just arrived. The inode change time moves when the file lands and cannot be
+  set back by those tools. A rename or `chmod` also moves it, so such a file is listed again: an extra scan, never
+  a missed one.
+
+### Memory
+
+- **`DocumentStore.inventory(prefix=None)`** returns a `DocumentInfo(path, changed, modified, size, unreadable)`
+  per file, from the same metadata-only walk as `listing()` (no file is opened), with `changed` and `modified` as
+  timezone-aware local datetimes. An ephemeral store reports when each document was last written. `listing()` is
+  now built on it and its return value is unchanged; `DocumentInfo` is exported from `aimu.memory`.
+
 ## v0.48.0 (2026-12-15): a spawn timeout, collection access in a narrowed listing, and `~` in the fs tools
 
 ### Tools

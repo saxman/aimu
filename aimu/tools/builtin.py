@@ -2420,6 +2420,39 @@ def _refuse_unreadable(path: str, reason: str, where: str = "") -> str:
     )
 
 
+# How far a file's change time may run past its modification time and still be one event. A local save moves
+# both within milliseconds (DocumentStore.write sets the mode just after writing the content), so the label
+# shows one date; a copy or sync that kept an old modification date leaves them hours or years apart, and then
+# both are shown, since "when did this arrive" and "when was this written" have different answers.
+_SAME_CHANGE_SECONDS = 60
+
+
+def _to_the_second(moment: datetime.datetime) -> datetime.datetime:
+    """*moment* in the local timezone, to the second: the resolution change times are shown and compared at."""
+    return moment.astimezone().replace(microsecond=0)
+
+
+def _change_label(info) -> str:
+    changed = _to_the_second(info.changed).isoformat()
+    if info.changed - info.modified > datetime.timedelta(seconds=_SAME_CHANGE_SECONDS):
+        return f"changed in folder {changed}; last edited {_to_the_second(info.modified).isoformat()}"
+    return f"changed {changed}"
+
+
+def _change_bound(name: str, value: str) -> datetime.datetime | str:
+    """*value* as an aware moment to the second, or the sentence that says why it is not one."""
+    try:
+        moment = datetime.datetime.fromisoformat(value)
+    except ValueError:
+        return f"{name}={value!r} is not an ISO-8601 timestamp; pass one like '2026-12-15T09:00:00-08:00'."
+    if moment.tzinfo is None:
+        return (
+            f"{name}={value!r} has no UTC offset, so the moment it names is ambiguous; "
+            f"add one, e.g. {moment.astimezone().isoformat()!r} in this machine's timezone."
+        )
+    return _to_the_second(moment)
+
+
 def _folders_under(paths: list[str], prefix: str) -> dict[str, int]:
     """How many of *paths* lie in each folder one level below *prefix*'s folder, for a narrowing hint."""
     segments = [segment for segment in prefix.split("/") if segment]
@@ -2741,19 +2774,102 @@ def make_collection_tools(
             )
         return resolved
 
+    def paths_section(name: str, store: DocumentStore, prefix: str) -> tuple[str, dict[str, str]]:
+        """A collection's paths in path order, from the folder's metadata, and its unreadable files."""
+        # Reading a vault's every file to list it would extract every PDF.
+        paths, unreadable = store.listing(prefix or None)
+        empty = f"No documents under {prefix}." if prefix else "No documents."
+        shown = paths[:LIST_DOCUMENTS_LIMIT]
+        section = f"{name}:\n" + ("\n".join(f"- {path}" for path in shown) if paths else empty)
+        if len(paths) > len(shown):
+            folders = ", ".join(f"{folder} ({count})" for folder, count in _folders_under(paths, prefix).items())
+            section += (
+                f"\nNote: {len(paths) - len(shown)} more documents not listed. Call list_documents again "
+                f"with collection='{name}' and a prefix to see them"
+                + (f"; the folders are: {folders}." if folders else ".")
+            )
+        return section, unreadable
+
+    def changes_section(
+        name: str,
+        store: DocumentStore,
+        prefix: str,
+        bounds: tuple[datetime.datetime | None, datetime.datetime | None],
+        changed_since: str,
+        changed_before: str,
+    ) -> tuple[str, dict[str, str]]:
+        """A collection's documents that changed within *bounds*, newest first, and its unreadable files there."""
+        since, before = bounds
+
+        def in_window(info) -> bool:
+            if info.changed is None:  # Could not be stat'ed, so it may have changed: reported, never dropped.
+                return True
+            changed = _to_the_second(info.changed)
+            return (since is None or changed >= since) and (before is None or changed <= before)
+
+        window = [info for info in store.inventory(prefix or None) if in_window(info)]
+        documents = sorted((i for i in window if i.unreadable is None), key=lambda i: i.changed, reverse=True)
+        unreadable = {info.path: info.unreadable for info in window if info.unreadable is not None}
+        shown = documents[:LIST_DOCUMENTS_LIMIT]
+        if documents:
+            section = f"{name}:\n" + "\n".join(f"- {info.path} ({_change_label(info)})" for info in shown)
+        else:
+            if changed_since and changed_before:
+                described = f"between {changed_since} and {changed_before}"
+            else:
+                described = f"since {changed_since}" if changed_since else f"at or before {changed_before}"
+            section = f"{name}:\nNo documents changed {described}" + (f" under {prefix}." if prefix else ".")
+        if len(documents) > len(shown):
+            # Inclusive, and to the second: the boundary shown is floored, so an exclusive or finer one would
+            # skip the unseen documents changed in the same second as the oldest shown.
+            oldest = _to_the_second(shown[-1].changed).isoformat()
+            arguments = [f"collection={name!r}"]
+            arguments += [f"prefix={prefix!r}"] if prefix else []
+            arguments += [f"changed_since={changed_since!r}"] if changed_since else []
+            arguments += [f"changed_before={oldest!r}"]
+            section += (
+                f"\nNote: {len(documents) - len(shown)} older changes not listed. Call "
+                f"list_documents({', '.join(arguments)}) to see them; it repeats any changed in the same "
+                "second as the oldest shown."
+            )
+        return section, unreadable
+
     @tool
-    def list_documents(collection: str = "", prefix: str = "") -> str:
-        """List document paths by collection.
+    def list_documents(
+        collection: str = "", prefix: str = "", changed_since: str = "", changed_before: str = ""
+    ) -> str:
+        """List document paths by collection, or only those that changed in a time window.
 
         Opens by naming each listed collection, whether it is writable or read-only, and what it holds where
         that is described, then lists its paths. Collections are folders the user adds files to directly, so
         call this before concluding a document does not exist. Files found unreadable are listed with why. A
         large collection is listed in part, with its folders and their sizes: narrow to one with prefix.
 
+        With changed_since or changed_before, lists only the documents that changed in that window, newest
+        first, each with when it changed in the folder. A copied or synced file keeps its original's edit
+        date, so when that is older it is shown as well ("last edited"): the content may be older than its
+        arrival.
+
         Args:
             collection: List only this collection. Omit to list them all.
             prefix: Only list paths starting with this, e.g. "/Papers/".
+            changed_since: Only documents that changed at or after this ISO-8601 time with a UTC offset, e.g.
+                "2026-12-15T09:00:00-08:00".
+            changed_before: Only documents that changed at or before this time, in the same form.
         """
+        bounds = None
+        if changed_since or changed_before:
+            since = _change_bound("changed_since", changed_since) if changed_since else None
+            before = _change_bound("changed_before", changed_before) if changed_before else None
+            for bound in (since, before):
+                if isinstance(bound, str):
+                    return bound
+            if since is not None and before is not None and since > before:
+                return (
+                    f"changed_since={changed_since!r} is after changed_before={changed_before!r}, so no change "
+                    "can fall between them."
+                )
+            bounds = (since, before)
         held = snapshot()
         described = dict(current_descriptions())
         if collection:
@@ -2769,18 +2885,10 @@ def make_collection_tools(
             sections = ["Collections:\n" + "\n".join(overview_line(name, described) for name in held)]
         advise_export = False
         for name, store in listed:
-            # From the folder's metadata: reading a vault's every file to list it would extract every PDF.
-            paths, unreadable = store.listing(prefix or None)
-            empty = f"No documents under {prefix}." if prefix else "No documents."
-            shown = paths[:LIST_DOCUMENTS_LIMIT]
-            section = f"{name}:\n" + ("\n".join(f"- {path}" for path in shown) if paths else empty)
-            if len(paths) > len(shown):
-                folders = ", ".join(f"{folder} ({count})" for folder, count in _folders_under(paths, prefix).items())
-                section += (
-                    f"\nNote: {len(paths) - len(shown)} more documents not listed. Call list_documents again "
-                    f"with collection='{name}' and a prefix to see them"
-                    + (f"; the folders are: {folders}." if folders else ".")
-                )
+            if bounds is None:
+                section, unreadable = paths_section(name, store, prefix)
+            else:
+                section, unreadable = changes_section(name, store, prefix, bounds, changed_since, changed_before)
             # Reported because a file the user placed in the folder that never becomes a document is otherwise
             # indistinguishable, to the model, from one that was never placed there.
             if unreadable:
