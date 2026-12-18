@@ -30,7 +30,8 @@ from urllib.parse import unquote, urlsplit
 import aimu
 from aimu.rag import bm25_scores
 from aimu.tools import builtin
-from aimu.tools.builtin import make_page_tools
+from aimu.tools._pages import PageStore
+from aimu.tools.builtin import _FetchRefused, make_page_tools
 
 # --- The frozen web ------------------------------------------------------------------------------
 
@@ -879,7 +880,7 @@ def decision_summary(records: list[dict], costs: dict) -> dict:
     return summary
 
 
-def _read_urls(messages: list[dict], corpus: Corpus) -> set[str]:
+def read_urls(messages: list[dict], corpus: Corpus) -> set[str]:
     """Every page the agent fetched, by normalized URL, with a redirect counted as its target too."""
     urls = set()
     for message in messages:
@@ -893,6 +894,29 @@ def _read_urls(messages: list[dict], corpus: Corpus) -> set[str]:
                 if corpus.get(url, {}).get("alias_of"):
                     urls.add(corpus[url]["alias_of"])
     return urls
+
+
+def restore_pages(recordings: list[dict], corpus: Corpus, directory: Path) -> None:
+    """Rebuild the page store the recordings' ``fetch_page`` handles name, from the frozen corpus.
+
+    A handle is a digest of the URL and the page text, so fetching the same URL from the same
+    corpus gives the same handle; the store need not be kept with the recordings.
+    """
+    store = PageStore(Path(directory))
+    with frozen_web(corpus):
+        for recording in recordings:
+            for message in recording["messages"]:
+                for call in message.get("tool_calls") or []:
+                    if call["function"]["name"] != "fetch_page":
+                        continue
+                    arguments = call["function"]["arguments"]
+                    if isinstance(arguments, str):
+                        arguments = json.loads(arguments or "{}")
+                    try:
+                        text = builtin._fetch_document(arguments["url"])
+                    except KeyError, _FetchRefused:
+                        continue
+                    store.put(arguments["url"], text)
 
 
 def live_run(
@@ -935,7 +959,7 @@ def live_run(
         history = checkpoint_history(recording, probe["checkpoint"])
         source = (probe.get("evidence") or {}).get("source", "")
         had_read = (
-            None if source.startswith("turn:") or not source else normalize_url(source) in _read_urls(history, corpus)
+            None if source.startswith("turn:") or not source else normalize_url(source) in read_urls(history, corpus)
         )
         answer = ask_probe(make_probe_client, history, probe["question"], snapshot(states[probe["checkpoint"]]), corpus)
         verdict = judge(judge_client, probe["question"], probe["key"], answer["answer"])

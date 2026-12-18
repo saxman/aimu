@@ -52,6 +52,16 @@
   timezone-aware local datetimes. An ephemeral store reports when each document was last written. `listing()` is
   now built on it and its return value is unchanged; `DocumentInfo` is exported from `aimu.memory`.
 
+### Documentation
+
+- **New: notebook 32, Compaction Strategies.** Measures `trim`, `mask`, `chain(mask, trim)`, a stepped variant and a
+  summary kept across requests on a 14-turn web-research conversation over a frozen Wikipedia corpus (so every
+  run reads the same pages), at two token budgets and on two models. It records each conversation once, replays
+  the compactions offline to count what each request sends and how much of that a prompt cache could reuse, then
+  asks probe questions at four checkpoints and grades them with a judge model. The result is a cost-and-accuracy
+  frontier and a stated rule for picking a strategy. The helpers live in `notebooks/compaction_eval.py`, with tests
+  in `tests/test_compaction_eval.py`. The findings section is filled in once the recorded runs exist.
+
 ## v0.48.0 (2026-12-15): a spawn timeout, collection access in a narrowed listing, and `~` in the fs tools
 
 ### Tools

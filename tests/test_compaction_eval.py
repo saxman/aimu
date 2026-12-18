@@ -831,3 +831,31 @@ def test_cached_client_rebuilds_a_structured_reply(tmp_path):
     verdict = ce.CachedClient(CountingClient(), tmp_path / "v.json")
     verdict.generate("q", schema=ce.Verdict)
     assert ce.CachedClient(CountingClient(), tmp_path / "v.json").generate("q", schema=ce.Verdict).correct
+
+
+def test_restore_pages_rebuilds_the_handles_a_recording_names(two_turns, corpus, tmp_path):
+    responses = [{"tool": "fetch_page", "arguments": {"url": R21, "question": "efficacy"}}, "a1", "a2"]
+    rec = ce.record(MockModelClient(responses), two_turns, corpus, pages_directory=tmp_path / "first")
+    handles = sorted(p.name for p in (tmp_path / "first").glob("page-*.md"))
+    ce.restore_pages([rec], corpus, tmp_path / "second")
+    assert sorted(p.name for p in (tmp_path / "second").glob("page-*.md")) == handles != []
+
+
+def test_read_urls_counts_a_redirect_as_its_target(corpus):
+    corpus["https://en.wikipedia.org/wiki/R21_vaccine"] = dict(corpus[R21], alias_of=R21)
+    messages = [
+        {
+            "role": "assistant",
+            "tool_calls": [
+                {
+                    "id": "c",
+                    "type": "function",
+                    "function": {
+                        "name": "get_web_content",
+                        "arguments": {"url": "https://en.wikipedia.org/wiki/R21_vaccine"},
+                    },
+                }
+            ],
+        }
+    ]
+    assert R21 in ce.read_urls(messages, corpus)

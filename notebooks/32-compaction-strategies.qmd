@@ -1,0 +1,457 @@
+---
+title: "Choosing a Compaction: Accuracy Against Cost in a Long Conversation"
+jupyter: python3
+---
+
+An agent in a long conversation eventually sends more than it can afford: every request carries the
+whole history, and a research conversation full of fetched pages grows fast. A compaction decides what
+each request leaves out ([notebook 28](28-managing-context.qmd) covers how). Leaving things out saves
+tokens and risks the agent forgetting something it needs. This notebook measures both sides of that
+trade for every compaction AIMU ships, on one long web-research conversation and two models.
+
+It is built to answer a practical question: which compaction, at which budget, should an assistant
+whose users pick their own model run by default? So cost is counted in tokens, not dollars, and the
+measure that ranks strategies is the tokens a request cannot reuse from a prefix cache. Accuracy and
+cost are reported side by side, never folded into one score.
+
+**What this notebook covers:**
+- A frozen web: real fetch tools reading a snapshot of Wikipedia, so every run sees the same pages
+- Recording one long conversation per model, then replaying probes against it under each compaction
+- Counting, offline, what each compaction would have sent and how much of it a cache could reuse
+- An LLM judge with a consistency check, and a decision rule applied to the results
+- A live check: do the leading strategies hold up when compaction can change what the agent does?
+- What one recorded run found, for one scenario on two models
+
+## A - Setup
+
+Every model, budget and threshold is set in one place, and every result record carries the
+configuration it ran under.
+
+- **Agent models:** Claude Opus 5.5, with prompt caching on, and `qwen3.8:27b` on a local Ollama
+  server, with its window opened to 131,072 tokens so the uncompacted baseline fits.
+- **Judge:** Claude Sonnet 5.5 for both models, so grading does not differ between them.
+- **Summarizer:** the same model as the agent it summarizes for.
+- **Budgets:** in estimated tokens, well below the recordings' peaks, so every strategy has to compact.
+
+```{python}
+#| label: setup
+import json
+import logging
+import os
+import random
+from pathlib import Path
+
+import requests
+
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
+import aimu
+import compaction_eval as ce
+
+MODELS = ("anthropic:claude-opus-5-5", "ollama:qwen3.8:27b")
+JUDGE = "anthropic:claude-sonnet-5-5"
+BUDGETS = (16_000, 32_000)
+REPEATS = 2
+THRESHOLDS = {"overall": 5, "category": 10}
+CONTEXT_LENGTH = 131_072
+REGRADE_SHARE = 0.2
+LIVE_RUNS = 3
+
+DATA = Path("data/compaction-eval")
+PAGES = DATA / "pages"  # fetch_page's store; content-addressed, so it is rebuilt from the corpus, not committed
+
+
+def slug(model: str) -> str:
+    return model.replace(":", "-").replace("/", "-")
+
+
+def make_client(model: str):
+    if model.startswith("anthropic:"):
+        return aimu.client(model, cache_prompt=True)
+    client = aimu.client(model)
+    if model.startswith("ollama:"):
+        client.default_generate_kwargs = {"context_length": CONTEXT_LENGTH}
+    return client
+
+
+def model_digests() -> dict[str, str]:
+    """Which build of each Ollama model ran: a tag like qwen3.8:27b can point at a new build tomorrow."""
+    host = os.environ.get("OLLAMA_HOST", "http://localhost:11434")
+    host = host if host.startswith("http") else f"http://{host}"
+    try:
+        tags = {t["name"]: t["digest"] for t in requests.get(f"{host}/api/tags", timeout=5).json()["models"]}
+    except (requests.RequestException, KeyError, ValueError):
+        return {}
+    names = {m.removeprefix("ollama:") for m in MODELS if m.startswith("ollama:")}
+    return {n: tags.get(n) or tags.get(f"{n}:latest") for n in sorted(names)}
+
+
+def run_config() -> dict:
+    return {"models": MODELS, "judge": JUDGE, "budgets": BUDGETS, "repeats": REPEATS, "thresholds": THRESHOLDS,
+            "context_length": CONTEXT_LENGTH, "model_digests": model_digests()}
+```
+
+Before a long stage starts, check that every model answers, and that Ollama accepts the window this
+notebook asks for.
+
+```{python}
+#| label: preflight-def
+def preflight(models) -> list[str]:
+    """Everything that would stop a run, one sentence each. An empty list means ready."""
+    problems = []
+    for model in models:
+        try:
+            client = make_client(model)
+            client.chat("Reply with the single word: ready")
+        except Exception as exc:
+            problems.append(f"{model} did not answer ({type(exc).__name__}: {exc})")
+    return problems
+```
+
+The check below names a model nobody has, and asserts that the problem is reported rather than raised:
+
+```{python}
+#| label: check-preflight
+problems = preflight(["ollama:no-such-model:1b"])
+assert len(problems) == 1 and "no-such-model:1b" in problems[0], problems
+```
+
+And the real check:
+
+```{python}
+#| label: preflight
+problems = preflight([*MODELS, JUDGE])
+if problems:
+    raise RuntimeError("Not ready to run:\n- " + "\n- ".join(problems))
+print("Ready:", [*MODELS, JUDGE])
+```
+
+## B - The frozen web
+
+The agent holds the web tools an assistant built on AIMU holds: `web_search`, `get_web_content`, and the
+page tools `fetch_page`, `read_page` and `find_in_page` ([notebook 31](31-document-collections.qmd)
+covers those), with guidance that prefers `fetch_page`. Only the network is replaced. The corpus is a
+snapshot of Wikipedia pages (CC BY-SA 4.0) fetched once through AIMU's own converter, so a stored page
+is exactly what `get_web_content` returned for it, navigation and references included. The fetch tools
+are AIMU's real implementations with their one fetch function swapped to read the snapshot, and a URL
+outside it reads like a dead link. `web_search` ranks the corpus with BM25.
+
+The corpus covers malaria vaccines: the two approved vaccines, the parasite and the mosquito, the
+organizations involved, other prevention tools, and a few plausible pages that are off the topic, so
+search has something to choose among.
+
+```{python}
+#| label: corpus
+corpus = ce.load_corpus(DATA)
+distinct = [u for u, p in corpus.items() if not p["alias_of"]]
+print(f"{len(corpus)} URLs, {len(distinct)} distinct pages, {sum(len(corpus[u]['text']) for u in distinct):,} characters")
+print(ce.make_search_tool(corpus)("R21 malaria vaccine efficacy", num_results=3))
+```
+
+What `fetch_page` returns for one of them, with a question:
+
+```{python}
+#| label: fetch-page
+tools = {t.__name__: t for t in ce.web_tools(corpus, PAGES)}
+with ce.frozen_web(corpus):
+    print(tools["fetch_page"]("https://en.wikipedia.org/wiki/Malaria_vaccine", "R21 phase III trial efficacy")[:1500])
+```
+
+## C - The scenario
+
+A scripted research chat: an opening request big enough to start a long chain of tool calls, follow-ups
+that need new pages, three details the user states in passing, one correction that replaces an earlier
+detail, and a final request that depends on all of it. The script does not depend on the agent's
+replies, so the same script drives every run.
+
+Probes are questions asked at a checkpoint, on a copy of the conversation as it stood then, so probes
+never see each other. They come in six categories: a fact from a page read early, a fact from a page
+read recently (a control), a detail the user stated, a detail the user later corrected, something the
+agent itself said, and the course of the research. Keys for the first four are quoted from the corpus
+or the script and checked below; the last two depend on what the agent did, so they are drafted from
+the recording in section E.
+
+```{python}
+#| label: scenario
+scenario = ce.load_scenario(DATA / "scenario.json")
+for number, turn in enumerate(scenario["turns"], 1):
+    print(f"{number:>2}. {turn}")
+problems = ce.check_scenario(scenario, corpus)
+assert problems == [], problems
+counts = {}
+for probe in scenario["probes"]:
+    counts[(probe["category"], probe["checkpoint"])] = counts.get((probe["category"], probe["checkpoint"]), 0) + 1
+print("\nprobes by (category, checkpoint):", dict(sorted(counts.items())))
+```
+
+## D - Recording
+
+Each model runs the whole script once with no compaction, and the conversation and the usage the
+provider reported for every request are saved. A recording that exists is loaded rather than rerun.
+
+```{python}
+#| label: record
+recordings = {}
+for model in MODELS:
+    path = DATA / f"recording-{slug(model)}.json"
+    if not path.exists():
+        rec = ce.record(make_client(model), scenario, corpus, pages_directory=PAGES)
+        rec["config"] = run_config()
+        ce.save_json(rec, path)
+    recordings[model] = ce.load_json(path)
+```
+
+How long each recording grew, and which tools the agent used:
+
+```{python}
+#| label: recording-shape
+tool_tokens = ce.tool_token_count(ce.web_tools(corpus))
+for model, rec in recordings.items():
+    sizes = [aimu.count_tokens(rec["messages"][:end]) for end in rec["turn_ends"]]
+    calls = {}
+    for message in rec["messages"]:
+        for call in message.get("tool_calls") or []:
+            calls[call["function"]["name"]] = calls.get(call["function"]["name"], 0) + 1
+    calibration = ce.calibrate(rec, tool_tokens=tool_tokens)
+    print(f"{model}: {len(rec['requests'])} requests, peak {max(sizes):,} estimated tokens")
+    print("  estimated tokens at each turn end:", [f"{s:,}" for s in sizes])
+    print("  tool calls:", calls)
+    print(f"  reported / estimated input tokens, median: {calibration['median']}")
+```
+
+The estimate is `len(text) // 4`, the same rule `count_tokens` and the budgets use. The last line is
+how it compares with what each provider actually counted, so a budget in estimated tokens can be read
+as real ones.
+
+## E - Keys from the recording
+
+Probes about the agent's own statements and its trajectory need keys from each recording. A model
+drafts them, and a person checks them before anything is graded against them. The run stops here until
+the drafts are reviewed and `keys_reviewed` is set in `scenario.json`.
+
+```{python}
+#| label: draft-keys
+drafter = make_client(JUDGE)
+for model, rec in recordings.items():
+    if not any(p.get("model") == model for p in scenario["probes"]):
+        scenario["probes"] += ce.draft_keys(drafter, rec, scenario, model=model, drafter_id=JUDGE)
+        ce.save_scenario(scenario, DATA / "scenario.json")
+for probe in scenario["probes"]:
+    if probe.get("model"):
+        print(f"[{probe['model']}] {probe['id']} (category {probe['category']}): {probe['question']}\n    key: {probe['key']}")
+ce.require_reviewed(scenario)
+```
+
+## F - What each strategy costs
+
+Every request in a recording is rebuilt as each strategy would have sent it: the messages before the
+reply it produced, compacted. Its tokens are counted, along with how many of them begin with exactly the
+messages the previous request began with. That shared start is what a prefix cache reuses: Anthropic's
+with `cache_prompt=True`, OpenAI's and Gemini's automatic caching, and a local server's KV cache. The rest
+is processed afresh, and that is the number this notebook ranks by. A compaction that moves its cut on
+every request sends fewer tokens and still makes nearly all of each request new.
+
+The strategies:
+
+- `none`: the baseline.
+- `trim`: drop the oldest groups until the request fits.
+- `mask`: replace old content with notes that name the message, which `get_message` reads back.
+- `mask+trim`: mask first, then trim whatever is still over.
+- `mask+trim-steps`: the same, but leaving out more than needed in whole steps, so the cut moves rarely.
+- `sticky-summary`: summarize the first time a request goes over budget, keep that summary, and fold it
+  into a new one at the next overflow.
+
+```{python}
+#| label: costs
+summarizers = {m: ce.CachedClient(make_client(m), DATA / f"summaries-{slug(m)}.json") for m in MODELS}
+costs, snapshots = {}, {}
+for model, rec in recordings.items():
+    positions = [rec["turn_ends"][c - 1] for c in scenario["checkpoints"]]
+    pairs = [("none", None)] + [(name, b) for name in ce.STRATEGIES if name != "none" for b in BUDGETS]
+    costs[model], snapshots[model] = {}, {}
+    for name, budget in pairs:
+        compaction = ce.strategy(name, budget or 0, summarizer=summarizers[model])
+        cost, snaps = ce.simulate(rec, compaction, tool_tokens=tool_tokens, snapshot_at=positions)
+        costs[model][(name, budget)], snapshots[model][(name, budget)] = cost, snaps
+
+for model in MODELS:
+    print(f"\n{model}")
+    print(f"{'strategy':<18}{'budget':>8}{'sent':>12}{'reusable':>10}{'non-reusable':>14}{'invalidating':>14}"
+          f"{'summarizer calls':>18}{'floors':>8}")
+    for (name, budget), c in costs[model].items():
+        print(f"{name:<18}{budget or '-':>8}{c['sent']:>12,}{c['reusable'] / c['sent']:>10.0%}{c['non_reusable']:>14,}"
+              f"{c['invalidating_requests']:>14}{c['summarizer']['calls']:>18}{c['floors']:>8}")
+```
+
+Summarizer calls count toward the strategy that made them, at the usage the provider reported, input
+and output, and floors are requests where the summary and the kept messages still did not fit and had
+to be trimmed. On Anthropic, an invalidating request also pays to write the cache again, at a premium
+over ordinary input; the table counts those requests rather than pricing them.
+
+Non-reusable tokens per request across the Opus conversation, at the smaller budget:
+
+```{python}
+#| label: cost-plot
+import matplotlib.pyplot as plt
+
+# The reference categorical palette, in its fixed order: each strategy keeps its color in every chart.
+COLORS = dict(zip(ce.STRATEGIES, ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"]))
+INK, MUTED = "#1f1f1f", "#6b6b6b"
+
+model = MODELS[0]
+fig, ax = plt.subplots(figsize=(9, 4))
+for name in ce.STRATEGIES:
+    pair = ("none", None) if name == "none" else (name, BUDGETS[0])
+    rows = costs[model][pair]["rows"]
+    ax.plot(range(len(rows)), [r["sent"] - r["reusable"] for r in rows], color=COLORS[name], linewidth=2, label=name)
+ax.set_xlabel("request", color=MUTED)
+ax.set_ylabel("non-reusable tokens (estimated)", color=MUTED)
+ax.set_title(f"{model}, budget {BUDGETS[0]:,}", color=INK, loc="left")
+ax.grid(axis="y", color="#e6e6e6", linewidth=0.8)
+ax.spines[["top", "right"]].set_visible(False)
+ax.legend(frameon=False, ncols=3, loc="upper left")
+plt.show()
+```
+
+## G - Replay
+
+Each probe is asked at its checkpoint, on a copy of the conversation as it stood there, by an agent
+holding the compaction under test with its state at that point, plus `get_message` (which comes with any
+compaction) and the web tools, so going back to a page is a legitimate way to recover, and its cost is
+counted. Each probe is asked `REPEATS` times. A run that raises is recorded as wrong, with its error.
+Results are saved after every answer, so a stage that stops resumes where it stopped.
+
+```{python}
+#| label: replay
+judge_client = make_client(JUDGE)
+stores = {m: ce.ResultStore(DATA / f"results-replay-{slug(m)}.json") for m in MODELS}
+ce.restore_pages(list(recordings.values()), corpus, PAGES)  # fetch_page handles in the recordings
+for model in MODELS:
+    ce.replay(stores[model], model=model, recording=recordings[model], scenario=scenario, corpus=corpus,
+              snapshots=snapshots[model], make_client=lambda m=model: make_client(m), judge_client=judge_client,
+              repeats=REPEATS, pages_directory=PAGES)
+records = [r for m in MODELS for r in stores[m].records()]
+overhead = {m: sum(r["usage"]["sent"] for r in stores[m].records()) for m in MODELS}
+print(f"{len(records)} graded answers; probe-answering tokens (evaluation overhead, not conversation cost): {overhead}")
+```
+
+## H - How consistent is the judge?
+
+Claude 5.x models take no temperature setting, so the judge cannot be pinned to temperature 0. Instead, a
+seeded sample of answers is graded a second time, and the share of grades that agree is reported.
+
+```{python}
+#| label: regrade
+sample = random.Random(32).sample([r for r in records if not r["error"]], k=int(len(records) * REGRADE_SHARE))
+agree = sum(ce.judge(judge_client, r["question"], r["answer_key"], r["answer"]).correct == r["correct"] for r in sample)
+print(f"{agree} of {len(sample)} regrades agree ({agree / len(sample):.0%})")
+```
+
+## I - Results
+
+Accuracy for each strategy and budget, overall and by category, next to what the conversation cost:
+
+```{python}
+#| label: results
+summary = ce.decision_summary(records, costs)
+for model in MODELS:
+    print(f"\n{model}")
+    categories = sorted(ce.CATEGORIES)
+    print(f"{'strategy':<18}{'budget':>8}{'overall':>9}" + "".join(f"{'c' + str(c):>6}" for c in categories)
+          + f"{'non-reusable':>14}")
+    for (name, budget), entry in summary[model].items():
+        cats = "".join(f"{entry['categories'].get(c, float('nan')):>6.0f}" for c in categories)
+        print(f"{name:<18}{budget or '-':>8}{entry['overall']:>8.0f}%{cats}{entry['non_reusable']:>14,}")
+
+failed = [r for r in records if r["error"]]
+print(f"\n{len(failed)} failed probe runs (graded wrong):")
+for r in failed:
+    print(f"  {r['model']} {r['strategy']} {r['budget']} {r['probe']}: {r['error'][:120]}")
+```
+
+Categories are 1 an early page fact, 2 a recent page fact, 3 a stated detail, 4 a corrected detail,
+5 the agent's own statement, 6 the research trajectory. With a few probes per category, one wrong answer
+moves a category by many points, so read the category columns as coarse.
+
+The trade-off itself: each point is one strategy at one budget, its accuracy against the tokens it could
+not reuse. Up and to the left is better.
+
+```{python}
+#| label: frontier
+fig, axes = plt.subplots(1, len(MODELS), figsize=(11, 4.5), sharey=True)
+for ax, model in zip(axes, MODELS):
+    for (name, budget), entry in summary[model].items():
+        marker = "o" if budget in (None, BUDGETS[0]) else "s"
+        ax.scatter(entry["non_reusable"], entry["overall"], s=64, marker=marker, color=COLORS[name],
+                   edgecolors="white", linewidths=2, zorder=3)
+        label = name if budget is None else f"{name} {budget // 1000}k"
+        ax.annotate(label, (entry["non_reusable"], entry["overall"]), xytext=(6, 4), textcoords="offset points",
+                    fontsize=8, color=INK)
+    ax.set_title(model, color=INK, loc="left")
+    ax.set_xlabel("non-reusable tokens over the conversation (estimated)", color=MUTED)
+    ax.grid(color="#e6e6e6", linewidth=0.8)
+    ax.spines[["top", "right"]].set_visible(False)
+axes[0].set_ylabel("probe accuracy (%)", color=MUTED)
+fig.text(0.01, -0.02, f"circle: budget {BUDGETS[0]:,} (and none); square: budget {BUDGETS[1]:,}", color=MUTED, fontsize=8)
+plt.tight_layout()
+plt.show()
+```
+
+The decision rule: a pair passes on a model if its overall accuracy is within 5 points of `none` and no
+category is more than 10 points lower. Among pairs that pass on both models, the recommendation is the
+one with the fewest non-reusable tokens, measured as a share of each model's own `none` so neither
+recording's length outweighs the other; ties go to fewer tokens sent.
+
+```{python}
+#| label: decide
+decision = ce.decide(summary, overall_drop=THRESHOLDS["overall"], category_drop=THRESHOLDS["category"])
+print("passes:", {m: decision["passes"][m] for m in MODELS})
+print("met the rule:", decision["met_rule"])
+print("recommended:", decision["recommended"])
+print("live finalists:", decision["finalists"])
+```
+
+## J - Live check
+
+Replay holds the conversation fixed, so it cannot show a compaction changing what the agent does next: a
+model that forgot a page may fetch it again, or answer differently and steer the rest of the chat. Here
+each finalist runs the whole script live, `LIVE_RUNS` times, with its compaction applied, and is probed at
+the checkpoints. Only the probes whose keys come from the corpus or the script are scored, since they hold
+for any trajectory. For a page fact, each run also records whether it had read the page holding the
+answer, since an answer the agent had to look up tests research rather than memory.
+
+```{python}
+#| label: live
+live = ce.ResultStore(DATA / "results-live.json")
+for model in MODELS:
+    for name, budget in [("none", None), *decision["finalists"][model]]:
+        for run in range(LIVE_RUNS):
+            key = live.key(model=model, strategy=name, budget=budget, run=run)
+            if live.has(key):
+                continue
+            summarizer = ce.CachedClient(make_client(model), DATA / f"summaries-live-{slug(model)}.json")
+            result = ce.live_run(make_client(model), scenario, corpus, ce.strategy(name, budget or 0, summarizer=summarizer),
+                                 model=model, make_probe_client=lambda m=model: make_client(m), judge_client=judge_client)
+            rec = result["recording"]
+            fetched = [u for m in rec["messages"] for u in ce.read_urls([m], corpus)]
+            live.add({"key": key, "model": model, "strategy": name, "budget": budget, "run": run,
+                      "sent": sum(ce.sent_tokens(r["usage"]) for r in rec["requests"]),
+                      "cache_read": sum((r["usage"] or {}).get("cache_read_input_tokens") or 0 for r in rec["requests"]),
+                      "refetches": len(fetched) - len(set(fetched)), "get_message_calls": rec["get_message_calls"],
+                      "compacted": rec["compacted"], "probes": result["probes"]})
+
+for model in MODELS:
+    print(f"\n{model}")
+    for r in (r for r in live.records() if r["model"] == model):
+        correct = sum(p["correct"] for p in r["probes"])
+        read = [p for p in r["probes"] if p["category"] == 1]
+        print(f"  {r['strategy']:<18}{r['budget'] or '-':>7} run {r['run']}: {correct}/{len(r['probes'])} correct, "
+              f"sent {r['sent']:,} ({r['cache_read'] / max(r['sent'], 1):.0%} cache read), {r['refetches']} re-fetches, "
+              f"{r['get_message_calls']} get_message calls, {r['compacted']} compaction changes, "
+              f"page read for {sum(bool(p['had_read_source']) for p in read)}/{len(read)} early-page probes")
+```
+
+## K - What this run found
+
+To be written from the recorded results.
