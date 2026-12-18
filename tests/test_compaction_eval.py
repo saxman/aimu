@@ -476,6 +476,7 @@ def test_tool_token_count_reads_the_specs(corpus):
 # --- Task 5: probes, judge, results store, decision rule -----------------------------------------
 
 import copy  # noqa: E402
+from unittest.mock import MagicMock  # noqa: E402
 
 
 class RaisingMock(MockModelClient):
@@ -633,3 +634,200 @@ def test_decide_falls_back_when_nothing_passes():
     result = ce.decide(summary)
     assert not result["met_rule"]
     assert result["finalists"] == {"a": [("mask", 16000)], "b": [("trim", 16000)]}
+
+
+# --- Task 7: notebook helpers --------------------------------------------------------------------
+
+
+def _two_turn_recording(two_turns, corpus):
+    return ce.record(MockModelClient(["a1", "a2"]), two_turns, corpus)
+
+
+def test_probes_for_keeps_shared_keys_and_this_models_own(scenario):
+    scenario["probes"].append(
+        {
+            "id": "p3",
+            "category": 5,
+            "checkpoint": 4,
+            "question": "q",
+            "key": "k",
+            "evidence": None,
+            "drafted_by": "m",
+            "model": "a",
+        }
+    )
+    scenario["probes"].append(
+        {
+            "id": "p4",
+            "category": 6,
+            "checkpoint": 4,
+            "question": "q",
+            "key": "k",
+            "evidence": None,
+            "drafted_by": "m",
+            "model": "b",
+        }
+    )
+    assert [p["id"] for p in ce.probes_for(scenario, "a")] == ["p1", "p2", "p3"]
+
+
+def test_checkpoint_history_ends_at_the_turn(two_turns, corpus):
+    rec = _two_turn_recording(two_turns, corpus)
+    assert ce.checkpoint_history(rec, 1) == rec["messages"][: rec["turn_ends"][0]]
+
+
+def test_replay_asks_each_probe_per_repeat_and_resumes(two_turns, corpus, tmp_path):
+    rec = _two_turn_recording(two_turns, corpus)
+    two_turns["probes"] = [dict(two_turns["probes"][1], checkpoint=2)]
+    store = ce.ResultStore(tmp_path / "r.json")
+    asked = []
+
+    def make_client():
+        asked.append(1)
+        return MockModelClient(["district nurses"])
+
+    snapshots = {("none", None): {pos: ce.no_compaction for pos in rec["turn_ends"]}}
+    judge_client = FakeJudge(ce.Verdict(correct=True, reason="ok"))
+    ce.replay(
+        store,
+        model="m",
+        recording=rec,
+        scenario=two_turns,
+        corpus=corpus,
+        snapshots=snapshots,
+        make_client=make_client,
+        judge_client=judge_client,
+        repeats=2,
+    )
+    assert len(asked) == 2 and len(store.records()) == 2
+    record = store.records()[0]
+    assert record["strategy"] == "none" and record["budget"] is None and record["correct"] is True
+    assert record["category"] == 3 and record["checkpoint"] == 2
+    ce.replay(
+        store,
+        model="m",
+        recording=rec,
+        scenario=two_turns,
+        corpus=corpus,
+        snapshots=snapshots,
+        make_client=make_client,
+        judge_client=judge_client,
+        repeats=2,
+    )
+    assert len(asked) == 2  # resumed: nothing asked twice
+
+
+def test_replay_uses_a_fresh_copy_of_a_stateful_compaction(two_turns, corpus, tmp_path):
+    rec = _two_turn_recording(two_turns, corpus)
+    two_turns["probes"] = [dict(two_turns["probes"][1], checkpoint=2)]
+    sticky = ce.StickySummary(10**9, FakeSummarizer())
+    sticky.calls.append({"usage": None})
+    snapshots = {("sticky-summary", 16000): {rec["turn_ends"][1]: sticky}}
+    ce.replay(
+        ce.ResultStore(tmp_path / "r.json"),
+        model="m",
+        recording=rec,
+        scenario=two_turns,
+        corpus=corpus,
+        snapshots=snapshots,
+        make_client=lambda: MockModelClient(["x"]),
+        judge_client=FakeJudge(ce.Verdict(correct=False, reason="")),
+        repeats=1,
+    )
+    assert len(sticky.calls) == 1
+
+
+def test_draft_keys_tags_model_and_drafter(two_turns, corpus):
+    from compaction_eval import DraftedProbe, DraftedProbes
+
+    rec = _two_turn_recording(two_turns, corpus)
+    reply = DraftedProbes(
+        probes=[
+            DraftedProbe(category=5, question="What did you first say?", key="a1"),
+            DraftedProbe(category=6, question="Did you search?", key="no"),
+        ]
+    )
+    drafter = FakeJudge(reply)
+    drafter.verdict = reply
+
+    def generate(prompt, schema=None, **kwargs):
+        drafter.prompts.append(prompt)
+        return reply
+
+    drafter.generate = generate
+    drafter.model = MagicMock(value="claude-sonnet-5-5")
+    drafted = ce.draft_keys(drafter, rec, two_turns, model="m", drafter_id="anthropic:claude-sonnet-5-5")
+    assert {p["category"] for p in drafted} == {5, 6}
+    assert all(p["model"] == "m" and p["drafted_by"] == "anthropic:claude-sonnet-5-5" for p in drafted)
+    assert all(p["checkpoint"] in two_turns["checkpoints"] and p["evidence"] is None for p in drafted)
+    assert len({p["id"] for p in drafted}) == len(drafted)
+    assert "a1" in drafter.prompts[0]  # the transcript includes the agent's own replies
+
+
+def test_decision_summary_feeds_decide(tmp_path):
+    records = [
+        {"model": "a", "strategy": "none", "budget": None, "category": 1, "correct": True, "error": None},
+        {"model": "a", "strategy": "trim", "budget": 16000, "category": 1, "correct": False, "error": None},
+        {"model": "a", "strategy": "trim", "budget": 16000, "category": 1, "correct": True, "error": None},
+    ]
+    costs = {
+        "a": {("none", None): {"non_reusable": 100, "sent": 200}, ("trim", 16000): {"non_reusable": 50, "sent": 90}}
+    }
+    summary = ce.decision_summary(records, costs)
+    assert summary["a"][("trim", 16000)] == {"overall": 50.0, "categories": {1: 50.0}, "non_reusable": 50, "sent": 90}
+    assert summary["a"][("none", None)]["overall"] == 100.0
+
+
+def test_live_run_probes_at_checkpoints_and_notes_whether_the_source_was_read(two_turns, corpus, tmp_path):
+    two_turns["probes"] = [dict(two_turns["probes"][0], checkpoint=2), dict(two_turns["probes"][1], checkpoint=2)]
+    responses = [{"tool": "get_web_content", "arguments": {"url": R21}}, "a1", "a2"]
+    result = ce.live_run(
+        MockModelClient(responses),
+        two_turns,
+        corpus,
+        ce.strategy("none", 0),
+        model="m",
+        make_probe_client=lambda: MockModelClient(["75 percent"]),
+        judge_client=FakeJudge(ce.Verdict(correct=True, reason="")),
+        categories=(1, 2, 3, 4),
+    )
+    by_id = {r["probe"]: r for r in result["probes"]}
+    assert by_id["p1"]["had_read_source"] is True
+    assert by_id["p2"]["had_read_source"] is None  # a script fact has no page to read
+    assert result["recording"]["turn_ends"]
+
+
+class CountingClient:
+    def __init__(self):
+        self.calls, self.last_usage = 0, None
+
+    def generate(self, prompt, schema=None, **kwargs):
+        self.calls += 1
+        self.last_usage = {"input_tokens": 3, "output_tokens": 1}
+        return ce.Verdict(correct=True, reason=prompt) if schema else f"text for {prompt}"
+
+
+def test_cached_client_replays_a_seen_prompt_from_disk(tmp_path):
+    inner = CountingClient()
+    cached = ce.CachedClient(inner, tmp_path / "cache.json")
+    assert cached.generate("p") == "text for p" and cached.last_usage["input_tokens"] == 3
+    again = ce.CachedClient(inner, tmp_path / "cache.json")
+    assert again.generate("p") == "text for p" and inner.calls == 1
+    assert again.last_usage == {"input_tokens": 3, "output_tokens": 1}  # the recorded cost, not zero
+
+
+def test_cached_client_rebuilds_a_structured_reply(tmp_path):
+    from compaction_review import ReviewPlan, Span
+
+    class PlanClient(CountingClient):
+        def generate(self, prompt, schema=None, **kwargs):
+            self.calls += 1
+            return ReviewPlan(spans=[Span(first=2, last=4, summary="s")])
+
+    inner = PlanClient()
+    ce.CachedClient(inner, tmp_path / "c.json").generate("p", schema=ReviewPlan)
+    reply = ce.CachedClient(inner, tmp_path / "c.json").generate("p", schema=ReviewPlan)
+    assert isinstance(reply.spans[0], Span) and inner.calls == 1
+    verdict = ce.CachedClient(CountingClient(), tmp_path / "v.json")
+    verdict.generate("q", schema=ce.Verdict)
+    assert ce.CachedClient(CountingClient(), tmp_path / "v.json").generate("q", schema=ce.Verdict).correct

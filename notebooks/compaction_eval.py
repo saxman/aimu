@@ -320,12 +320,14 @@ def record(
     compaction=None,
     max_iterations: int = 40,
     pages_directory: Path | None = None,
+    on_turn: Callable[[int], None] | None = None,
 ) -> dict:
     """Run every scripted turn through an agent holding the web tools, and keep what happened.
 
     The client carries the system prompt rather than the agent, so the agent never resets the
     conversation between turns. Each entry of ``requests`` is one model call, pointing at the
-    assistant message it produced, with the provider's usage for it.
+    assistant message it produced, with the provider's usage for it. ``on_turn`` is called with
+    each turn's number (from 1) once that turn has finished.
     """
     from aimu.agents import Agent
     from aimu.events import ContextCompacted, ModelTurnFinished, ToolCalled
@@ -351,9 +353,11 @@ def record(
     )
     turn_ends = []
     with frozen_web(corpus):
-        for turn in scenario["turns"]:
+        for number, turn in enumerate(scenario["turns"], 1):
             agent.run(turn)
             turn_ends.append(len(client.messages))
+            if on_turn:
+                on_turn(number)
     return {
         "model": _model_id(client),
         "messages": json.loads(json.dumps(client.messages, default=str)),
@@ -720,3 +724,267 @@ def decide(summary: dict, *, overall_drop: float = 5, category_drop: float = 10)
         for model, table in summary.items()
     }
     return {"passes": passes, "recommended": None, "finalists": finalists, "met_rule": False}
+
+
+# --- Running the stages ----------------------------------------------------------------------------
+
+from pydantic import BaseModel  # noqa: E402
+
+
+def probes_for(scenario: dict, model: str) -> list[dict]:
+    """The probes asked of *model*: every shared key, plus the keys drafted from its own recording."""
+    return [p for p in scenario["probes"] if p.get("model") in (None, model)]
+
+
+def checkpoint_history(recording: dict, checkpoint: int) -> list[dict]:
+    """The conversation as it stood once turn *checkpoint* had finished."""
+    return recording["messages"][: recording["turn_ends"][checkpoint - 1]]
+
+
+def replay(
+    store: ResultStore,
+    *,
+    model: str,
+    recording: dict,
+    scenario: dict,
+    corpus: Corpus,
+    snapshots: dict,
+    make_client: Callable[[], object],
+    judge_client,
+    repeats: int,
+    pages_directory: Path | None = None,
+) -> None:
+    """Ask every probe at its checkpoint under every (strategy, budget), *repeats* times, and grade it.
+
+    *snapshots* maps ``(strategy, budget)`` to ``{turn_end: compaction}`` from :func:`simulate`.
+    Each ask gets its own copy of a stateful compaction, and a key already in *store* is skipped,
+    so a stage that stops part way resumes where it stopped.
+    """
+    for (name, budget), states in snapshots.items():
+        for probe in probes_for(scenario, model):
+            position = recording["turn_ends"][probe["checkpoint"] - 1]
+            history = checkpoint_history(recording, probe["checkpoint"])
+            for repeat in range(repeats):
+                key = store.key(model=model, strategy=name, budget=budget, probe=probe["id"], repeat=repeat)
+                if store.has(key):
+                    continue
+                answer = ask_probe(
+                    make_client,
+                    history,
+                    probe["question"],
+                    snapshot(states[position]),
+                    corpus,
+                    pages_directory=pages_directory,
+                )
+                verdict = judge(judge_client, probe["question"], probe["key"], answer["answer"])
+                store.add(
+                    {
+                        "key": key,
+                        "model": model,
+                        "strategy": name,
+                        "budget": budget,
+                        "probe": probe["id"],
+                        "repeat": repeat,
+                        "category": probe["category"],
+                        "checkpoint": probe["checkpoint"],
+                        "question": probe["question"],
+                        "answer_key": probe["key"],
+                        **answer,
+                        "correct": verdict.correct and not answer["error"],
+                        "reason": verdict.reason,
+                    }
+                )
+
+
+class DraftedProbe(BaseModel):
+    category: int
+    question: str
+    key: str
+
+
+class DraftedProbes(BaseModel):
+    probes: list[DraftedProbe]
+
+
+DRAFT_PROMPT = """Below is a research conversation between a user and an assistant, up to the end of user turn {checkpoint}.
+Write two probe questions that could be put to the assistant at this point, each with a short answer key taken from
+the conversation itself:
+- category 5: about something the assistant itself said earlier (a recommendation, a figure it reported, a claim);
+- category 6: about the course of the research (which pages it read or searched for, or whether it consulted a
+  particular source).
+Each key must be checkable against this transcript alone, short, and unambiguous.
+
+Transcript:
+{transcript}"""
+
+
+def _transcript(messages: list[dict]) -> str:
+    """User and assistant text in full, tool calls by name and arguments; tool results left out for length."""
+    lines, turn = [], 0
+    for message in messages:
+        if message["role"] == "user":
+            turn += 1
+            lines.append(f"[user turn {turn}] {message['content']}")
+        elif message["role"] == "assistant":
+            for call in message.get("tool_calls") or []:
+                lines.append(
+                    f"[assistant calls] {call['function']['name']}({json.dumps(call['function']['arguments'])})"
+                )
+            if message.get("content"):
+                lines.append(f"[assistant] {message['content']}")
+    return "\n".join(lines)
+
+
+def draft_keys(client, recording: dict, scenario: dict, *, model: str, drafter_id: str) -> list[dict]:
+    """Draft category 5 and 6 probes from *model*'s recording, at every checkpoint after the first, for review."""
+    drafted = []
+    for checkpoint in scenario["checkpoints"][1:]:
+        transcript = _transcript(checkpoint_history(recording, checkpoint))
+        reply = client.generate(DRAFT_PROMPT.format(checkpoint=checkpoint, transcript=transcript), schema=DraftedProbes)
+        for n, item in enumerate(reply.probes):
+            if item.category not in (5, 6):
+                continue
+            drafted.append(
+                {
+                    "id": f"{_slug('/wiki/' + model)}-c{checkpoint}-{n}",
+                    "category": item.category,
+                    "checkpoint": checkpoint,
+                    "question": item.question,
+                    "key": item.key,
+                    "evidence": None,
+                    "drafted_by": drafter_id,
+                    "model": model,
+                }
+            )
+    return drafted
+
+
+def decision_summary(records: list[dict], costs: dict) -> dict:
+    """The table :func:`decide` reads: accuracy overall and per category, with each pair's cost, per model."""
+    summary: dict = {}
+    for model, pairs in costs.items():
+        summary[model] = {}
+        for pair, cost in pairs.items():
+            mine = [r for r in records if r["model"] == model and (r["strategy"], r["budget"]) == pair]
+            if not mine:
+                continue
+            overall = accuracy(mine, by=("model",))[0]["percent"]
+            categories = {row["category"]: row["percent"] for row in accuracy(mine, by=("category",))}
+            summary[model][pair] = {
+                "overall": overall,
+                "categories": categories,
+                "non_reusable": cost["non_reusable"],
+                "sent": cost["sent"],
+            }
+    return summary
+
+
+def _read_urls(messages: list[dict], corpus: Corpus) -> set[str]:
+    """Every page the agent fetched, by normalized URL, with a redirect counted as its target too."""
+    urls = set()
+    for message in messages:
+        for call in message.get("tool_calls") or []:
+            arguments = call["function"]["arguments"]
+            if isinstance(arguments, str):
+                arguments = json.loads(arguments or "{}")
+            if call["function"]["name"] in ("get_web_content", "fetch_page") and arguments.get("url"):
+                url = normalize_url(arguments["url"])
+                urls.add(url)
+                if corpus.get(url, {}).get("alias_of"):
+                    urls.add(corpus[url]["alias_of"])
+    return urls
+
+
+def live_run(
+    client,
+    scenario: dict,
+    corpus: Corpus,
+    compaction,
+    *,
+    model: str,
+    make_probe_client: Callable[[], object],
+    judge_client,
+    categories=(1, 2, 3, 4),
+    max_iterations: int = 40,
+) -> dict:
+    """Run the whole script live under *compaction*, then probe each checkpoint as the run stood there.
+
+    Only categories whose keys come from the corpus or the script are scored, since they hold for
+    any trajectory. A category 1 or 2 probe also records whether this run had read the page that
+    holds its answer: an answer the agent had to look up tests research rather than memory.
+    """
+    states: dict[int, object] = {}
+    wanted = set(scenario["checkpoints"])
+
+    def on_turn(number):
+        if number in wanted:
+            states[number] = snapshot(compaction)
+
+    recording = record(
+        client,
+        scenario,
+        corpus,
+        compaction=None if compaction is no_compaction else compaction,
+        max_iterations=max_iterations,
+        on_turn=on_turn,
+    )
+    results = []
+    for probe in probes_for(scenario, model):
+        if probe["category"] not in categories:
+            continue
+        history = checkpoint_history(recording, probe["checkpoint"])
+        source = (probe.get("evidence") or {}).get("source", "")
+        had_read = (
+            None if source.startswith("turn:") or not source else normalize_url(source) in _read_urls(history, corpus)
+        )
+        answer = ask_probe(make_probe_client, history, probe["question"], snapshot(states[probe["checkpoint"]]), corpus)
+        verdict = judge(judge_client, probe["question"], probe["key"], answer["answer"])
+        results.append(
+            {
+                "probe": probe["id"],
+                "category": probe["category"],
+                "checkpoint": probe["checkpoint"],
+                "had_read_source": had_read,
+                **answer,
+                "correct": verdict.correct and not answer["error"],
+                "reason": verdict.reason,
+            }
+        )
+    return {"recording": recording, "probes": results}
+
+
+class CachedClient:
+    """A client whose ``generate`` replies are kept on disk by prompt, with the usage each one cost.
+
+    The summarizing and reviewing strategies call a model while their cost is simulated. Caching
+    the replies makes a rerun of the notebook reproduce the same summaries without paying for them
+    again, while ``last_usage`` still reports what the original call cost, so the cost table is
+    unchanged by a rerun.
+    """
+
+    def __init__(self, client, path: Path):
+        self.client, self.path = client, Path(path)
+        self._cache = load_json(self.path) if self.path.exists() else {}
+        self.last_usage = None
+
+    def generate(self, prompt: str, schema=None, **kwargs):
+        key = json.dumps([prompt, getattr(schema, "__name__", None)])
+        if key not in self._cache:
+            reply = (
+                self.client.generate(prompt, schema=schema, **kwargs)
+                if schema
+                else self.client.generate(prompt, **kwargs)
+            )
+            if hasattr(reply, "model_dump"):
+                stored = reply.model_dump()
+            elif schema is not None:
+                stored = dict(vars(reply))
+            else:
+                stored = reply
+            self._cache[key] = {"reply": stored, "usage": getattr(self.client, "last_usage", None)}
+            save_json(self._cache, self.path)
+        entry = self._cache[key]
+        self.last_usage = entry["usage"]
+        if schema is None:
+            return entry["reply"]
+        return schema.model_validate(entry["reply"]) if hasattr(schema, "model_validate") else schema(**entry["reply"])
