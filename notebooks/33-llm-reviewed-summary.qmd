@@ -1,0 +1,365 @@
+---
+title: "Letting a Model Choose What to Summarize"
+jupyter: python3
+---
+
+The summarizing compaction in [notebook 32](32-compaction-strategies.qmd) decides by position: when a
+request goes over budget, it summarizes everything between the task and the most recent messages. A
+person compacting a conversation by hand would decide by content instead: fold a finished detour into a
+line, keep the page the user keeps asking about, never paraphrase a figure that will be quoted later.
+
+This notebook tests whether a model can make that call. When a request goes over budget, a reviewer
+model sees a numbered listing of the conversation, may read up to five messages in full, and returns
+spans to replace, each with the summary it wrote. The plan is checked before it is applied: a span may not
+cover the system message or the task, split a tool call from its results, or overlap another. A plan that
+fails is sent back once with the problems named, and a second failure falls back to trimming. Each
+summarized message keeps its place in the list, with a note naming the message that holds its summary, so
+`get_message` can still read the original.
+
+It runs on the recordings, probes and judge from notebook 32, so its results sit in the same table as
+the strategies AIMU ships.
+
+**What this notebook covers:**
+- What the reviewer sees, and one plan it made, checked and applied
+- What reviewing costs: reviewer calls per conversation, the tokens they spend, and plans rejected
+- Whether the reviewer does better when it also sees the user's latest request
+- Whether a small reviewer does as well as the agent's own model
+- Accuracy against cost, next to `none`, `sticky-summary` and notebook 32's recommendation
+
+## A - Setup
+
+The configuration is notebook 32's, so results from the two notebooks compare directly. Two reviewers
+are tried for each agent model: the agent's own model, and a small one from the same provider.
+
+```{python}
+#| label: setup
+import logging
+import os
+import random
+from pathlib import Path
+
+import requests
+
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
+import aimu
+import compaction_eval as ce
+import compaction_review as cr
+
+MODELS = ("anthropic:claude-opus-5-5", "ollama:qwen3.8:27b")
+JUDGE = "anthropic:claude-sonnet-5-5"
+BUDGETS = (16_000, 32_000)
+REPEATS = 2
+THRESHOLDS = {"overall": 5, "category": 10}
+CONTEXT_LENGTH = 131_072
+REGRADE_SHARE = 0.2
+LIVE_RUNS = 3
+
+REVIEWERS = {
+    "anthropic:claude-opus-5-5": {"same": "anthropic:claude-opus-5-5", "small": "anthropic:claude-haiku-5-5"},
+    "ollama:qwen3.8:27b": {"same": "ollama:qwen3.8:27b", "small": "ollama:qwen3:8b"},
+}
+SMALL_CONTEXT = {"ollama:qwen3:8b": 40_960}  # its trained window; the 131,072 above is qwen3.8's
+
+DATA = Path("data/compaction-eval")
+PAGES = DATA / "pages"
+
+
+def slug(model: str) -> str:
+    return model.replace(":", "-").replace("/", "-")
+
+
+def make_client(model: str):
+    if model.startswith("anthropic:"):
+        return aimu.client(model, cache_prompt=True)
+    client = aimu.client(model)
+    if model.startswith("ollama:"):
+        client.default_generate_kwargs = {"context_length": SMALL_CONTEXT.get(model, CONTEXT_LENGTH)}
+    return client
+
+
+def model_digests() -> dict[str, str]:
+    """Which build of each Ollama model ran: a tag like qwen3.8:27b can point at a new build tomorrow."""
+    host = os.environ.get("OLLAMA_HOST", "http://localhost:11434")
+    host = host if host.startswith("http") else f"http://{host}"
+    try:
+        tags = {t["name"]: t["digest"] for t in requests.get(f"{host}/api/tags", timeout=5).json()["models"]}
+    except (requests.RequestException, KeyError, ValueError):
+        return {}
+    names = {m.removeprefix("ollama:") for r in REVIEWERS.values() for m in r.values() if m.startswith("ollama:")}
+    return {n: tags.get(n) or tags.get(f"{n}:latest") for n in sorted(names)}
+
+
+def variant(reviewer: str, sees_request: bool) -> str:
+    return f"reviewed-{reviewer}" + ("+request" if sees_request else "")
+
+
+VARIANTS = [(reviewer, sees) for reviewer in ("same", "small") for sees in (False, True)]
+```
+
+Every reviewer call goes through a cache on disk, keyed by its prompt, so rerunning a cell replays the
+reviewer's answers instead of paying for them again.
+
+```{python}
+#| label: reviewers
+def reviewer_client(model: str, reviewer: str):
+    return ce.CachedClient(make_client(REVIEWERS[model][reviewer]), DATA / f"reviews-{slug(model)}-{reviewer}.json")
+
+
+problems = []
+for model in {m for r in REVIEWERS.values() for m in r.values()} | {JUDGE}:
+    try:
+        make_client(model).chat("Reply with the single word: ready")
+    except Exception as exc:
+        problems.append(f"{model} did not answer ({type(exc).__name__}: {exc})")
+if problems:
+    raise RuntimeError("Not ready to run:\n- " + "\n- ".join(problems))
+```
+
+The recordings, corpus and reviewed keys come from notebook 32, which must have run through section E.
+
+```{python}
+#| label: load
+corpus = ce.load_corpus(DATA)
+scenario = ce.load_scenario(DATA / "scenario.json")
+ce.require_reviewed(scenario)
+recordings = {m: ce.load_json(DATA / f"recording-{slug(m)}.json") for m in MODELS}
+tool_tokens = ce.tool_token_count(ce.web_tools(corpus))
+ce.restore_pages(list(recordings.values()), corpus, PAGES)
+```
+
+## B - What the reviewer sees
+
+The listing for the Opus conversation as it stood after turn 8. Each line is one message: its number,
+its role, the tool it called or answered, its size, and the start of its text. The reviewer chooses
+spans from this, and may ask for up to five messages in full before it does.
+
+```{python}
+#| label: listing
+opus = recordings[MODELS[0]]
+history = ce.checkpoint_history(opus, 8)
+lines = cr.review_listing(history).splitlines()
+print(f"{len(history)} messages, about {aimu.count_tokens(history):,} estimated tokens\n")
+print("\n".join(lines[:30]))
+if len(lines) > 40:
+    print(f"... {len(lines) - 40} more ...")
+print("\n".join(lines[-10:]))
+```
+
+## C - One plan
+
+One review of the Opus conversation, at the first turn that goes over the smaller budget. A wrapper
+keeps each reply the reviewer gave, so the steps can be shown: what it asked to read, the plan it
+returned, whether the plan passed the checks, and what the request looks like once it is applied.
+
+```{python}
+#| label: one-plan
+class Kept:
+    """A reviewer that keeps its replies, for showing."""
+
+    def __init__(self, client):
+        self.client, self.replies = client, []
+
+    @property
+    def last_usage(self):
+        return self.client.last_usage
+
+    def generate(self, prompt, **kwargs):
+        reply = self.client.generate(prompt, **kwargs)
+        self.replies.append(reply)
+        return reply
+
+
+end = next(e for e in opus["turn_ends"] if aimu.count_tokens(opus["messages"][:e]) > BUDGETS[0])
+messages = opus["messages"][:end]
+kept = Kept(reviewer_client(MODELS[0], "same"))
+review = cr.ReviewedSummary(BUDGETS[0], kept)
+request = review(messages)
+
+read, plan = kept.replies[0], kept.replies[-1]
+print(f"{len(messages)} messages, {aimu.count_tokens(messages):,} estimated tokens; budget {BUDGETS[0]:,}")
+print("asked to read:", read.read)
+for span in plan.spans:
+    print(f"\nspan {span.first}-{span.last}:\n{span.summary}")
+print("\nchecks:", cr.check_plan(messages, review.spans) or "passed")
+print("rejected on the way:", review.rejections or "none")
+print(f"applied: {aimu.count_tokens(request):,} estimated tokens, trimmed to fit: {review.floors > 0}")
+```
+
+The first summarized message and the two after it, as the next request would send them:
+
+```{python}
+#| label: applied
+first = review.spans[0].first
+for index in range(max(first - 1, 0), min(first + 3, len(request))):
+    text = cr._text(request[index])
+    print(f"[{index}] {request[index]['role']}: {text[:400]}{' ...' if len(text) > 400 else ''}\n")
+```
+
+## D - What reviewing costs
+
+Each variant is replayed over every request of both recordings, as in notebook 32 section F. A reviewer
+is called only when a request goes over budget, and a plan stays in place until the conversation outgrows
+it, so the calls per conversation are the number that matters: each one is a full extra model call
+reading a listing of the whole conversation. Summaries are not reused across a re-plan unless a new span
+leaves an old one whole, so the request prefix changes at every call.
+
+```{python}
+#| label: costs
+costs, snapshots, rejections = {}, {}, {}
+for model, rec in recordings.items():
+    positions = [rec["turn_ends"][c - 1] for c in scenario["checkpoints"]]
+    costs[model], snapshots[model] = {}, {}
+    for reviewer, sees in VARIANTS:
+        for budget in BUDGETS:
+            pair = (variant(reviewer, sees), budget)
+            compaction = cr.ReviewedSummary(budget, reviewer_client(model, reviewer), sees_request=sees)
+            costs[model][pair], snapshots[model][pair] = ce.simulate(
+                rec, compaction, tool_tokens=tool_tokens, snapshot_at=positions)
+            rejections[(model, pair)] = len(compaction.rejections)
+
+for model in MODELS:
+    print(f"\n{model}")
+    print(f"{'variant':<24}{'budget':>8}{'non-reusable':>14}{'reviewer calls':>16}{'reviewer in':>13}"
+          f"{'reviewer out':>14}{'rejected':>10}{'floors':>8}")
+    for (name, budget), c in costs[model].items():
+        s = c["summarizer"]
+        print(f"{name:<24}{budget:>8}{c['non_reusable']:>14,}{s['calls']:>16}{s['input']:>13,}{s['output']:>14,}"
+              f"{rejections[(model, (name, budget))]:>10}{c['floors']:>8}")
+```
+
+A review is two calls (read, then plan), three when a plan is sent back. Reviewer tokens are what the
+provider reported. The non-reusable column is the conversation's own requests only, so the reviewer's
+tokens add to it.
+
+## E - Replay and results
+
+The probes, repeats and judge are notebook 32's. Results are stored separately, in
+`results-replay-reviewed-<model>.json`, and read next to notebook 32's.
+
+```{python}
+#| label: replay
+judge_client = make_client(JUDGE)
+stores = {m: ce.ResultStore(DATA / f"results-replay-reviewed-{slug(m)}.json") for m in MODELS}
+for model in MODELS:
+    ce.replay(stores[model], model=model, recording=recordings[model], scenario=scenario, corpus=corpus,
+              snapshots=snapshots[model], make_client=lambda m=model: make_client(m), judge_client=judge_client,
+              repeats=REPEATS, pages_directory=PAGES)
+records = [r for m in MODELS for r in stores[m].records()]
+sample = random.Random(33).sample([r for r in records if not r["error"]], k=int(len(records) * REGRADE_SHARE))
+agree = sum(ce.judge(judge_client, r["question"], r["answer_key"], r["answer"]).correct == r["correct"] for r in sample)
+print(f"{len(records)} graded answers; {agree} of {len(sample)} regrades agree ({agree / len(sample):.0%})")
+```
+
+Notebook 32's results and costs, recomputed from its cached summaries so nothing is paid again, give the
+rows to compare with: `none`, `sticky-summary`, and the pair notebook 32 recommended.
+
+```{python}
+#| label: compare
+earlier = [r for m in MODELS for r in ce.ResultStore(DATA / f"results-replay-{slug(m)}.json").records()]
+shipped = {}
+for model, rec in recordings.items():
+    summarizer = ce.CachedClient(make_client(model), DATA / f"summaries-{slug(model)}.json")
+    pairs = [("none", None)] + [(name, b) for name in ce.STRATEGIES if name != "none" for b in BUDGETS]
+    shipped[model] = {pair: ce.simulate(rec, ce.strategy(pair[0], pair[1] or 0, summarizer=summarizer),
+                                        tool_tokens=tool_tokens)[0] for pair in pairs}
+rule = dict(overall_drop=THRESHOLDS["overall"], category_drop=THRESHOLDS["category"])
+recommended = ce.decide(ce.decision_summary(earlier, shipped), **rule)["recommended"]
+print("notebook 32 recommended:", recommended)
+
+compared = [("none", None), *[("sticky-summary", b) for b in BUDGETS]]
+if recommended and recommended not in compared:
+    compared.append(tuple(recommended))
+both = {m: {**{p: shipped[m][p] for p in compared}, **costs[m]} for m in MODELS}
+summary = ce.decision_summary(earlier + records, both)
+
+for model in MODELS:
+    print(f"\n{model}")
+    categories = sorted(ce.CATEGORIES)
+    print(f"{'strategy':<24}{'budget':>8}{'overall':>9}" + "".join(f"{'c' + str(c):>6}" for c in categories)
+          + f"{'non-reusable':>14}{'+ reviewer':>12}")
+    for (name, budget), entry in summary[model].items():
+        cats = "".join(f"{entry['categories'].get(c, float('nan')):>6.0f}" for c in categories)
+        extra = both[model][(name, budget)]["summarizer"]["input"]
+        print(f"{name:<24}{budget or '-':>8}{entry['overall']:>8.0f}%{cats}{entry['non_reusable']:>14,}{extra:>12,}")
+```
+
+The `+ reviewer` column is the input tokens spent on summarizing or reviewing, for the strategies that
+make model calls. As in notebook 32, read the category columns as coarse: a few probes per category.
+
+```{python}
+#| label: frontier
+import matplotlib.pyplot as plt
+
+# Notebook 32's colors for the strategies it ships, and the next two reference slots for the reviewers.
+COLORS = dict(zip(ce.STRATEGIES, ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"]))
+COLORS |= {"same": "#6a4ce2", "small": "#ec4647"}
+INK, MUTED = "#1f1f1f", "#6b6b6b"
+
+fig, axes = plt.subplots(1, len(MODELS), figsize=(11, 4.5), sharey=True)
+for ax, model in zip(axes, MODELS):
+    for (name, budget), entry in summary[model].items():
+        reviewed = name.startswith("reviewed-")
+        hue = COLORS[name.split("-")[1].split("+")[0]] if reviewed else COLORS[name]
+        hollow = reviewed and not name.endswith("+request")
+        ax.scatter(entry["non_reusable"], entry["overall"], s=64, marker="o" if budget in (None, BUDGETS[0]) else "s",
+                   facecolors="white" if hollow else hue, edgecolors=hue, linewidths=2, zorder=3)
+        label = name if budget is None else f"{name} {budget // 1000}k"
+        ax.annotate(label, (entry["non_reusable"], entry["overall"]), xytext=(6, 4), textcoords="offset points",
+                    fontsize=8, color=INK)
+    ax.set_title(model, color=INK, loc="left")
+    ax.set_xlabel("non-reusable tokens over the conversation (estimated)", color=MUTED)
+    ax.grid(color="#e6e6e6", linewidth=0.8)
+    ax.spines[["top", "right"]].set_visible(False)
+axes[0].set_ylabel("probe accuracy (%)", color=MUTED)
+fig.text(0.01, -0.02, f"circle: budget {BUDGETS[0]:,} (and none); square: {BUDGETS[1]:,}; "
+         "hollow: reviewer without the user's latest request", color=MUTED, fontsize=8)
+plt.tight_layout()
+plt.show()
+```
+
+The decision rule from notebook 32, applied to the combined table. A reviewed variant that is among its
+finalists goes to the live check below.
+
+```{python}
+#| label: decide
+decision = ce.decide(summary, **rule)
+print("met the rule:", decision["met_rule"])
+print("recommended:", decision["recommended"])
+live_pairs = sorted({p for f in decision["finalists"].values() for p in f if p[0].startswith("reviewed-")})
+print("reviewed variants for the live check:", live_pairs or "none")
+```
+
+If one qualifies, it runs the whole script live, as in notebook 32 section J, with the probes whose keys
+hold for any trajectory.
+
+```{python}
+#| label: live
+live = ce.ResultStore(DATA / "results-live-reviewed.json")
+for model in MODELS:
+    for name, budget in live_pairs:
+        reviewer, sees = name.removeprefix("reviewed-").split("+")[0], name.endswith("+request")
+        for run in range(LIVE_RUNS):
+            key = live.key(model=model, strategy=name, budget=budget, run=run)
+            if live.has(key):
+                continue
+            compaction = cr.ReviewedSummary(budget, make_client(REVIEWERS[model][reviewer]), sees_request=sees)
+            result = ce.live_run(make_client(model), scenario, corpus, compaction, model=model,
+                                 make_probe_client=lambda m=model: make_client(m), judge_client=judge_client)
+            rec = result["recording"]
+            live.add({"key": key, "model": model, "strategy": name, "budget": budget, "run": run,
+                      "sent": sum(ce.sent_tokens(r["usage"]) for r in rec["requests"]),
+                      "reviewer_calls": len(compaction.calls), "rejections": len(compaction.rejections),
+                      "get_message_calls": rec["get_message_calls"], "probes": result["probes"]})
+
+for r in live.records():
+    correct = sum(p["correct"] for p in r["probes"])
+    print(f"{r['model']} {r['strategy']} {r['budget']} run {r['run']}: {correct}/{len(r['probes'])} correct, "
+          f"sent {r['sent']:,}, {r['reviewer_calls']} reviewer calls, {r['rejections']} rejected plans, "
+          f"{r['get_message_calls']} get_message calls")
+```
+
+## F - What this run found
+
+To be written from the recorded results.

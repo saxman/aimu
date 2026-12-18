@@ -61,6 +61,13 @@
   asks probe questions at four checkpoints and grades them with a judge model. The result is a cost-and-accuracy
   frontier and a stated rule for picking a strategy. The helpers live in `notebooks/compaction_eval.py`, with tests
   in `tests/test_compaction_eval.py`. The findings section is filled in once the recorded runs exist.
+- **New: notebook 33, Letting a Model Choose What to Summarize.** On the same recordings and probes, a reviewer
+  model reads a numbered listing of the conversation, may read up to five messages in full, and returns spans to
+  summarize. Plans are checked before they are applied (no span over the system message or the task, none
+  splitting a tool call from its results, none overlapping), sent back once if they fail, and trimmed to fit
+  after that. It compares the agent's own model with a small reviewer, with and without the user's latest
+  request, and counts reviewer calls per conversation, which is what a summarizing `compaction=` would pay on
+  every request. The helpers live in `notebooks/compaction_review.py`.
 
 ## v0.48.0 (2026-12-15): a spawn timeout, collection access in a narrowed listing, and `~` in the fs tools
 

@@ -47,3 +47,4 @@ execute against your own backend.
 30. [Single Agent or Orchestrator?](30-agent-architectures.qmd)
 31. [Document Collections and Pages](31-document-collections.qmd)
 32. [Compaction Strategies](32-compaction-strategies.qmd)
+33. [Letting a Model Choose What to Summarize](33-llm-reviewed-summary.qmd)
