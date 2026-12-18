@@ -471,3 +471,165 @@ def test_calibrate_compares_estimate_with_recorded_usage():
 def test_tool_token_count_reads_the_specs(corpus):
     tools = ce.web_tools(corpus)
     assert ce.tool_token_count(tools) > 100
+
+
+# --- Task 5: probes, judge, results store, decision rule -----------------------------------------
+
+import copy  # noqa: E402
+
+
+class RaisingMock(MockModelClient):
+    def _chat(self, *args, **kwargs):
+        raise RuntimeError("boom")
+
+
+def _probe_history():
+    return [
+        {"role": "system", "content": ce.SYSTEM_PROMPT},
+        {"role": "user", "content": "the task"},
+        {"role": "assistant", "content": "done"},
+    ]
+
+
+def test_ask_probe_answers_on_a_copy_of_history(corpus):
+    history = _probe_history()
+    before = copy.deepcopy(history)
+    clients = []
+
+    def make_client():
+        clients.append(MockModelClient(["42"]))
+        return clients[-1]
+
+    out = ce.ask_probe(make_client, history, "Q?", ce.strategy("none", 0), corpus)
+    assert out["answer"] == "42" and out["error"] is None
+    assert history == before
+    assert clients[0].sent[0][0]["content"] == ce.SYSTEM_PROMPT  # the system prompt is sent
+    assert clients[0].sent[0][-1]["content"] == "Q?"
+
+
+def test_ask_probe_applies_the_compaction(corpus):
+    clients = []
+
+    def make_client():
+        clients.append(MockModelClient(["42"]))
+        return clients[-1]
+
+    history = _probe_history() + [{"role": "user", "content": "x" * 40000}, {"role": "assistant", "content": "ok"}]
+    ce.ask_probe(make_client, history, "Q?", ce.strategy("trim", 2000), corpus)
+    assert count_tokens(clients[0].sent[0]) <= 2000
+
+
+def test_a_probe_that_raises_is_recorded_with_its_error(corpus):
+    out = ce.ask_probe(lambda: RaisingMock([]), _probe_history(), "Q?", ce.strategy("none", 0), corpus)
+    assert out["answer"] == "" and "boom" in out["error"]
+
+
+def test_ask_probe_reports_tool_calls(corpus):
+    responses = [{"tool": "web_search", "arguments": {"query": "R21"}}, "answer"]
+    out = ce.ask_probe(lambda: MockModelClient(responses), _probe_history(), "Q?", ce.strategy("none", 0), corpus)
+    assert out["tool_calls"] == [{"name": "web_search", "arguments": {"query": "R21"}}]
+    assert out["get_message_calls"] == 0
+
+
+def test_result_store_resumes_and_keeps_failures(tmp_path):
+    store = ce.ResultStore(tmp_path / "r.json")
+    key = store.key(probe="p1", repeat=0)
+    store.add({"key": key, "correct": False, "error": "boom"})
+    again = ce.ResultStore(tmp_path / "r.json")
+    assert again.has(key) and again.records()[0]["error"] == "boom"
+    assert not again.has(again.key(probe="p1", repeat=1))
+
+
+def test_accuracy_counts_failed_runs_as_wrong():
+    records = [
+        {"strategy": "trim", "correct": True, "error": None},
+        {"strategy": "trim", "correct": False, "error": "boom"},
+        {"strategy": "none", "correct": True, "error": None},
+    ]
+    rows = {r["strategy"]: r for r in ce.accuracy(records, by=("strategy",))}
+    assert rows["trim"] == {"strategy": "trim", "correct": 1, "total": 2, "percent": 50.0}
+    assert rows["none"]["percent"] == 100.0
+
+
+class FakeJudge:
+    def __init__(self, verdict):
+        self.verdict, self.prompts = verdict, []
+
+    def generate(self, prompt, schema=None, **kwargs):
+        self.prompts.append(prompt)
+        assert schema is ce.Verdict
+        return self.verdict
+
+
+def test_judge_parses_schema():
+    judge = FakeJudge(ce.Verdict(correct=True, reason="states 77%"))
+    verdict = ce.judge(judge, "Efficacy?", "77%", "It was 77 percent.")
+    assert verdict.correct and "77%" in judge.prompts[0] and "It was 77 percent." in judge.prompts[0]
+
+
+def test_judge_marks_an_empty_answer_wrong_without_asking():
+    judge = FakeJudge(ce.Verdict(correct=True, reason=""))
+    assert not ce.judge(judge, "Q?", "key", "").correct and judge.prompts == []
+
+
+def _summary(**pairs):
+    """model -> {(strategy, budget): {...}} with `none` at budget None."""
+
+    def entry(overall, categories, non_reusable, sent):
+        return {
+            "overall": overall,
+            "categories": dict(enumerate(categories, 1)),
+            "non_reusable": non_reusable,
+            "sent": sent,
+        }
+
+    return {model: {key: entry(*value) for key, value in table.items()} for model, table in pairs.items()}
+
+
+BASE = {("none", None): (90, [90, 90], 1000, 1000)}
+
+
+def test_decide_passes_within_thresholds():
+    summary = _summary(
+        a={**BASE, ("trim", 16000): (86, [81, 92], 300, 400)}, b={**BASE, ("trim", 16000): (88, [85, 90], 300, 400)}
+    )
+    result = ce.decide(summary)
+    assert result["recommended"] == ("trim", 16000) and result["met_rule"]
+
+
+def test_decide_fails_on_one_category_drop():
+    summary = _summary(
+        a={**BASE, ("trim", 16000): (88, [79, 97], 300, 400)}, b={**BASE, ("trim", 16000): (90, [90, 90], 300, 400)}
+    )
+    assert ("trim", 16000) not in ce.decide(summary)["passes"]["a"]
+
+
+def test_decide_requires_both_models():
+    summary = _summary(
+        a={**BASE, ("trim", 16000): (90, [90, 90], 300, 400)}, b={**BASE, ("trim", 16000): (70, [70, 70], 300, 400)}
+    )
+    result = ce.decide(summary)
+    assert result["recommended"] is None and not result["met_rule"]
+
+
+def test_decide_ranks_by_non_reusable_then_sent():
+    pairs = {
+        ("trim", 16000): (90, [90, 90], 300, 500),
+        ("mask", 16000): (90, [90, 90], 300, 400),
+        ("mask", 32000): (90, [90, 90], 200, 900),
+        ("trim", 32000): (90, [90, 90], 600, 700),
+    }
+    summary = _summary(a={**BASE, **pairs}, b={**BASE, **pairs})
+    result = ce.decide(summary)
+    assert result["recommended"] == ("mask", 32000)
+    assert result["finalists"]["a"] == [("mask", 32000), ("mask", 16000), ("trim", 16000)]
+
+
+def test_decide_falls_back_when_nothing_passes():
+    summary = _summary(
+        a={**BASE, ("trim", 16000): (70, [70, 70], 300, 400), ("mask", 16000): (80, [80, 80], 300, 400)},
+        b={**BASE, ("trim", 16000): (75, [75, 75], 300, 400), ("mask", 16000): (60, [60, 60], 300, 400)},
+    )
+    result = ce.decide(summary)
+    assert not result["met_rule"]
+    assert result["finalists"] == {"a": [("mask", 16000)], "b": [("trim", 16000)]}

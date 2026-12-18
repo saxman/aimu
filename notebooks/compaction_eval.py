@@ -561,3 +561,162 @@ def calibrate(recording: dict, *, tool_tokens: int) -> dict:
     ratios.sort()
     median = ratios[len(ratios) // 2] if ratios else None
     return {"ratios": ratios, "median": median}
+
+
+# --- Probes, the judge, results, and the decision rule -------------------------------------------
+
+import copy  # noqa: E402
+from dataclasses import dataclass  # noqa: E402
+
+
+def ask_probe(
+    make_client: Callable[[], object],
+    history: list[dict],
+    question: str,
+    compaction,
+    corpus: Corpus,
+    *,
+    max_iterations: int = 15,
+    pages_directory: Path | None = None,
+) -> dict:
+    """Ask one probe on a fresh copy of *history*, through an agent holding the compaction under test.
+
+    The copy is set as the client's messages directly. ``Agent.restore`` would strip its system
+    message, and a client seeds its system prompt only into an empty history. A run that raises is
+    returned with its error and an empty answer, so it is graded wrong rather than dropped.
+    """
+    from aimu.agents import Agent
+    from aimu.events import ModelTurnFinished, ToolCalled
+
+    client = make_client()
+    client.system_message = SYSTEM_PROMPT
+    client.messages = copy.deepcopy(history)
+    usage = {"sent": 0, "output": 0}
+    tool_calls: list[dict] = []
+
+    def sink(event):
+        if isinstance(event, ModelTurnFinished):
+            usage["sent"] += sent_tokens(event.usage)
+            usage["output"] += (event.usage or {}).get("output_tokens") or 0
+        elif isinstance(event, ToolCalled):
+            tool_calls.append({"name": event.name, "arguments": event.arguments})
+
+    agent = Agent(
+        client,
+        tools=web_tools(corpus, pages_directory),
+        compaction=None if compaction is no_compaction else compaction,
+        max_iterations=max_iterations,
+        events=sink,
+    )
+    answer, error = "", None
+    try:
+        with frozen_web(corpus):
+            answer = agent.run(question) or ""
+    except Exception as exc:  # a failed run is a result: it is graded wrong and listed
+        error = f"{type(exc).__name__}: {exc}"
+    return {
+        "answer": answer,
+        "error": error,
+        "usage": usage,
+        "tool_calls": tool_calls,
+        "get_message_calls": sum(c["name"] == "get_message" for c in tool_calls),
+    }
+
+
+@dataclass
+class Verdict:
+    correct: bool
+    reason: str
+
+
+JUDGE_PROMPT = """You are grading one answer against an answer key. Decide only whether the answer states the fact in the key.
+Ignore style, length, and any extra information, unless the extra information contradicts the key.
+An answer that hedges between the key and another value, or says it does not know, is not correct.
+
+Question: {question}
+Answer key: {key}
+Answer: {answer}"""
+
+
+def judge(client, question: str, key: str, answer: str) -> Verdict:
+    """Is *answer* correct against *key*? An empty answer is wrong without a model call."""
+    if not answer.strip():
+        return Verdict(correct=False, reason="no answer")
+    return client.generate(JUDGE_PROMPT.format(question=question, key=key, answer=answer), schema=Verdict)
+
+
+class ResultStore:
+    """A list of result records in one JSON file, saved after every record so a stage can resume."""
+
+    def __init__(self, path: Path):
+        self.path = Path(path)
+        self._records = load_json(self.path) if self.path.exists() else []
+        self._keys = {r["key"] for r in self._records}
+
+    @staticmethod
+    def key(**fields) -> str:
+        return json.dumps(fields, sort_keys=True, default=str)
+
+    def has(self, key: str) -> bool:
+        return key in self._keys
+
+    def add(self, record: dict) -> None:
+        self._records.append(record)
+        self._keys.add(record["key"])
+        save_json(self._records, self.path)
+
+    def records(self) -> list[dict]:
+        return list(self._records)
+
+
+def accuracy(records: list[dict], by: tuple[str, ...]) -> list[dict]:
+    """Correct, total and percent per group. A record with an error counts as wrong."""
+    groups: dict[tuple, list[dict]] = {}
+    for record in records:
+        groups.setdefault(tuple(record[f] for f in by), []).append(record)
+    rows = []
+    for values, group in groups.items():
+        correct = sum(bool(r.get("correct")) and not r.get("error") for r in group)
+        rows.append(
+            {**dict(zip(by, values)), "correct": correct, "total": len(group), "percent": 100 * correct / len(group)}
+        )
+    return rows
+
+
+BASELINE = ("none", None)
+
+
+def decide(summary: dict, *, overall_drop: float = 5, category_drop: float = 10) -> dict:
+    """Apply the decision rule.
+
+    A pair passes on a model when its overall accuracy is within *overall_drop* points of ``none``
+    and no category is more than *category_drop* points lower. Among pairs passing on every model,
+    the recommendation spends the fewest non-reusable tokens, measured as a share of each model's
+    own ``none`` and averaged across models, so neither recording's length outweighs the other.
+    Ties go to fewer tokens sent. If nothing passes everywhere, each model's most accurate
+    compacting pair is its finalist and ``met_rule`` is False.
+    """
+    passes = {}
+    for model, table in summary.items():
+        base = table[BASELINE]
+        passes[model] = [
+            pair
+            for pair, entry in table.items()
+            if pair != BASELINE
+            and entry["overall"] >= base["overall"] - overall_drop
+            and all(entry["categories"].get(c, 0) >= pct - category_drop for c, pct in base["categories"].items())
+        ]
+    everywhere = set.intersection(*(set(p) for p in passes.values())) if passes else set()
+
+    def share(pair, field):
+        return sum(t[pair][field] / t[BASELINE][field] for t in summary.values()) / len(summary)
+
+    ranked = sorted(everywhere, key=lambda pair: (share(pair, "non_reusable"), share(pair, "sent")))
+    if ranked:
+        finalists = {model: ranked[:3] for model in summary}
+        return {"passes": passes, "recommended": ranked[0], "finalists": finalists, "met_rule": True}
+    finalists = {
+        model: [max((p for p in table if p != BASELINE), key=lambda p: table[p]["overall"])]
+        for model, table in summary.items()
+    }
+    return {"passes": passes, "recommended": None, "finalists": finalists, "met_rule": False}
