@@ -29,6 +29,18 @@
   set back by those tools. A rename or `chmod` also moves it, so such a file is listed again: an extra scan, never
   a missed one.
 
+### Models
+
+- **Change** **`cache_prompt=True` now caches the conversation on Anthropic, not only the system prompt and
+  tools.** Each chat request also marks the final block of its last message with an ephemeral cache breakpoint,
+  so the next request, which extends the conversation, reads everything before it from the cache. Inside an agent
+  loop that means every tool round. Anyone already passing the flag now pays cache writes on the conversation
+  (1.25x input) and gets cache reads on later requests, which pays back from the second request of a
+  conversation. The exception is a compaction that changes an earlier message on every request: then each
+  request writes the conversation and reads none of it, which costs more than leaving the flag off. Stateless
+  `generate()` is unchanged. `client.messages` is never modified: the marker goes on a copy of the block, and a
+  block that already carries its own `cache_control` keeps it.
+
 ### Memory
 
 - **`DocumentStore.inventory(prefix=None)`** returns a `DocumentInfo(path, changed, modified, size, unreadable)`

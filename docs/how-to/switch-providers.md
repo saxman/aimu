@@ -281,7 +281,7 @@ Combine the two layers: `max_retries`/`timeout` give in-SDK retry against one pr
 
 ## Anthropic prompt caching
 
-An agent resends the same large prefix to the model every turn: its system prompt and tool schemas. On Anthropic you can cache that prefix (cheaper, faster) by opting in with `cache_prompt=True`:
+Every request in a conversation resends everything before it: the system prompt, the tool schemas, and the whole conversation so far. On Anthropic you can cache that prefix (cheaper, faster) by opting in with `cache_prompt=True`:
 
 ```python
 import aimu
@@ -290,16 +290,18 @@ from aimu.agents import Agent
 client = aimu.client("anthropic:claude-sonnet-4-6", cache_prompt=True)
 agent = Agent(client, "You are a helpful assistant with a long, detailed system prompt...", tools=[...])
 
-agent.run("First question")    # writes the cache (system prompt + tools)
-agent.run("Second question")   # reads it back — most of the prefix is cached
+agent.run("First question")    # writes the cache
+agent.run("Second question")   # reads back everything the first run sent
 ```
 
-`cache_prompt=True` marks the system prompt and the tool definitions with Anthropic's `cache_control` ephemeral breakpoints at request time. Notes:
+`cache_prompt=True` marks three places with Anthropic's `cache_control` ephemeral breakpoints at request time: the system prompt, the last tool definition, and the final block of the last message. The last of these moves forward with the conversation, so each request writes the conversation so far to the cache and the next request, which extends it, reads it back. Inside an agent loop that happens on every tool round. Notes:
 
-- **Anthropic only.** It's a provider-specific kwarg; passing it to another provider raises `TypeError`.
-- **Safe to leave on.** Below Anthropic's minimum cacheable size (1024 tokens; 2048 for Haiku) the API simply doesn't cache — no error.
-- **Observe it.** When the response reports caching, `client.last_usage` includes `cache_creation_input_tokens` (first call, writing the cache) and `cache_read_input_tokens` (later calls, reading it).
-- Conversation messages aren't cached (they change every turn); the win is the stable system-prompt + tools prefix.
+- **Anthropic only.** It's a provider-specific kwarg; passing it to another provider raises `TypeError`. Other providers need no flag: OpenAI and Gemini cache a repeated prefix on their own, and local servers (Ollama, llama.cpp, vLLM) reuse it through their KV caches.
+- **What it costs.** Writing to the cache costs more than ordinary input (1.25x) and reading it costs much less, so caching pays back from the second request of a conversation. A one-off call pays the write and never reads it, which is why the flag is opt-in. Stateless `generate()` is never marked.
+- **Below the minimum size** the API doesn't cache, and raises no error. The minimum depends on the model: 512 tokens on the 5.x models, more on older ones.
+- **Compaction breaks the prefix.** A compaction that changes an earlier message makes everything after that point a cache miss, so a trim that moves on every request rewrites the cache on every request. Each rewrite is billed at the 1.25x write rate and nothing is read back, so in that case the flag costs more than leaving it off. A change to the advertised tools (a forced final answer with tools disabled, a tool group loading) misses the same way, once. See [Compacting at the budget changes every request](../explanation/context-management.md#compacting-at-the-budget-changes-every-request).
+- **Very long single requests.** Anthropic looks back about 20 positions from a breakpoint for a cached prefix, so one request that adds more than about 20 content blocks (many images, say) can miss the cache once. Parallel tool calls and their results each count as one position, so wide tool turns are not affected.
+- **Observe it.** When the response reports caching, `client.last_usage` includes `cache_creation_input_tokens` (tokens written to the cache) and `cache_read_input_tokens` (tokens read from it).
 
 ## Failure modes
 
