@@ -87,7 +87,8 @@ cell-by-cell. For interactive execution, pick one:
   `python notebooks/convert.py to-qmd <stem>` to sync it back (the helper defends against the
   string-source newline mangling noted below).
 - **VS Code + Quarto extension.** Runs `.qmd` cells in the Jupyter *Interactive Window* (a side
-  panel, not inline). A `.vscode/settings.json` pins the `.venv` interpreter; rebind
+  panel, not inline). `.vscode/settings.json` pins the `.venv` interpreter and
+  `.vscode/extensions.json` recommends the extensions this needs; rebind
   "Quarto: Run Cell" (`Ctrl+Shift+Enter`) to `Shift+Enter` (`when: editorLangId == 'quarto'`)
   for Jupyter muscle memory.
 - **JupyterLab via jupytext** (in the `[notebooks]` extra). Run `jupyter lab` and open a `.qmd`
