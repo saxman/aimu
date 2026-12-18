@@ -232,3 +232,71 @@ def test_save_and_load_scenario_round_trip(scenario, tmp_path):
     path = tmp_path / "scenario.json"
     ce.save_scenario(scenario, path)
     assert ce.load_scenario(path) == scenario
+
+
+# --- Task 3: recording ---------------------------------------------------------------------------
+
+from tests.helpers import MockModelClient  # noqa: E402
+
+from aimu.context import compaction  # noqa: E402
+
+
+class UsageMock(MockModelClient):
+    """A mock whose every turn reports usage, as a real provider does."""
+
+    def _chat(self, *args, **kwargs):
+        result = super()._chat(*args, **kwargs)
+        self.last_usage = {"input_tokens": 10, "output_tokens": 2, "cache_read_input_tokens": 5}
+        return result
+
+
+@pytest.fixture
+def two_turns(scenario):
+    return {**scenario, "turns": ["Find R21 efficacy.", "Thanks."], "checkpoints": [1, 2]}
+
+
+def test_record_runs_every_turn_and_marks_turn_ends(two_turns, corpus):
+    client = MockModelClient([{"tool": "web_search", "arguments": {"query": "R21"}}, "a1", "a2"])
+    rec = ce.record(client, two_turns, corpus)
+    assert rec["turn_ends"] == sorted(set(rec["turn_ends"])) and rec["turn_ends"][-1] == len(rec["messages"])
+    assert [m["content"] for m in rec["messages"] if m["role"] == "user"] == two_turns["turns"]
+    assert client.system_message == ce.SYSTEM_PROMPT  # real providers seed it as messages[0]; the mock does not
+
+
+def test_each_request_points_at_the_assistant_message_it_produced(two_turns, corpus):
+    client = MockModelClient([{"tool": "web_search", "arguments": {"query": "R21"}}, "a1", "a2"])
+    rec = ce.record(client, two_turns, corpus)
+    assert len(rec["requests"]) == 3
+    assert [rec["messages"][r["index"]]["role"] for r in rec["requests"]] == ["assistant"] * 3
+
+
+def test_the_search_result_comes_from_the_corpus(two_turns, corpus):
+    client = MockModelClient([{"tool": "web_search", "arguments": {"query": "R21"}}, "a1", "a2"])
+    rec = ce.record(client, two_turns, corpus)
+    tool_message = next(m for m in rec["messages"] if m["role"] == "tool")
+    assert R21 in tool_message["content"]
+
+
+def test_record_keeps_usage_per_request(two_turns, corpus):
+    rec = ce.record(UsageMock(["a1", "a2"]), two_turns, corpus)
+    assert [r["usage"]["input_tokens"] for r in rec["requests"]] == [10, 10]
+    assert all(r["error"] is None for r in rec["requests"])
+
+
+def test_record_with_compaction_counts_compacted_requests(two_turns, corpus):
+    client = MockModelClient([{"tool": "web_search", "arguments": {"query": "R21"}}, "a1", "a2"])
+    rec = ce.record(client, two_turns, corpus, compaction=compaction.trim(1))
+    assert rec["compacted"] >= 1
+    assert rec["get_message_calls"] == 0
+
+
+def test_sent_tokens_adds_cache_fields():
+    usage = {"input_tokens": 4, "cache_creation_input_tokens": 13, "cache_read_input_tokens": 21025}
+    assert ce.sent_tokens(usage) == 21042
+    assert ce.sent_tokens({"input_tokens": 7}) == 7
+    assert ce.sent_tokens(None) == 0
+
+
+def test_save_json_round_trips(tmp_path):
+    ce.save_json({"a": [1, 2]}, tmp_path / "x" / "r.json")
+    assert ce.load_json(tmp_path / "x" / "r.json") == {"a": [1, 2]}

@@ -283,3 +283,81 @@ def require_reviewed(scenario: dict) -> None:
             "The drafted answer keys have not been reviewed. Check the probes in scenario.json, "
             "then set keys_reviewed to true."
         )
+
+
+# --- Recording -----------------------------------------------------------------------------------
+
+SYSTEM_PROMPT = (
+    "You are a research assistant helping a user prepare a briefing. Answer from the sources you have "
+    "read, and say which page each fact came from." + WEB_GUIDANCE
+)
+
+
+def save_json(obj, path: Path) -> None:
+    _write_atomically(Path(path), json.dumps(obj, indent=1, ensure_ascii=False, default=str) + "\n")
+
+
+def load_json(path: Path):
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def sent_tokens(usage: dict | None) -> int:
+    """Every input token a request carried. ``input_tokens`` alone leaves out the cached part."""
+    if not usage:
+        return 0
+    return sum(usage.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+
+
+def _model_id(client) -> str:
+    return str(getattr(client.model, "value", client.model))
+
+
+def record(
+    client,
+    scenario: dict,
+    corpus: Corpus,
+    *,
+    compaction=None,
+    max_iterations: int = 40,
+    pages_directory: Path | None = None,
+) -> dict:
+    """Run every scripted turn through an agent holding the web tools, and keep what happened.
+
+    The client carries the system prompt rather than the agent, so the agent never resets the
+    conversation between turns. Each entry of ``requests`` is one model call, pointing at the
+    assistant message it produced, with the provider's usage for it.
+    """
+    from aimu.agents import Agent
+    from aimu.events import ContextCompacted, ModelTurnFinished, ToolCalled
+
+    requests, counts = [], {"compacted": 0, "get_message_calls": 0}
+
+    def sink(event):
+        if isinstance(event, ModelTurnFinished):
+            error = None if event.error is None else f"{type(event.error).__name__}: {event.error}"
+            requests.append({"index": len(client.messages) - 1, "usage": event.usage, "error": error})
+        elif isinstance(event, ContextCompacted):
+            counts["compacted"] += 1
+        elif isinstance(event, ToolCalled) and event.name == "get_message":
+            counts["get_message_calls"] += 1
+
+    client.system_message = SYSTEM_PROMPT
+    agent = Agent(
+        client,
+        tools=web_tools(corpus, pages_directory),
+        max_iterations=max_iterations,
+        compaction=compaction,
+        events=sink,
+    )
+    turn_ends = []
+    with frozen_web(corpus):
+        for turn in scenario["turns"]:
+            agent.run(turn)
+            turn_ends.append(len(client.messages))
+    return {
+        "model": _model_id(client),
+        "messages": json.loads(json.dumps(client.messages, default=str)),
+        "turn_ends": turn_ends,
+        "requests": requests,
+        **counts,
+    }
