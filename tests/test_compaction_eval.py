@@ -300,3 +300,174 @@ def test_sent_tokens_adds_cache_fields():
 def test_save_json_round_trips(tmp_path):
     ce.save_json({"a": [1, 2]}, tmp_path / "x" / "r.json")
     assert ce.load_json(tmp_path / "x" / "r.json") == {"a": [1, 2]}
+
+
+# --- Task 4: strategies and cost simulation ------------------------------------------------------
+
+from aimu.context import count_tokens  # noqa: E402
+
+
+def _history(rounds: int, size: int = 1200, *, tools: bool = True) -> list[dict]:
+    """A system prompt, a task, then rounds of tool call, tool result and assistant reply."""
+    messages = [{"role": "system", "content": "sys"}, {"role": "user", "content": "the task"}]
+    for i in range(rounds):
+        if tools:
+            messages.append(
+                {
+                    "role": "assistant",
+                    "content": "",
+                    "tool_calls": [
+                        {
+                            "id": f"c{i}",
+                            "type": "function",
+                            "function": {"name": "get_web_content", "arguments": {"url": f"u{i}"}},
+                        }
+                    ],
+                }
+            )
+            messages.append(
+                {"role": "tool", "tool_call_id": f"c{i}", "name": "get_web_content", "content": f"{i} " + "x" * size}
+            )
+        messages.append({"role": "assistant", "content": f"reply {i} " + "y" * (size // 4)})
+        messages.append({"role": "user", "content": f"question {i + 1}"})
+    return messages
+
+
+def _recording(messages: list[dict]) -> dict:
+    indices = [i for i, m in enumerate(messages) if m["role"] == "assistant"]
+    return {
+        "messages": messages,
+        "requests": [{"index": i, "usage": None, "error": None} for i in indices],
+        "turn_ends": [i + 2 for i, m in enumerate(messages) if m["role"] == "assistant" and not m.get("tool_calls")],
+    }
+
+
+class FakeSummarizer:
+    def __init__(self, text=lambda n: f"SUMMARY-{n}"):
+        self.text, self.prompts, self.last_usage = text, [], None
+
+    def generate(self, prompt, **kwargs):
+        self.prompts.append(prompt)
+        self.last_usage = {"input_tokens": len(prompt) // 4, "output_tokens": 7}
+        return self.text(len(self.prompts))
+
+
+def test_none_reuses_everything_but_the_new_tail():
+    cost, _ = ce.simulate(_recording(_history(4)), ce.strategy("none", 0), tool_tokens=100)
+    rows = cost["rows"]
+    assert rows[0]["reusable"] == 0
+    assert all(rows[j]["reusable"] == rows[j - 1]["sent"] for j in range(1, len(rows)))
+    assert cost["invalidating_requests"] == 0
+    assert cost["non_reusable"] == cost["sent"] - cost["reusable"]
+
+
+def test_tool_tokens_count_as_sent_and_reusable():
+    history = _history(2)
+    cost, _ = ce.simulate(_recording(history), ce.strategy("none", 0), tool_tokens=100)
+    first = cost["rows"][0]
+    assert first["sent"] == count_tokens(history[: first["index"]]) + 100
+    assert cost["rows"][1]["reusable"] >= 100
+
+
+def test_moving_trim_invalidates_once_per_round_over_budget():
+    # A round is a tool call and the reply after its result; the second request often still fits
+    # without dropping more, so the cut moves once per round, on every other request.
+    cost, _ = ce.simulate(_recording(_history(30)), ce.strategy("trim", 3000), tool_tokens=0)
+    over = [r for r in cost["rows"] if count_tokens(_history(30)[: r["index"]]) > 3000]
+    assert cost["invalidating_requests"] >= len(over) // 2
+
+
+def test_in_steps_moves_the_cut_rarely():
+    history = _history(40, size=1000)
+    steps, _ = ce.simulate(_recording(history), ce.strategy("mask+trim-steps", 8000), tool_tokens=0)
+    moving, _ = ce.simulate(_recording(history), ce.strategy("mask+trim", 8000), tool_tokens=0)
+    assert steps["invalidating_requests"] * 3 <= moving["invalidating_requests"]
+    assert all(r["sent"] <= 8000 for r in steps["rows"])
+
+
+def test_reusable_ignores_timestamps_and_thinking():
+    history = _history(3)
+    stamped = [
+        dict(m, timestamp=str(i), thinking="t") if m["role"] == "assistant" else m for i, m in enumerate(history)
+    ]
+
+    def restamp(messages):  # a compaction that rewrites inert keys on every request
+        return [dict(m, timestamp="now") if "timestamp" in m else m for m in messages]
+
+    cost, _ = ce.simulate(_recording(stamped), restamp, tool_tokens=0)
+    assert cost["invalidating_requests"] == 0
+
+
+def test_sticky_summary_fires_once_then_sticks():
+    summarizer = FakeSummarizer()
+    sticky = ce.StickySummary(4000, summarizer)
+    history = _history(12)
+    first_over = next(n for n in range(2, len(history)) if count_tokens(history[:n]) > 4000)
+    sticky(history[: first_over - 1])
+    assert summarizer.prompts == []
+    sticky(history[:first_over])
+    assert len(sticky.calls) == 1
+    sticky(history[: first_over + 1])
+    assert len(sticky.calls) == 1
+
+
+def test_sticky_summary_folds_the_old_summary_into_the_next():
+    summarizer = FakeSummarizer()
+    sticky = ce.StickySummary(4000, summarizer)
+    history = _history(30)
+    results = [sticky(history[:n]) for n in range(2, len(history) + 1)]
+    assert len(sticky.calls) >= 2
+    assert "SUMMARY-1" in summarizer.prompts[1]
+    last = results[-1]
+    assert sum("Summary of earlier conversation" in str(m["content"]) for m in last) == 1
+    assert last[0]["content"] == "sys" and any(m["content"] == "the task" for m in last)
+
+
+def test_sticky_summary_floors_with_trim_when_summary_does_not_fit():
+    sticky = ce.StickySummary(4000, FakeSummarizer(text=lambda n: "z" * 40000))
+    history = _history(12)
+    result = sticky(history)
+    assert sticky.floors == 1 and count_tokens(result) <= 4000
+
+
+def test_snapshot_is_independent():
+    sticky = ce.StickySummary(4000, FakeSummarizer())
+    history = _history(12)
+    sticky(history)
+    copy_ = ce.snapshot(sticky)
+    copy_(history + _history(12)[2:])
+    assert len(sticky.calls) == 1 and len(copy_.calls) == 2
+    stateless = ce.strategy("trim", 4000)
+    assert ce.snapshot(stateless) is stateless
+
+
+def test_simulate_snapshots_state_at_turn_ends():
+    recording = _recording(_history(12))
+    point = recording["turn_ends"][5]
+    cost, snaps = ce.simulate(recording, ce.StickySummary(4000, FakeSummarizer()), tool_tokens=0, snapshot_at=[point])
+    assert set(snaps) == {point}
+    replay = ce.StickySummary(4000, FakeSummarizer())
+    for r in recording["requests"]:
+        if r["index"] < point:
+            replay(recording["messages"][: r["index"]])
+    assert len(snaps[point].calls) == len(replay.calls)
+    assert cost["summarizer"]["calls"] > len(snaps[point].calls)
+
+
+@pytest.mark.parametrize("name", [n for n in ce.STRATEGIES if n != "none"])
+def test_every_strategy_stays_within_budget(name):
+    history = _history(30, size=800)
+    cost, _ = ce.simulate(_recording(history), ce.strategy(name, 5000, summarizer=FakeSummarizer()), tool_tokens=0)
+    assert all(r["sent"] <= 5000 for r in cost["rows"]), name
+
+
+def test_calibrate_compares_estimate_with_recorded_usage():
+    recording = _recording(_history(3))
+    for r in recording["requests"]:
+        r["usage"] = {"input_tokens": 2 * count_tokens(recording["messages"][: r["index"]])}
+    assert ce.calibrate(recording, tool_tokens=0)["median"] == pytest.approx(2.0, rel=0.01)
+
+
+def test_tool_token_count_reads_the_specs(corpus):
+    tools = ce.web_tools(corpus)
+    assert ce.tool_token_count(tools) > 100

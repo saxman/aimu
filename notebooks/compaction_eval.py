@@ -361,3 +361,203 @@ def record(
         "requests": requests,
         **counts,
     }
+
+
+# --- Strategies and their cost -------------------------------------------------------------------
+
+from aimu.context import count_tokens  # noqa: E402
+from aimu.context.compaction import chain, mask, summarize_messages, trim  # noqa: E402
+
+STRATEGIES = ("none", "trim", "mask", "mask+trim", "mask+trim-steps", "sticky-summary")
+_INERT = ("timestamp", "thinking", "provenance")
+
+
+def no_compaction(messages: list[dict]) -> list[dict]:
+    """The baseline: every request sends the whole history."""
+    return messages
+
+
+class InSteps:
+    """``chain(mask, trim)`` that leaves out more than it must, in whole steps, so the cut moves rarely.
+
+    The cache-friendly variant from docs/explanation/context-management.md: while the history
+    grows within one step, the same oldest content is left out and the request's start holds.
+    """
+
+    def __init__(self, budget: int, step: int | None = None):
+        self.budget, self.step = budget, step or budget // 4
+        self.__name__ = f"in_steps({budget})"
+
+    def __call__(self, messages: list[dict]) -> list[dict]:
+        total = count_tokens(messages)
+        if total <= self.budget:
+            return messages
+        over = -(-(total - self.budget) // self.step) * self.step
+        return chain(mask(total - over), trim(total - over))(messages)
+
+
+class StickySummary:
+    """Summarize the first time a request goes over budget, and keep that summary until the next overflow.
+
+    The permanent edit the docs recommend, simulated: later requests build on the summary, and the
+    next overflow folds the old summary together with everything since into a new one. The
+    summarizer keeps the most recent messages it can within half the budget. When the summary and
+    the kept messages still do not fit, the request is trimmed to the budget and ``floors`` counts it.
+    """
+
+    def __init__(self, budget: int, client):
+        self.budget, self.client = budget, client
+        self.summary: dict | None = None
+        self.covered = 0
+        self.calls: list[dict] = []
+        self.floors = 0
+        self.__name__ = f"sticky_summary({budget})"
+
+    def copy(self) -> "StickySummary":
+        twin = StickySummary(self.budget, self.client)
+        twin.summary, twin.covered, twin.calls, twin.floors = self.summary, self.covered, list(self.calls), self.floors
+        return twin
+
+    @staticmethod
+    def _split(messages: list[dict]) -> tuple[list[dict], dict | None, list[dict]]:
+        system = [m for m in messages if m["role"] == "system"]
+        rest = [m for m in messages if m["role"] != "system"]
+        return system, (rest[0] if rest else None), rest[1:]
+
+    def _request(self, system, head, rest) -> list[dict]:
+        if self.summary is None:
+            return [*system, *([head] if head else []), *rest]
+        return [*system, self.summary, head, *rest[self.covered :]]
+
+    def __call__(self, messages: list[dict]) -> list[dict]:
+        system, head, rest = self._split(messages)
+        request = self._request(system, head, rest)
+        if count_tokens(request) <= self.budget or head is None:
+            return request
+        unsummarized = rest[self.covered :] if self.summary else rest
+        keep_last = 0
+        while keep_last < len(unsummarized) and count_tokens(unsummarized[-(keep_last + 1) :]) <= self.budget // 2:
+            keep_last += 1
+        earlier = []
+        if self.summary is not None:
+            earlier = [{"role": "user", "content": "Earlier summary:\n" + self.summary["content"]}]
+        result = summarize_messages(
+            self.client, [*system, head, *earlier, *unsummarized], keep_first=1, keep_last=keep_last
+        )
+        summaries = [m for m in result[len(system) :] if m["role"] == "system"]
+        if summaries:
+            self.calls.append({"usage": getattr(self.client, "last_usage", None)})
+            self.summary = summaries[0]
+            tail = len(result) - len(system) - 2
+            self.covered = len(rest) - tail
+            request = self._request(system, head, rest)
+        if count_tokens(request) > self.budget:
+            self.floors += 1
+            request = trim(self.budget)(request)
+            if self.summary is not None and count_tokens(request) > self.budget:
+                request = self._cut_summary(request)
+        return request
+
+    def _cut_summary(self, request: list[dict]) -> list[dict]:
+        """Shorten the summary to whatever room is left: trimming never drops a system message."""
+        position = next(i for i, m in enumerate(request) if m.get("content") == self.summary["content"])
+        others = request[:position] + request[position + 1 :]
+        room = max(0, self.budget - count_tokens(others) - 20) * 4
+        marker = " [summary cut to fit the budget]"
+        cut = {**self.summary, "content": self.summary["content"][: max(0, room - len(marker))] + marker}
+        return request[:position] + [cut] + request[position + 1 :]
+
+
+def strategy(name: str, budget: int, *, summarizer=None):
+    """A compaction by name, at a budget in estimated tokens."""
+    if name == "none":
+        return no_compaction
+    if name == "trim":
+        return trim(budget)
+    if name == "mask":
+        return mask(budget)
+    if name == "mask+trim":
+        return chain(mask(budget), trim(budget))
+    if name == "mask+trim-steps":
+        return InSteps(budget)
+    if name == "sticky-summary":
+        if summarizer is None:
+            raise ValueError("sticky-summary needs a summarizer client")
+        return StickySummary(budget, summarizer)
+    raise ValueError(f"unknown strategy {name!r}; choose from {STRATEGIES}")
+
+
+def snapshot(compaction):
+    """An independent copy of a stateful compaction; a stateless one is returned as is."""
+    return compaction.copy() if hasattr(compaction, "copy") else compaction
+
+
+def _identity(message: dict) -> str:
+    return json.dumps({k: v for k, v in message.items() if k not in _INERT}, sort_keys=True, default=str)
+
+
+def tool_token_count(tools: list[Callable]) -> int:
+    """An estimate of the tool definitions every request carries, by the same rule as count_tokens."""
+    return len(json.dumps([t.__tool_spec__ for t in tools])) // 4
+
+
+def simulate(recording: dict, compaction, *, tool_tokens: int, snapshot_at=()) -> tuple[dict, dict]:
+    """Rebuild every recorded request as *compaction* would have sent it, and count what it costs.
+
+    Request j holds the messages before the assistant message it produced, compacted. Its
+    reusable part is the tool definitions plus the longest run of leading messages identical to the
+    previous request's: what a prefix cache, on any provider, would not process again.
+    """
+    messages = recording["messages"]
+    pending = sorted(snapshot_at)
+    snapshots: dict = {}
+    rows, previous = [], None
+    for req in recording["requests"]:
+        while pending and req["index"] >= pending[0]:
+            snapshots[pending.pop(0)] = snapshot(compaction)
+        sent_messages = compaction(messages[: req["index"]])
+        keys = [_identity(m) for m in sent_messages]
+        shared = 0
+        if previous is not None:
+            while shared < min(len(keys), len(previous)) and keys[shared] == previous[shared]:
+                shared += 1
+        sent = count_tokens(sent_messages) + tool_tokens
+        reusable = 0 if previous is None else count_tokens(sent_messages[:shared]) + tool_tokens
+        rows.append(
+            {
+                "index": req["index"],
+                "sent": sent,
+                "reusable": reusable,
+                "invalidates": previous is not None and shared < len(previous),
+            }
+        )
+        previous = keys
+    for point in pending:
+        snapshots[point] = snapshot(compaction)
+    calls = getattr(compaction, "calls", [])
+    cost = {
+        "rows": rows,
+        "sent": sum(r["sent"] for r in rows),
+        "reusable": sum(r["reusable"] for r in rows),
+        "invalidating_requests": sum(r["invalidates"] for r in rows),
+        "summarizer": {
+            "calls": len(calls),
+            "input": sum(sent_tokens(c["usage"]) for c in calls),
+            "output": sum((c["usage"] or {}).get("output_tokens") or 0 for c in calls),
+        },
+        "floors": getattr(compaction, "floors", 0),
+    }
+    cost["non_reusable"] = cost["sent"] - cost["reusable"]
+    return cost, snapshots
+
+
+def calibrate(recording: dict, *, tool_tokens: int) -> dict:
+    """How the token estimate compares with what the provider reported, request by request."""
+    ratios = []
+    for req in recording["requests"]:
+        if req["usage"]:
+            estimate = count_tokens(recording["messages"][: req["index"]]) + tool_tokens
+            ratios.append(sent_tokens(req["usage"]) / estimate)
+    ratios.sort()
+    median = ratios[len(ratios) // 2] if ratios else None
+    return {"ratios": ratios, "median": median}
