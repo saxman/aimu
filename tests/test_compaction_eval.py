@@ -859,3 +859,206 @@ def test_read_urls_counts_a_redirect_as_its_target(corpus):
         }
     ]
     assert R21 in ce.read_urls(messages, corpus)
+
+
+# --- Final review fixes ---------------------------------------------------------------------------
+
+
+class FlakyJudge(FakeJudge):
+    """Raises on its first *failures* calls, as an API error would."""
+
+    def __init__(self, verdict, failures=1):
+        super().__init__(verdict)
+        self.failures = failures
+
+    def generate(self, prompt, schema=None, **kwargs):
+        if self.failures:
+            self.failures -= 1
+            raise RuntimeError("judge unavailable")
+        return super().generate(prompt, schema=schema, **kwargs)
+
+
+def _replay_once(store, rec, scenario, corpus, make_client, judge_client, **extra):
+    snapshots = {("none", None): {pos: ce.no_compaction for pos in rec["turn_ends"]}}
+    ce.replay(
+        store,
+        model="m",
+        recording=rec,
+        scenario=scenario,
+        corpus=corpus,
+        snapshots=snapshots,
+        make_client=make_client,
+        judge_client=judge_client,
+        repeats=1,
+        **extra,
+    )
+
+
+def test_replay_keeps_a_paid_answer_when_the_judge_fails(two_turns, corpus, tmp_path):
+    rec = _two_turn_recording(two_turns, corpus)
+    two_turns["probes"] = [dict(two_turns["probes"][1], checkpoint=2)]
+    store = ce.ResultStore(tmp_path / "r.json")
+    asked = []
+
+    def make_client():
+        asked.append(1)
+        return MockModelClient(["district nurses"])
+
+    with pytest.raises(RuntimeError, match="judge unavailable"):
+        _replay_once(store, rec, two_turns, corpus, make_client, FlakyJudge(ce.Verdict(correct=True, reason="")))
+    store = ce.ResultStore(tmp_path / "r.json")
+    assert [r["answer"] for r in store.records()] == ["district nurses"]
+    _replay_once(store, rec, two_turns, corpus, make_client, FakeJudge(ce.Verdict(correct=True, reason="ok")))
+    assert len(asked) == 1
+    assert [r["correct"] for r in ce.ResultStore(tmp_path / "r.json").records()] == [True]
+
+
+def test_replay_checks_the_review_gate_itself(two_turns, corpus, tmp_path):
+    rec = _two_turn_recording(two_turns, corpus)
+    two_turns["keys_reviewed"] = False
+    with pytest.raises(RuntimeError, match="keys_reviewed"):
+        _replay_once(ce.ResultStore(tmp_path / "r.json"), rec, two_turns, corpus, lambda: MockModelClient([]), None)
+
+
+def test_replay_records_carry_their_configuration(two_turns, corpus, tmp_path):
+    rec = _two_turn_recording(two_turns, corpus)
+    two_turns["probes"] = [dict(two_turns["probes"][1], checkpoint=2)]
+    store = ce.ResultStore(tmp_path / "r.json")
+    _replay_once(
+        store,
+        rec,
+        two_turns,
+        corpus,
+        lambda: MockModelClient(["x"]),
+        FakeJudge(ce.Verdict(correct=True, reason="")),
+        config={"judge": "j"},
+    )
+    assert store.records()[0]["config"] == {"judge": "j"}
+
+
+def test_replay_asks_probes_checkpoint_by_checkpoint(two_turns, corpus, tmp_path):
+    rec = _two_turn_recording(two_turns, corpus)
+    p = two_turns["probes"][1]
+    two_turns["probes"] = [dict(p, id="a", checkpoint=2), dict(p, id="b", checkpoint=1), dict(p, id="c", checkpoint=2)]
+    store = ce.ResultStore(tmp_path / "r.json")
+    _replay_once(
+        store, rec, two_turns, corpus, lambda: MockModelClient(["x"]), FakeJudge(ce.Verdict(correct=True, reason=""))
+    )
+    assert [r["checkpoint"] for r in store.records()] == [1, 2, 2]
+
+
+def test_adding_drafts_reopens_the_review_gate(scenario):
+    drafted = [{"id": "d1", "category": 5, "checkpoint": 4, "question": "q", "key": "k", "evidence": None}]
+    ce.add_drafts(scenario, drafted)
+    assert scenario["probes"][-1]["id"] == "d1" and scenario["keys_reviewed"] is False
+    ce.add_drafts(scenario, [])
+    assert scenario["keys_reviewed"] is False
+
+
+def test_record_resumes_after_a_failed_turn(two_turns, corpus, tmp_path):
+    checkpoint = tmp_path / "partial.json"
+    with pytest.raises(IndexError):
+        ce.record(
+            MockModelClient([{"tool": "web_search", "arguments": {"query": "R21"}}, "a1"]),
+            two_turns,
+            corpus,
+            checkpoint=checkpoint,
+        )
+    second = MockModelClient(["a2"])
+    rec = ce.record(second, two_turns, corpus, checkpoint=checkpoint)
+    assert second._call_count == 1
+    assert len(rec["turn_ends"]) == 2 and len(rec["requests"]) == 3
+    assert [m["content"] for m in rec["messages"] if m["role"] == "user"] == two_turns["turns"]
+    assert rec["messages"][-1]["content"] == "a2"
+    assert rec["requests"][-1]["index"] == len(rec["messages"]) - 1
+
+
+def test_a_recording_that_failed_mid_turn_resumes_at_the_turn_start(two_turns, corpus, tmp_path):
+    checkpoint = tmp_path / "partial.json"
+    with pytest.raises(IndexError):
+        ce.record(
+            MockModelClient(["a1", {"tool": "web_search", "arguments": {"query": "x"}}]),
+            two_turns,
+            corpus,
+            checkpoint=checkpoint,
+        )
+    rec = ce.record(MockModelClient(["a2"]), two_turns, corpus, checkpoint=checkpoint)
+    assert sum(m["role"] == "user" for m in rec["messages"]) == 2 and len(rec["requests"]) == 2
+
+
+def test_live_run_keeps_fetched_pages_for_its_probes(two_turns, corpus, tmp_path, monkeypatch):
+    two_turns["probes"] = [dict(two_turns["probes"][0], checkpoint=2)]
+    seen = []
+    real = ce.ask_probe
+
+    def spy(*args, **kwargs):
+        seen.append(kwargs.get("pages_directory"))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(ce, "ask_probe", spy)
+    responses = [{"tool": "fetch_page", "arguments": {"url": R21, "question": "efficacy"}}, "a1", "a2"]
+    ce.live_run(
+        MockModelClient(responses),
+        two_turns,
+        corpus,
+        ce.strategy("none", 0),
+        model="m",
+        make_probe_client=lambda: MockModelClient(["75 percent"]),
+        judge_client=FakeJudge(ce.Verdict(correct=True, reason="")),
+        pages_directory=tmp_path / "pages",
+    )
+    assert list((tmp_path / "pages").glob("page-*.md")) and seen == [tmp_path / "pages"]
+
+
+def test_live_run_resumes_without_recording_or_asking_again(two_turns, corpus, tmp_path):
+    two_turns["probes"] = [dict(two_turns["probes"][1], checkpoint=2)]
+    probe_clients = []
+
+    def make_probe_client():
+        probe_clients.append(1)
+        return MockModelClient(["district nurses"])
+
+    run = dict(
+        model="m",
+        make_probe_client=make_probe_client,
+        checkpoint=tmp_path / "run",
+        config={"judge": "j"},
+    )
+    with pytest.raises(RuntimeError):
+        ce.live_run(
+            MockModelClient(["a1", "a2"]),
+            two_turns,
+            corpus,
+            ce.strategy("none", 0),
+            judge_client=FlakyJudge(ce.Verdict(correct=True, reason="")),
+            **run,
+        )
+    result = ce.live_run(
+        MockModelClient([]),
+        two_turns,
+        corpus,
+        ce.strategy("none", 0),
+        judge_client=FakeJudge(ce.Verdict(correct=True, reason="")),
+        **run,
+    )
+    assert len(probe_clients) == 1
+    assert [p["correct"] for p in result["probes"]] == [True] and result["probes"][0]["config"] == {"judge": "j"}
+
+
+def test_truncation_suspects_flags_requests_near_the_window():
+    rec = {
+        "requests": [
+            {"index": 1, "usage": {"input_tokens": 1000}},
+            {"index": 3, "usage": {"input_tokens": 125_000}},
+            {"index": 5, "usage": None},
+        ]
+    }
+    assert ce.truncation_suspects(rec, context_length=131_072) == [3]
+
+
+def test_sticky_summary_keeps_the_newest_message_even_when_it_is_huge():
+    summarizer = FakeSummarizer()
+    sticky = ce.StickySummary(4000, summarizer)
+    history = _history(6) + [{"role": "user", "content": "z" * 12000}]
+    sticky(history)
+    assert sticky.calls and "z" * 12000 not in summarizer.prompts[0]

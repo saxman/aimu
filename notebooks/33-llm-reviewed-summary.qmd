@@ -79,32 +79,44 @@ def make_client(model: str):
     return client
 
 
+def ollama_url(path: str) -> str:
+    host = os.environ.get("OLLAMA_HOST", "http://localhost:11434")
+    return (host if host.startswith("http") else f"http://{host}") + path
+
+
 def model_digests() -> dict[str, str]:
     """Which build of each Ollama model ran: a tag like qwen3.8:27b can point at a new build tomorrow."""
-    host = os.environ.get("OLLAMA_HOST", "http://localhost:11434")
-    host = host if host.startswith("http") else f"http://{host}"
     try:
-        tags = {t["name"]: t["digest"] for t in requests.get(f"{host}/api/tags", timeout=5).json()["models"]}
+        tags = {t["name"]: t["digest"] for t in requests.get(ollama_url("/api/tags"), timeout=5).json()["models"]}
     except (requests.RequestException, KeyError, ValueError):
         return {}
     names = {m.removeprefix("ollama:") for r in REVIEWERS.values() for m in r.values() if m.startswith("ollama:")}
     return {n: tags.get(n) or tags.get(f"{n}:latest") for n in sorted(names)}
 
 
+def run_config() -> dict:
+    return {"models": MODELS, "reviewers": REVIEWERS, "judge": JUDGE, "budgets": BUDGETS, "repeats": REPEATS,
+            "thresholds": THRESHOLDS, "context_length": CONTEXT_LENGTH, "small_context": SMALL_CONTEXT,
+            "model_digests": model_digests()}
+
+
 def variant(reviewer: str, sees_request: bool) -> str:
     return f"reviewed-{reviewer}" + ("+request" if sees_request else "")
 
 
-VARIANTS = [(reviewer, sees) for reviewer in ("same", "small") for sees in (False, True)]
+# The small reviewers first: their call counts show how often the large ones will be asked before any is paid.
+VARIANTS = [(reviewer, sees) for reviewer in ("small", "same") for sees in (False, True)]
 ```
 
 Every reviewer call goes through a cache on disk, keyed by its prompt, so rerunning a cell replays the
-reviewer's answers instead of paying for them again.
+reviewer's answers instead of paying for them again. The live check below keeps its own cache, since a
+live conversation differs from the recorded one.
 
 ```{python}
 #| label: reviewers
-def reviewer_client(model: str, reviewer: str):
-    return ce.CachedClient(make_client(REVIEWERS[model][reviewer]), DATA / f"reviews-{slug(model)}-{reviewer}.json")
+def reviewer_client(model: str, reviewer: str, *, live: bool = False):
+    name = f"reviews-{'live-' if live else ''}{slug(model)}-{reviewer}.json"
+    return ce.CachedClient(make_client(REVIEWERS[model][reviewer]), DATA / name)
 
 
 problems = []
@@ -177,13 +189,15 @@ kept = Kept(reviewer_client(MODELS[0], "same"))
 review = cr.ReviewedSummary(BUDGETS[0], kept)
 request = review(messages)
 
-read, plan = kept.replies[0], kept.replies[-1]
 print(f"{len(messages)} messages, {aimu.count_tokens(messages):,} estimated tokens; budget {BUDGETS[0]:,}")
-print("asked to read:", read.read)
-for span in plan.spans:
-    print(f"\nspan {span.first}-{span.last}:\n{span.summary}")
-print("\nchecks:", cr.check_plan(messages, review.spans) or "passed")
-print("rejected on the way:", review.rejections or "none")
+if kept.replies:
+    print("asked to read:", kept.replies[0].read)
+for plan in kept.replies[1:]:
+    print(f"\nplan with {len(plan.spans)} spans:")
+    for span in plan.spans:
+        print(f"  span {span.first}-{span.last}: {span.summary}")
+print("\nproblems found in rejected plans:", review.rejections or "none")
+print("fell back to trimming:", bool(review.fallbacks))
 print(f"applied: {aimu.count_tokens(request):,} estimated tokens, trimmed to fit: {review.floors > 0}")
 ```
 
@@ -191,10 +205,13 @@ The first summarized message and the two after it, as the next request would sen
 
 ```{python}
 #| label: applied
-first = review.spans[0].first
-for index in range(max(first - 1, 0), min(first + 3, len(request))):
-    text = cr._text(request[index])
-    print(f"[{index}] {request[index]['role']}: {text[:400]}{' ...' if len(text) > 400 else ''}\n")
+if not review.spans:
+    print("No plan was applied; the request was trimmed instead.")
+else:
+    first = review.spans[0].first
+    for index in range(max(first - 1, 0), min(first + 3, len(request))):
+        text = cr._text(request[index])
+        print(f"[{index}] {request[index]['role']}: {text[:400]}{' ...' if len(text) > 400 else ''}\n")
 ```
 
 ## D - What reviewing costs
@@ -207,31 +224,31 @@ leaves an old one whole, so the request prefix changes at every call.
 
 ```{python}
 #| label: costs
-costs, snapshots, rejections = {}, {}, {}
-for model, rec in recordings.items():
-    positions = [rec["turn_ends"][c - 1] for c in scenario["checkpoints"]]
-    costs[model], snapshots[model] = {}, {}
-    for reviewer, sees in VARIANTS:
+costs, snapshots, outcomes = {}, {}, {}
+print(f"{'model':<28}{'variant':<24}{'budget':>8}{'non-reusable':>14}{'reviewer calls':>16}{'reviewer in':>13}"
+      f"{'reviewer out':>14}{'rejected plans':>16}{'fallbacks':>11}{'floors':>8}")
+for reviewer, sees in VARIANTS:
+    for model, rec in recordings.items():
+        positions = [rec["turn_ends"][c - 1] for c in scenario["checkpoints"]]
+        costs.setdefault(model, {})
+        snapshots.setdefault(model, {})
         for budget in BUDGETS:
             pair = (variant(reviewer, sees), budget)
             compaction = cr.ReviewedSummary(budget, reviewer_client(model, reviewer), sees_request=sees)
             costs[model][pair], snapshots[model][pair] = ce.simulate(
                 rec, compaction, tool_tokens=tool_tokens, snapshot_at=positions)
-            rejections[(model, pair)] = len(compaction.rejections)
-
-for model in MODELS:
-    print(f"\n{model}")
-    print(f"{'variant':<24}{'budget':>8}{'non-reusable':>14}{'reviewer calls':>16}{'reviewer in':>13}"
-          f"{'reviewer out':>14}{'rejected':>10}{'floors':>8}")
-    for (name, budget), c in costs[model].items():
-        s = c["summarizer"]
-        print(f"{name:<24}{budget:>8}{c['non_reusable']:>14,}{s['calls']:>16}{s['input']:>13,}{s['output']:>14,}"
-              f"{rejections[(model, (name, budget))]:>10}{c['floors']:>8}")
+            outcomes[(model, pair)] = compaction
+            c, s = costs[model][pair], costs[model][pair]["summarizer"]
+            print(f"{model:<28}{pair[0]:<24}{budget:>8}{c['non_reusable']:>14,}{s['calls']:>16}{s['input']:>13,}"
+                  f"{s['output']:>14,}{compaction.rejected_plans:>16}{compaction.fallbacks:>11}{c['floors']:>8}")
 ```
 
 A review is two calls (read, then plan), three when a plan is sent back. Reviewer tokens are what the
 provider reported. The non-reusable column is the conversation's own requests only, so the reviewer's
-tokens add to it.
+tokens add to it. Rows print as they finish, small reviewers first, so a run that is asking the reviewer
+far more often than expected can be stopped before the larger reviewers are paid for. A fallback is a
+review that ended in trimming, either because two plans failed the checks or because the reviewer raised;
+floors also count valid plans that still did not fit.
 
 ## E - Replay and results
 
@@ -245,11 +262,15 @@ stores = {m: ce.ResultStore(DATA / f"results-replay-reviewed-{slug(m)}.json") fo
 for model in MODELS:
     ce.replay(stores[model], model=model, recording=recordings[model], scenario=scenario, corpus=corpus,
               snapshots=snapshots[model], make_client=lambda m=model: make_client(m), judge_client=judge_client,
-              repeats=REPEATS, pages_directory=PAGES)
+              repeats=REPEATS, pages_directory=PAGES, config=run_config())
 records = [r for m in MODELS for r in stores[m].records()]
-sample = random.Random(33).sample([r for r in records if not r["error"]], k=int(len(records) * REGRADE_SHARE))
-agree = sum(ce.judge(judge_client, r["question"], r["answer_key"], r["answer"]).correct == r["correct"] for r in sample)
-print(f"{len(records)} graded answers; {agree} of {len(sample)} regrades agree ({agree / len(sample):.0%})")
+print(f"{len(records)} graded answers")
+
+gradable = [r for r in records if not r["error"] and r["answer"].strip()]
+sample = random.Random(33).sample(gradable, k=min(len(gradable), int(len(records) * REGRADE_SHARE)))
+regrader = ce.CachedClient(make_client(JUDGE), DATA / "regrades-reviewed.json")
+agree = sum(ce.judge(regrader, r["question"], r["answer_key"], r["answer"]).correct == r["correct"] for r in sample)
+print(f"{agree} of {len(sample)} regrades agree" + (f" ({agree / len(sample):.0%})" if sample else ""))
 ```
 
 Notebook 32's results and costs, recomputed from its cached summaries so nothing is paid again, give the
@@ -327,37 +348,45 @@ finalists goes to the live check below.
 decision = ce.decide(summary, **rule)
 print("met the rule:", decision["met_rule"])
 print("recommended:", decision["recommended"])
-live_pairs = sorted({p for f in decision["finalists"].values() for p in f if p[0].startswith("reviewed-")})
-print("reviewed variants for the live check:", live_pairs or "none")
+live_pairs = {m: [p for p in decision["finalists"][m] if p[0].startswith("reviewed-")] for m in MODELS}
+print("reviewed variants for the live check:", live_pairs)
 ```
 
-If one qualifies, it runs the whole script live, as in notebook 32 section J, with the probes whose keys
-hold for any trajectory.
+If one qualifies on a model, it runs the whole script live on that model, as in notebook 32 section J,
+with the probes whose keys hold for any trajectory.
 
 ```{python}
 #| label: live
 live = ce.ResultStore(DATA / "results-live-reviewed.json")
 for model in MODELS:
-    for name, budget in live_pairs:
+    for name, budget in live_pairs[model]:
         reviewer, sees = name.removeprefix("reviewed-").split("+")[0], name.endswith("+request")
         for run in range(LIVE_RUNS):
             key = live.key(model=model, strategy=name, budget=budget, run=run)
             if live.has(key):
                 continue
-            compaction = cr.ReviewedSummary(budget, make_client(REVIEWERS[model][reviewer]), sees_request=sees)
+            compaction = cr.ReviewedSummary(budget, reviewer_client(model, reviewer, live=True), sees_request=sees)
             result = ce.live_run(make_client(model), scenario, corpus, compaction, model=model,
-                                 make_probe_client=lambda m=model: make_client(m), judge_client=judge_client)
+                                 make_probe_client=lambda m=model: make_client(m), judge_client=judge_client,
+                                 pages_directory=PAGES, config=run_config(),
+                                 checkpoint=DATA / "live" / f"{slug(model)}-{name}-{budget}-{run}")
             rec = result["recording"]
+            fetched = [u for m in rec["messages"] for u in ce.read_urls([m], corpus)]
             live.add({"key": key, "model": model, "strategy": name, "budget": budget, "run": run,
                       "sent": sum(ce.sent_tokens(r["usage"]) for r in rec["requests"]),
-                      "reviewer_calls": len(compaction.calls), "rejections": len(compaction.rejections),
-                      "get_message_calls": rec["get_message_calls"], "probes": result["probes"]})
+                      "cache_read": sum((r["usage"] or {}).get("cache_read_input_tokens") or 0 for r in rec["requests"]),
+                      "refetches": len(fetched) - len(set(fetched)), "compacted": rec["compacted"],
+                      # live_run ran this compaction over the whole conversation to find its checkpoint states
+                      "reviewer_calls": len(compaction.calls), "rejected_plans": compaction.rejected_plans,
+                      "fallbacks": compaction.fallbacks, "get_message_calls": rec["get_message_calls"],
+                      "probes": result["probes"]})
 
 for r in live.records():
-    correct = sum(p["correct"] for p in r["probes"])
+    correct = sum(bool(p["correct"]) for p in r["probes"])
     print(f"{r['model']} {r['strategy']} {r['budget']} run {r['run']}: {correct}/{len(r['probes'])} correct, "
-          f"sent {r['sent']:,}, {r['reviewer_calls']} reviewer calls, {r['rejections']} rejected plans, "
-          f"{r['get_message_calls']} get_message calls")
+          f"sent {r['sent']:,} ({r['cache_read'] / max(r['sent'], 1):.0%} cache read), {r['refetches']} re-fetches, "
+          f"{r['compacted']} compaction changes, {r['reviewer_calls']} reviewer calls, "
+          f"{r['rejected_plans']} rejected plans, {r['fallbacks']} fallbacks, {r['get_message_calls']} get_message calls")
 ```
 
 ## F - What this run found

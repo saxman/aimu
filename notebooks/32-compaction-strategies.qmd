@@ -75,12 +75,15 @@ def make_client(model: str):
     return client
 
 
+def ollama_url(path: str) -> str:
+    host = os.environ.get("OLLAMA_HOST", "http://localhost:11434")
+    return (host if host.startswith("http") else f"http://{host}") + path
+
+
 def model_digests() -> dict[str, str]:
     """Which build of each Ollama model ran: a tag like qwen3.8:27b can point at a new build tomorrow."""
-    host = os.environ.get("OLLAMA_HOST", "http://localhost:11434")
-    host = host if host.startswith("http") else f"http://{host}"
     try:
-        tags = {t["name"]: t["digest"] for t in requests.get(f"{host}/api/tags", timeout=5).json()["models"]}
+        tags = {t["name"]: t["digest"] for t in requests.get(ollama_url("/api/tags"), timeout=5).json()["models"]}
     except (requests.RequestException, KeyError, ValueError):
         return {}
     names = {m.removeprefix("ollama:") for m in MODELS if m.startswith("ollama:")}
@@ -92,11 +95,21 @@ def run_config() -> dict:
             "context_length": CONTEXT_LENGTH, "model_digests": model_digests()}
 ```
 
-Before a long stage starts, check that every model answers, and that Ollama accepts the window this
-notebook asks for.
+Before a long stage starts, check that every model answers, and that Ollama loaded each model with the
+window this notebook asks for. Ollama does not refuse a request that outgrows its window: it drops the
+start of the conversation and answers anyway.
 
 ```{python}
 #| label: preflight-def
+def loaded_window(model: str) -> int | None:
+    """The window Ollama loaded *model* with, from /api/ps, or None if it does not say."""
+    name = model.removeprefix("ollama:")
+    for entry in requests.get(ollama_url("/api/ps"), timeout=5).json().get("models", []):
+        if entry.get("name") in (name, f"{name}:latest") or entry.get("model") in (name, f"{name}:latest"):
+            return entry.get("context_length")
+    return None
+
+
 def preflight(models) -> list[str]:
     """Everything that would stop a run, one sentence each. An empty list means ready."""
     problems = []
@@ -106,6 +119,13 @@ def preflight(models) -> list[str]:
             client.chat("Reply with the single word: ready")
         except Exception as exc:
             problems.append(f"{model} did not answer ({type(exc).__name__}: {exc})")
+            continue
+        if model.startswith("ollama:"):
+            window = loaded_window(model)
+            if window is None:
+                print(f"note: Ollama did not report the window it loaded {model} with; the recording check covers it")
+            elif window < CONTEXT_LENGTH:
+                problems.append(f"{model} is loaded with a {window:,}-token window, not {CONTEXT_LENGTH:,}")
     return problems
 ```
 
@@ -188,7 +208,8 @@ print("\nprobes by (category, checkpoint):", dict(sorted(counts.items())))
 ## D - Recording
 
 Each model runs the whole script once with no compaction, and the conversation and the usage the
-provider reported for every request are saved. A recording that exists is loaded rather than rerun.
+provider reported for every request are saved. A recording that exists is loaded rather than rerun, and
+one that stopped part way picks up after its last finished turn.
 
 ```{python}
 #| label: record
@@ -196,9 +217,11 @@ recordings = {}
 for model in MODELS:
     path = DATA / f"recording-{slug(model)}.json"
     if not path.exists():
-        rec = ce.record(make_client(model), scenario, corpus, pages_directory=PAGES)
+        partial = path.with_suffix(".partial.json")
+        rec = ce.record(make_client(model), scenario, corpus, pages_directory=PAGES, checkpoint=partial)
         rec["config"] = run_config()
         ce.save_json(rec, path)
+        partial.unlink()
     recordings[model] = ce.load_json(path)
 ```
 
@@ -218,6 +241,9 @@ for model, rec in recordings.items():
     print("  estimated tokens at each turn end:", [f"{s:,}" for s in sizes])
     print("  tool calls:", calls)
     print(f"  reported / estimated input tokens, median: {calibration['median']}")
+    if model.startswith("ollama:"):
+        suspects = ce.truncation_suspects(rec, context_length=CONTEXT_LENGTH)
+        assert not suspects, f"{model} came within 5% of its window at requests {suspects}: the baseline may be truncated"
 ```
 
 The estimate is `len(text) // 4`, the same rule `count_tokens` and the budgets use. The last line is
@@ -235,7 +261,7 @@ the drafts are reviewed and `keys_reviewed` is set in `scenario.json`.
 drafter = make_client(JUDGE)
 for model, rec in recordings.items():
     if not any(p.get("model") == model for p in scenario["probes"]):
-        scenario["probes"] += ce.draft_keys(drafter, rec, scenario, model=model, drafter_id=JUDGE)
+        ce.add_drafts(scenario, ce.draft_keys(drafter, rec, scenario, model=model, drafter_id=JUDGE))
         ce.save_scenario(scenario, DATA / "scenario.json")
 for probe in scenario["probes"]:
     if probe.get("model"):
@@ -320,7 +346,8 @@ Each probe is asked at its checkpoint, on a copy of the conversation as it stood
 holding the compaction under test with its state at that point, plus `get_message` (which comes with any
 compaction) and the web tools, so going back to a page is a legitimate way to recover, and its cost is
 counted. Each probe is asked `REPEATS` times. A run that raises is recorded as wrong, with its error.
-Results are saved after every answer, so a stage that stops resumes where it stopped.
+Each answer is saved before it is graded, so a stage that stops, in the agent or in the judge, resumes
+without asking anything twice.
 
 ```{python}
 #| label: replay
@@ -330,7 +357,7 @@ ce.restore_pages(list(recordings.values()), corpus, PAGES)  # fetch_page handles
 for model in MODELS:
     ce.replay(stores[model], model=model, recording=recordings[model], scenario=scenario, corpus=corpus,
               snapshots=snapshots[model], make_client=lambda m=model: make_client(m), judge_client=judge_client,
-              repeats=REPEATS, pages_directory=PAGES)
+              repeats=REPEATS, pages_directory=PAGES, config=run_config())
 records = [r for m in MODELS for r in stores[m].records()]
 overhead = {m: sum(r["usage"]["sent"] for r in stores[m].records()) for m in MODELS}
 print(f"{len(records)} graded answers; probe-answering tokens (evaluation overhead, not conversation cost): {overhead}")
@@ -339,13 +366,21 @@ print(f"{len(records)} graded answers; probe-answering tokens (evaluation overhe
 ## H - How consistent is the judge?
 
 Claude 5.x models take no temperature setting, so the judge cannot be pinned to temperature 0. Instead, a
-seeded sample of answers is graded a second time, and the share of grades that agree is reported.
+seeded sample of answers is graded a second time, and the share of grades that agree is reported. Empty
+answers are left out, since they are marked wrong without asking the judge. Regrades are cached, so
+rerunning the cell does not pay for them again.
 
 ```{python}
 #| label: regrade
-sample = random.Random(32).sample([r for r in records if not r["error"]], k=int(len(records) * REGRADE_SHARE))
-agree = sum(ce.judge(judge_client, r["question"], r["answer_key"], r["answer"]).correct == r["correct"] for r in sample)
-print(f"{agree} of {len(sample)} regrades agree ({agree / len(sample):.0%})")
+def regrade(records, seed, cache):
+    gradable = [r for r in records if not r["error"] and r["answer"].strip()]
+    sample = random.Random(seed).sample(gradable, k=min(len(gradable), int(len(records) * REGRADE_SHARE)))
+    regrader = ce.CachedClient(make_client(JUDGE), cache)
+    agree = sum(ce.judge(regrader, r["question"], r["answer_key"], r["answer"]).correct == r["correct"] for r in sample)
+    print(f"{agree} of {len(sample)} regrades agree" + (f" ({agree / len(sample):.0%})" if sample else ""))
+
+
+regrade(records, 32, DATA / "regrades.json")
 ```
 
 ## I - Results
@@ -363,6 +398,14 @@ for model in MODELS:
     for (name, budget), entry in summary[model].items():
         cats = "".join(f"{entry['categories'].get(c, float('nan')):>6.0f}" for c in categories)
         print(f"{name:<18}{budget or '-':>8}{entry['overall']:>8.0f}%{cats}{entry['non_reusable']:>14,}")
+
+print("\nCorrect of asked, by category and checkpoint:")
+for model in MODELS:
+    for (name, budget) in summary[model]:
+        mine = [r for r in records if r["model"] == model and (r["strategy"], r["budget"]) == (name, budget)]
+        cells = sorted(ce.accuracy(mine, by=("category", "checkpoint")), key=lambda c: (c["category"], c["checkpoint"]))
+        print(f"  {model} {name} {budget or '-'}: "
+              + "  ".join(f"c{c['category']}@{c['checkpoint']} {c['correct']}/{c['total']}" for c in cells))
 
 failed = [r for r in records if r["error"]]
 print(f"\n{len(failed)} failed probe runs (graded wrong):")
@@ -432,7 +475,9 @@ for model in MODELS:
                 continue
             summarizer = ce.CachedClient(make_client(model), DATA / f"summaries-live-{slug(model)}.json")
             result = ce.live_run(make_client(model), scenario, corpus, ce.strategy(name, budget or 0, summarizer=summarizer),
-                                 model=model, make_probe_client=lambda m=model: make_client(m), judge_client=judge_client)
+                                 model=model, make_probe_client=lambda m=model: make_client(m), judge_client=judge_client,
+                                 pages_directory=PAGES, config=run_config(),
+                                 checkpoint=DATA / "live" / f"{slug(model)}-{name}-{budget}-{run}")
             rec = result["recording"]
             fetched = [u for m in rec["messages"] for u in ce.read_urls([m], corpus)]
             live.add({"key": key, "model": model, "strategy": name, "budget": budget, "run": run,
@@ -444,13 +489,25 @@ for model in MODELS:
 for model in MODELS:
     print(f"\n{model}")
     for r in (r for r in live.records() if r["model"] == model):
-        correct = sum(p["correct"] for p in r["probes"])
-        read = [p for p in r["probes"] if p["category"] == 1]
+        correct = sum(bool(p["correct"]) for p in r["probes"])
+        offline = costs[model].get((r["strategy"], r["budget"]))
+        predicted = f", offline estimate {offline['reusable'] / offline['sent']:.0%} reusable" if offline else ""
         print(f"  {r['strategy']:<18}{r['budget'] or '-':>7} run {r['run']}: {correct}/{len(r['probes'])} correct, "
-              f"sent {r['sent']:,} ({r['cache_read'] / max(r['sent'], 1):.0%} cache read), {r['refetches']} re-fetches, "
-              f"{r['get_message_calls']} get_message calls, {r['compacted']} compaction changes, "
-              f"page read for {sum(bool(p['had_read_source']) for p in read)}/{len(read)} early-page probes")
+              f"sent {r['sent']:,} ({r['cache_read'] / max(r['sent'], 1):.0%} cache read{predicted}), "
+              f"{r['refetches']} re-fetches, {r['get_message_calls']} get_message calls, "
+              f"{r['compacted']} compaction changes")
+        page = [p for p in r["probes"] if p["had_read_source"] is not None]
+        for had_read in (True, False):
+            group = [p for p in page if p["had_read_source"] is had_read]
+            if group:
+                print(f"      page facts, page {'read' if had_read else 'not read'} in this run: "
+                      f"{sum(bool(p['correct']) for p in group)}/{len(group)} correct")
 ```
+
+The cache column is what the provider reported reading from its cache (Ollama reports none), next to the
+share the offline count in section F predicted for the recorded conversation. The two conversations
+differ, so they agree only roughly; a large gap would mean the offline count misjudges what a cache
+reuses.
 
 ## K - What this run found
 

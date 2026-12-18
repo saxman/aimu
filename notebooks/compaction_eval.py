@@ -286,6 +286,13 @@ def require_reviewed(scenario: dict) -> None:
         )
 
 
+def add_drafts(scenario: dict, drafted: list[dict]) -> None:
+    """Add drafted probes, and reopen the review gate when there are any: new keys are unreviewed."""
+    if drafted:
+        scenario["probes"] += drafted
+        scenario["keys_reviewed"] = False
+
+
 # --- Recording -----------------------------------------------------------------------------------
 
 SYSTEM_PROMPT = (
@@ -309,6 +316,22 @@ def sent_tokens(usage: dict | None) -> int:
     return sum(usage.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
 
 
+def truncation_suspects(recording: dict, *, context_length: int, share: float = 0.95) -> list[int]:
+    """Requests that came within *share* of the model's window, by reported or estimated size.
+
+    A local server that runs out of window drops the start of the conversation without an error, so
+    a recording that reached it is not a fair baseline. The estimate is checked too, because Ollama
+    can report only the tokens it did not have cached.
+    """
+    messages = recording.get("messages")
+    suspects = []
+    for request in recording["requests"]:
+        estimated = count_tokens(messages[: request["index"]]) if messages else 0
+        if max(sent_tokens(request["usage"]), estimated) >= share * context_length:
+            suspects.append(request["index"])
+    return suspects
+
+
 def _model_id(client) -> str:
     return str(getattr(client.model, "value", client.model))
 
@@ -322,6 +345,7 @@ def record(
     max_iterations: int = 40,
     pages_directory: Path | None = None,
     on_turn: Callable[[int], None] | None = None,
+    checkpoint: Path | None = None,
 ) -> dict:
     """Run every scripted turn through an agent holding the web tools, and keep what happened.
 
@@ -329,6 +353,11 @@ def record(
     conversation between turns. Each entry of ``requests`` is one model call, pointing at the
     assistant message it produced, with the provider's usage for it. ``on_turn`` is called with
     each turn's number (from 1) once that turn has finished.
+
+    With *checkpoint*, the run so far is saved after every turn, and a run that finds one picks up
+    after its last finished turn: a turn that failed part way is run again from its start. A
+    stateful *compaction* is brought to where it stood by running it over the saved requests again,
+    which repeats its model calls, so give it a cached client.
     """
     from aimu.agents import Agent
     from aimu.events import ContextCompacted, ModelTurnFinished, ToolCalled
@@ -345,6 +374,15 @@ def record(
             counts["get_message_calls"] += 1
 
     client.system_message = SYSTEM_PROMPT
+    turn_ends: list[int] = []
+    if checkpoint is not None and Path(checkpoint).exists():
+        saved = load_json(checkpoint)
+        client.messages = saved["messages"]
+        turn_ends, requests[:] = saved["turn_ends"], saved["requests"]
+        counts.update(saved["counts"])
+        if compaction is not None:
+            for request in requests:
+                compaction(saved["messages"][: request["index"]])
     agent = Agent(
         client,
         tools=web_tools(corpus, pages_directory),
@@ -352,11 +390,17 @@ def record(
         compaction=compaction,
         events=sink,
     )
-    turn_ends = []
     with frozen_web(corpus):
         for number, turn in enumerate(scenario["turns"], 1):
+            if number <= len(turn_ends):
+                continue
             agent.run(turn)
             turn_ends.append(len(client.messages))
+            if checkpoint is not None:
+                messages = json.loads(json.dumps(client.messages, default=str))
+                save_json(
+                    {"messages": messages, "turn_ends": turn_ends, "requests": requests, "counts": counts}, checkpoint
+                )
             if on_turn:
                 on_turn(number)
     return {
@@ -443,6 +487,7 @@ class StickySummary:
         keep_last = 0
         while keep_last < len(unsummarized) and count_tokens(unsummarized[-(keep_last + 1) :]) <= self.budget // 2:
             keep_last += 1
+        keep_last = max(1, keep_last)  # the newest message is never summarized, however large
         earlier = []
         if self.summary is not None:
             earlier = [{"role": "user", "content": "Earlier summary:\n" + self.summary["content"]}]
@@ -653,9 +698,9 @@ def judge(client, question: str, key: str, answer: str) -> Verdict:
 class ResultStore:
     """A list of result records in one JSON file, saved after every record so a stage can resume."""
 
-    def __init__(self, path: Path):
-        self.path = Path(path)
-        self._records = load_json(self.path) if self.path.exists() else []
+    def __init__(self, path: Path | None):
+        self.path = None if path is None else Path(path)
+        self._records = load_json(self.path) if self.path and self.path.exists() else []
         self._keys = {r["key"] for r in self._records}
 
     @staticmethod
@@ -668,7 +713,22 @@ class ResultStore:
     def add(self, record: dict) -> None:
         self._records.append(record)
         self._keys.add(record["key"])
-        save_json(self._records, self.path)
+        self._save()
+
+    def update(self, key: str, **fields) -> None:
+        next(r for r in self._records if r["key"] == key).update(fields)
+        self._save()
+
+    def _save(self) -> None:
+        if self.path is not None:
+            save_json(self._records, self.path)
+
+    def grade(self, judge_client) -> None:
+        """Grade every stored answer not yet graded. An answer is stored before it is graded, so a
+        judge that fails costs a judge call on the next run, not the answer again."""
+        for record in [r for r in self._records if r["correct"] is None]:
+            verdict = judge(judge_client, record["question"], record["answer_key"], record["answer"])
+            self.update(record["key"], correct=verdict.correct and not record["error"], reason=verdict.reason)
 
     def records(self) -> list[dict]:
         return list(self._records)
@@ -754,15 +814,21 @@ def replay(
     judge_client,
     repeats: int,
     pages_directory: Path | None = None,
+    config: dict | None = None,
 ) -> None:
     """Ask every probe at its checkpoint under every (strategy, budget), *repeats* times, and grade it.
 
     *snapshots* maps ``(strategy, budget)`` to ``{turn_end: compaction}`` from :func:`simulate`.
-    Each ask gets its own copy of a stateful compaction, and a key already in *store* is skipped,
-    so a stage that stops part way resumes where it stopped.
+    Each ask gets its own copy of a stateful compaction. An answer is stored before it is graded,
+    and a key already in *store* is skipped, so a stage that stops part way, in the agent or in the
+    judge, resumes without asking anything twice. Probes are asked checkpoint by checkpoint, so a
+    provider's prompt cache stays warm on the shared history.
     """
+    require_reviewed(scenario)
+    store.grade(judge_client)
+    probes = sorted(probes_for(scenario, model), key=lambda p: p["checkpoint"])
     for (name, budget), states in snapshots.items():
-        for probe in probes_for(scenario, model):
+        for probe in probes:
             position = recording["turn_ends"][probe["checkpoint"] - 1]
             history = checkpoint_history(recording, probe["checkpoint"])
             for repeat in range(repeats):
@@ -777,7 +843,6 @@ def replay(
                     corpus,
                     pages_directory=pages_directory,
                 )
-                verdict = judge(judge_client, probe["question"], probe["key"], answer["answer"])
                 store.add(
                     {
                         "key": key,
@@ -791,10 +856,12 @@ def replay(
                         "question": probe["question"],
                         "answer_key": probe["key"],
                         **answer,
-                        "correct": verdict.correct and not answer["error"],
-                        "reason": verdict.reason,
+                        "correct": None,
+                        "reason": None,
+                        "config": config,
                     }
                 )
+                store.grade(judge_client)
 
 
 class DraftedProbe(BaseModel):
@@ -930,51 +997,73 @@ def live_run(
     judge_client,
     categories=(1, 2, 3, 4),
     max_iterations: int = 40,
+    pages_directory: Path | None = None,
+    checkpoint: Path | None = None,
+    config: dict | None = None,
 ) -> dict:
     """Run the whole script live under *compaction*, then probe each checkpoint as the run stood there.
 
     Only categories whose keys come from the corpus or the script are scored, since they hold for
     any trajectory. A category 1 or 2 probe also records whether this run had read the page that
     holds its answer: an answer the agent had to look up tests research rather than memory.
+
+    *compaction* must be fresh. The run uses a copy of it, and its state at each checkpoint is then
+    found by running the original over the recorded requests, the same calls in the same order, so
+    a run resumed from *checkpoint* (a directory holding the recording and the answers so far)
+    probes the same states as one that never stopped. A stateful compaction should therefore use
+    a cached client. *pages_directory* keeps ``fetch_page``'s pages, so a probe can read a handle
+    its history names.
     """
-    states: dict[int, object] = {}
-    wanted = set(scenario["checkpoints"])
-
-    def on_turn(number):
-        if number in wanted:
-            states[number] = snapshot(compaction)
-
+    directory = None if checkpoint is None else Path(checkpoint)
+    if directory is not None:
+        directory.mkdir(parents=True, exist_ok=True)
     recording = record(
         client,
         scenario,
         corpus,
-        compaction=None if compaction is no_compaction else compaction,
+        compaction=None if compaction is no_compaction else snapshot(compaction),
         max_iterations=max_iterations,
-        on_turn=on_turn,
+        pages_directory=pages_directory,
+        checkpoint=None if directory is None else directory / "recording.json",
     )
-    results = []
-    for probe in probes_for(scenario, model):
-        if probe["category"] not in categories:
+    positions = [recording["turn_ends"][c - 1] for c in scenario["checkpoints"]]
+    _, states = simulate(recording, compaction, tool_tokens=0, snapshot_at=positions)
+    store = ResultStore(None if directory is None else directory / "probes.json")
+    store.grade(judge_client)
+    for probe in sorted(probes_for(scenario, model), key=lambda p: p["checkpoint"]):
+        if probe["category"] not in categories or store.has(probe["id"]):
             continue
         history = checkpoint_history(recording, probe["checkpoint"])
         source = (probe.get("evidence") or {}).get("source", "")
         had_read = (
             None if source.startswith("turn:") or not source else normalize_url(source) in read_urls(history, corpus)
         )
-        answer = ask_probe(make_probe_client, history, probe["question"], snapshot(states[probe["checkpoint"]]), corpus)
-        verdict = judge(judge_client, probe["question"], probe["key"], answer["answer"])
-        results.append(
+        position = recording["turn_ends"][probe["checkpoint"] - 1]
+        answer = ask_probe(
+            make_probe_client,
+            history,
+            probe["question"],
+            snapshot(states[position]),
+            corpus,
+            pages_directory=pages_directory,
+        )
+        store.add(
             {
+                "key": probe["id"],
                 "probe": probe["id"],
                 "category": probe["category"],
                 "checkpoint": probe["checkpoint"],
+                "question": probe["question"],
+                "answer_key": probe["key"],
                 "had_read_source": had_read,
                 **answer,
-                "correct": verdict.correct and not answer["error"],
-                "reason": verdict.reason,
+                "correct": None,
+                "reason": None,
+                "config": config,
             }
         )
-    return {"recording": recording, "probes": results}
+        store.grade(judge_client)
+    return {"recording": recording, "probes": store.records()}
 
 
 class CachedClient:

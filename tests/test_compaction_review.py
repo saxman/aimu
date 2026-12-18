@@ -156,3 +156,39 @@ def test_a_real_structured_reply_parses_into_spans():
     assert isinstance(plan.spans[0], Span) and plan.spans[0].last == 4
     span_schema = str(schema_to_json_schema(ReviewPlan))
     assert "first" in span_schema and "summary" in span_schema  # the model is told a span's fields
+
+
+def _plan():
+    return ReviewPlan(spans=[Span(first=2, last=4, summary="first"), Span(first=5, last=8, summary="second")])
+
+
+def test_check_plan_protects_the_latest_request_and_what_follows():
+    history = _history()
+    assert any("latest" in p for p in cr.check_plan(history, [Span(first=5, last=9, summary="a")]))
+    assert any("latest" in p for p in cr.check_plan(history, [Span(first=10, last=10, summary="a")]))
+
+
+def test_reviewer_is_asked_for_headroom_with_the_changing_parts_last():
+    reviewer = FakeReviewer([ReadRequest(read=[]), _plan()])
+    cr.ReviewedSummary(3000, reviewer)(_history())
+    prompt = reviewer.prompts[0]
+    assert "1,500" in prompt  # half the budget, so the plan lasts more than one request
+    assert prompt.index("Rules:") < prompt.index("3,000") < prompt.index("Messages:")
+
+
+def test_a_twice_rejected_plan_counts_one_fallback_and_two_rejected_plans():
+    bad = ReviewPlan(spans=[Span(first=2, last=2, summary="split")])
+    compaction = cr.ReviewedSummary(3000, FakeReviewer([ReadRequest(read=[]), bad, bad]))
+    compaction(_history())
+    assert compaction.fallbacks == 1 and compaction.rejected_plans == 2
+
+
+def test_a_reviewer_that_raises_falls_back_instead_of_crashing():
+    class Broken(FakeReviewer):
+        def generate(self, prompt, schema=None, **kwargs):
+            raise ValueError("could not parse the reply")
+
+    compaction = cr.ReviewedSummary(3000, Broken([]))
+    out = compaction(_history())
+    assert count_tokens(out) <= 3000 and compaction.fallbacks == 1
+    assert any("could not parse" in r for r in compaction.rejections)

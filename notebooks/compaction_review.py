@@ -8,7 +8,9 @@ changes, so tool calls keep their results and no mid-conversation system message
 
 The trigger matches ``compaction_eval.StickySummary``: the first request over budget asks for a
 plan, the plan stands until a later request goes over budget, and a request that still does not
-fit is trimmed to the budget and counted in ``floors``.
+fit is trimmed to the budget and counted in ``floors``. A plan that fails the checks twice, or a
+reviewer that raises, falls back to trimming and is also counted in ``fallbacks``;
+``rejected_plans`` counts the plans that failed the checks.
 """
 
 from __future__ import annotations
@@ -86,6 +88,7 @@ def check_plan(messages: list[dict], spans: list[Span]) -> list[str]:
     """Everything that stops a plan being applied, one sentence each. An empty list means it is valid."""
     problems = []
     task = _task_index(messages)
+    latest = max((i for i, m in enumerate(messages) if m["role"] == "user"), default=None)
     ordered = sorted(spans, key=lambda s: s.first)
     for span in ordered:
         if not 0 <= span.first <= span.last < len(messages):
@@ -96,6 +99,11 @@ def check_plan(messages: list[dict], spans: list[Span]) -> list[str]:
             problems.append(f"span {span.first}-{span.last} covers a system message")
         if task is not None and task in covered:
             problems.append(f"span {span.first}-{span.last} covers message {task}, the task, which is always kept")
+        if latest is not None and span.last >= latest and latest != task:
+            problems.append(
+                f"span {span.first}-{span.last} reaches message {latest}, the user's latest request, which is kept "
+                "with everything after it"
+            )
         for first, last in _groups(messages):
             inside = sum(i in covered for i in range(first, last + 1))
             if 0 < inside < last - first + 1:
@@ -123,13 +131,16 @@ def apply_plan(messages: list[dict], spans: list[Span]) -> list[dict]:
     return out
 
 
-REVIEW_PROMPT = """This conversation is too long to send in full: about {tokens} tokens, and the budget is {budget}.
-Choose spans of older messages to replace with a summary you write, so the rest fits. Each summary should keep
-what a continuation of this conversation will need: facts and figures with their sources, what the user asked
-for and any constraints they set (the latest value, if they changed one), and what has already been done.
-Rules: keep message {task} (the task) and the system message; a span must include an assistant's tool call
-together with all its results, or neither; spans must not overlap. Recent messages are usually worth keeping.
-{request}
+REVIEW_PROMPT = """This conversation is too long to send in full. Choose spans of older messages to replace with a
+summary you write, so the rest fits with room to spare. Each summary should keep what a continuation of this
+conversation will need: facts and figures with their sources, what the user asked for and any constraints they
+set (the latest value, if they changed one), and what has already been done.
+Rules: keep the system message, the task, and the user's latest request with everything after it; a span must
+include an assistant's tool call together with all its results, or neither; spans must not overlap. Recent
+messages are usually worth keeping.
+
+Size: about {tokens:,} tokens now. The budget is {budget:,}; aim for {target:,} or less, so the plan lasts.
+The task is message {task}.{request}
 Messages:
 {listing}"""
 
@@ -156,6 +167,8 @@ class ReviewedSummary:
         self.spans: list[Span] = []
         self.calls: list[dict] = []
         self.rejections: list[str] = []
+        self.rejected_plans = 0
+        self.fallbacks = 0
         self.floors = 0
         self.__name__ = f"reviewed_summary({budget})"
 
@@ -163,6 +176,7 @@ class ReviewedSummary:
         twin = ReviewedSummary(self.budget, self.reviewer, sees_request=self.sees_request)
         twin.spans, twin.calls = list(self.spans), list(self.calls)
         twin.rejections, twin.floors = list(self.rejections), self.floors
+        twin.rejected_plans, twin.fallbacks = self.rejected_plans, self.fallbacks
         return twin
 
     def _ask(self, prompt: str, schema):
@@ -178,12 +192,21 @@ class ReviewedSummary:
         request = apply_plan(messages, self.spans)
         if count_tokens(request) <= self.budget:
             return request
+        try:
+            return self._review(messages, request)
+        except Exception as exc:  # a reply that will not parse, an overflowing reviewer: fall back, counted
+            self.rejections.append(f"the reviewer failed: {type(exc).__name__}: {exc}")
+            self.fallbacks += 1
+            return self._floor(request)
+
+    def _review(self, messages: list[dict], request: list[dict]) -> list[dict]:
         latest = next((_text(m) for m in reversed(messages) if m["role"] == "user"), "")
         prompt = REVIEW_PROMPT.format(
             tokens=count_tokens(request),
             budget=self.budget,
+            target=self.budget // 2,
             task=_task_index(messages),
-            request=f"The user's latest request: {latest}\n" if self.sees_request else "",
+            request=f"\nThe user's latest request: {latest}" if self.sees_request else "",
             listing=review_listing(request),
         )
         wanted = self._ask(prompt + READ_PROMPT.format(reads=MAX_READS), ReadRequest)
@@ -200,6 +223,8 @@ class ReviewedSummary:
                 self.spans = sorted([*plan.spans, *kept], key=lambda s: s.first)
                 request = apply_plan(messages, self.spans)
                 return request if count_tokens(request) <= self.budget else self._floor(request)
+            self.rejected_plans += 1
             self.rejections.extend(problems)
             plan_prompt += RETRY_PROMPT.format(problems="\n".join(f"- {p}" for p in problems))
+        self.fallbacks += 1
         return self._floor(request)
