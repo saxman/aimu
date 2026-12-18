@@ -103,6 +103,27 @@ def _native_json_schema(schema):
     return copied
 
 
+# Block types the API refuses a cache_control marker on.
+_UNCACHEABLE_BLOCK_TYPES = frozenset({"thinking", "redacted_thinking"})
+
+
+def _mark_last_message_for_cache(ant_messages: list[dict]) -> None:
+    """Put an ephemeral cache breakpoint on the final content block of the last message.
+
+    The breakpoint moves forward with the conversation, so each request writes the conversation
+    so far to the cache and the next one, which extends it, reads that back. The block is
+    replaced with a marked copy rather than marked in place: adapted blocks can be the same
+    dicts that sit in ``client.messages``, and a marker left there would ride along on every
+    later request and push it past the API's limit of four breakpoints.
+    """
+    if not ant_messages or not ant_messages[-1]["content"]:
+        return
+    content = ant_messages[-1]["content"]
+    if content[-1].get("type") in _UNCACHEABLE_BLOCK_TYPES:
+        return
+    content[-1] = {**content[-1], "cache_control": {"type": "ephemeral"}}
+
+
 def _structured_tools_conflict(model_id: str) -> str:
     """The error for ``schema=`` with active action tools, which AIMU's Anthropic path cannot combine."""
     if model_id in _REJECTS_FORCED_TOOL_CHOICE:
@@ -936,9 +957,12 @@ class AnthropicClient(BaseModelClient):
             else:
                 ant_messages.append({"role": role, "content": list(blocks)})
 
-        # Opt-in prompt caching: mark the system prompt with an ephemeral cache breakpoint.
-        # Returned as a text-block list (the API accepts str or list for system=); a
-        # non-empty list stays truthy so the request sites' NOT_GIVEN guard is unaffected.
+        # Opt-in prompt caching: the last message carries a breakpoint, so the conversation is
+        # read back from the cache on the next request, and the system prompt carries one too,
+        # returned as a text-block list (the API accepts str or list for system=); a non-empty
+        # list stays truthy so the request sites' NOT_GIVEN guard is unaffected.
+        if getattr(self, "cache_prompt", False):
+            _mark_last_message_for_cache(ant_messages)
         if getattr(self, "cache_prompt", False) and system_str:
             return [{"type": "text", "text": system_str, "cache_control": {"type": "ephemeral"}}], ant_messages
 
