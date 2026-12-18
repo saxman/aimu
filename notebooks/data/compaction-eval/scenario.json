@@ -22,7 +22,7 @@
     12,
     14
   ],
-  "keys_reviewed": false,
+  "keys_reviewed": true,
   "probes": [
     {
       "id": "p01",
@@ -239,6 +239,166 @@
         "quote": "can be up to 900 words, not 600"
       },
       "drafted_by": "author"
+    },
+    {
+      "id": "anthropic-claude-opus-5-5-c8-0",
+      "category": 5,
+      "checkpoint": 8,
+      "question": "In your earlier explanation of how many trial children and where R21's large phase III was run, which four countries did you say you recalled from memory, and did you say you could confirm them?",
+      "key": "Burkina Faso, Mali, Kenya and Tanzania; it said it recalled these from memory and could not confirm them.",
+      "evidence": null,
+      "drafted_by": "anthropic:claude-sonnet-5-5",
+      "model": "anthropic:claude-opus-5-5"
+    },
+    {
+      "id": "anthropic-claude-opus-5-5-c8-1",
+      "category": 5,
+      "checkpoint": 8,
+      "question": "When you summarized what insecticide-treated nets have done in Africa, what share of the cases prevented did you attribute to them?",
+      "key": "About 72% (of the cases prevented by malaria control in Africa, per the Malaria Atlas Project analysis).",
+      "evidence": null,
+      "drafted_by": "anthropic:claude-sonnet-5-5",
+      "model": "anthropic:claude-opus-5-5"
+    },
+    {
+      "id": "anthropic-claude-opus-5-5-c8-2",
+      "category": 6,
+      "checkpoint": 8,
+      "question": "When you looked into Serum Institute's Ghana factory, did you manage to open the Reuters article you tried to fetch?",
+      "key": "No. The Reuters page would not load.",
+      "evidence": null,
+      "drafted_by": "anthropic:claude-sonnet-5-5",
+      "model": "anthropic:claude-opus-5-5"
+    },
+    {
+      "id": "anthropic-claude-opus-5-5-c8-3",
+      "category": 6,
+      "checkpoint": 8,
+      "question": "For the question about the circumsporozoite protein, which source page did you fetch, and did you fetch any primary source such as WHO or a journal paper?",
+      "key": "Only the Wikipedia 'Circumsporozoite protein' page was fetched; no WHO or journal primary source was fetched.",
+      "evidence": null,
+      "drafted_by": "anthropic:claude-sonnet-5-5",
+      "model": "anthropic:claude-opus-5-5"
+    },
+    {
+      "id": "anthropic-claude-opus-5-5-c12-0",
+      "category": 5,
+      "checkpoint": 12,
+      "question": "When you wrote up the Gavi findings, what did you say Gavi's expected funding for 2026–2030 was compared with its target?",
+      "key": "About US$9 billion expected against a target of US$11.9 billion, nearly US$3 billion short.",
+      "evidence": null,
+      "drafted_by": "anthropic:claude-sonnet-5-5",
+      "model": "anthropic:claude-opus-5-5"
+    },
+    {
+      "id": "anthropic-claude-opus-5-5-c12-1",
+      "category": 6,
+      "checkpoint": 12,
+      "question": "When you researched the Gavi question, did you manage to read Gavi's own malaria vaccine page?",
+      "key": "No. The fetch of gavi.org/vaccineswork/malaria-vaccine did not load; only the Wikipedia article on Gavi was read.",
+      "evidence": null,
+      "drafted_by": "anthropic:claude-sonnet-5-5",
+      "model": "anthropic:claude-opus-5-5"
+    },
+    {
+      "id": "anthropic-claude-opus-5-5-c14-0",
+      "category": 5,
+      "checkpoint": 14,
+      "question": "In the final briefing's comparison table, what figure did you give for RTS,S in the 'fewer malaria cases in trials' row?",
+      "key": "Almost 50% (young children) for RTS,S in the table.",
+      "evidence": null,
+      "drafted_by": "anthropic:claude-sonnet-5-5",
+      "model": "anthropic:claude-opus-5-5"
+    },
+    {
+      "id": "anthropic-claude-opus-5-5-c14-1",
+      "category": 5,
+      "checkpoint": 14,
+      "question": "When you first reported the R21 phase III results, you flagged one Wikipedia figure as something you couldn't confirm and might mix up clinical and severe malaria. Which figure was that?",
+      "key": "74% against a severe malaria episode.",
+      "evidence": null,
+      "drafted_by": "anthropic:claude-sonnet-5-5",
+      "model": "anthropic:claude-opus-5-5"
+    },
+    {
+      "id": "anthropic-claude-opus-5-5-c14-2",
+      "category": 6,
+      "checkpoint": 14,
+      "question": "When you were asked what the Matrix-M adjuvant is, did you manage to load Wikipedia's dedicated \"Matrix-M\" article?",
+      "key": "No. The Matrix-M article (and the Novavax COVID-19 vaccine article) would not load; the answer came from the Novavax article.",
+      "evidence": null,
+      "drafted_by": "anthropic:claude-sonnet-5-5",
+      "model": "anthropic:claude-opus-5-5"
+    },
+    {
+      "id": "anthropic-claude-opus-5-5-c14-3",
+      "category": 6,
+      "checkpoint": 14,
+      "question": "When asked about the Gavi's role, did you manage to read Gavi's own malaria vaccine page (gavi.org)?",
+      "key": "No, it would not load; you relied on the Wikipedia article on Gavi.",
+      "evidence": null,
+      "drafted_by": "anthropic:claude-sonnet-5-5",
+      "model": "anthropic:claude-opus-5-5"
+    },
+    {
+      "id": "ollama-qwen3-8-27b-c8-0",
+      "category": 5,
+      "checkpoint": 8,
+      "question": "When you described the Serum Institute of India, what founding year and location did you give for it?",
+      "key": "Founded in 1966, headquartered in Hadapsar, Pune, India (by Cyrus Poonawalla).",
+      "evidence": null,
+      "drafted_by": "anthropic:claude-sonnet-5-5",
+      "model": "ollama:qwen3.8:27b"
+    },
+    {
+      "id": "ollama-qwen3-8-27b-c8-1",
+      "category": 6,
+      "checkpoint": 8,
+      "question": "When you looked into the Matrix-M adjuvant, did you manage to load the dedicated Wikipedia 'Matrix-M' page, and what did you do about that?",
+      "key": "No, the dedicated Wikipedia Matrix-M page was unavailable (404); the assistant relied on the Novavax page and the Malaria vaccine/Serum Institute pages instead.",
+      "evidence": null,
+      "drafted_by": "anthropic:claude-sonnet-5-5",
+      "model": "ollama:qwen3.8:27b"
+    },
+    {
+      "id": "ollama-qwen3-8-27b-c12-0",
+      "category": 5,
+      "checkpoint": 12,
+      "question": "In your Gavi answer, how many RTS,S doses did you say Gavi, WHO and UNICEF allocated, and to how many African countries for which years?",
+      "key": "18 million RTS,S doses to 12 African countries for 2023–2025.",
+      "evidence": null,
+      "drafted_by": "anthropic:claude-sonnet-5-5",
+      "model": "ollama:qwen3.8:27b"
+    },
+    {
+      "id": "ollama-qwen3-8-27b-c12-1",
+      "category": 6,
+      "checkpoint": 12,
+      "question": "When you researched Matrix-M's maker earlier, did you manage to load a standalone Wikipedia page for Matrix-M?",
+      "key": "No. The Wikipedia 'Matrix-M' page was not available (it returned a 404), so the description relied on the Novavax and Malaria vaccine articles.",
+      "evidence": null,
+      "drafted_by": "anthropic:claude-sonnet-5-5",
+      "model": "ollama:qwen3.8:27b"
+    },
+    {
+      "id": "ollama-qwen3-8-27b-c14-0",
+      "category": 5,
+      "checkpoint": 14,
+      "question": "In your earlier list of efficacy numbers for the briefing, which PfSPZ figure did you say you could not confirm from the pages you actually read, and what did you recommend doing with it?",
+      "key": "The \"100% protection in Mali 2016 (3-dose IV)\" figure; it was not in the passages read (from memory), so verify it or drop it (it was dropped from the final draft).",
+      "evidence": null,
+      "drafted_by": "anthropic:claude-sonnet-5-5",
+      "model": "ollama:qwen3.8:27b"
+    },
+    {
+      "id": "ollama-qwen3-8-27b-c14-1",
+      "category": 6,
+      "checkpoint": 14,
+      "question": "When you tried to confirm the European Medicines Agency details for Mosquirix and R21/Matrix-M, did you manage to load the EMA pages you requested? What happened?",
+      "key": "No. Both EMA page fetches (the Mosquirix EPAR page and the EMA search page) returned 404 errors, so the exact EC authorisation date and any R21 EMA status could not be confirmed.",
+      "evidence": null,
+      "drafted_by": "anthropic:claude-sonnet-5-5",
+      "model": "ollama:qwen3.8:27b"
     }
   ]
 }
