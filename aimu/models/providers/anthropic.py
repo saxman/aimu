@@ -860,17 +860,20 @@ class AnthropicClient(BaseModelClient):
         """Convert self.messages (OpenAI format) to Anthropic API format.
 
         Returns (system_str, anthropic_messages) where system_str is the
-        content of the system message (empty string if none).
+        content of every system message, in order, joined by a blank line
+        (empty string if none).
 
         OpenAI → Anthropic mapping:
-          system message          → extracted to system= param
+          system messages         → joined into the one system= param (Anthropic takes a single
+                                    system prompt; a summary from summarize_messages is a second
+                                    system message and must not replace the first)
           user text               → {"role": "user", "content": "..."}  (unchanged)
           assistant text          → {"role": "assistant", "content": [{"type": "text", "text": "..."}]}
           assistant tool_calls    → {"role": "assistant", "content": [{"type": "tool_use", ...}]},
                                     preceded by a text block when the turn also carried prose
           run of tool results     → single {"role": "user", "content": [{"type": "tool_result", ...}]}
         """
-        system_str = ""
+        system_parts: list[str] = []
         # Each entry is (role, content_blocks). Built as block lists so empty turns can be
         # dropped and adjacent same-role turns merged before returning (Anthropic rejects
         # empty text blocks and requires alternating roles).
@@ -882,7 +885,8 @@ class AnthropicClient(BaseModelClient):
             role = msg["role"]
 
             if role == "system":
-                system_str = msg["content"] or ""
+                if msg["content"]:
+                    system_parts.append(msg["content"])
                 i += 1
 
             elif role == "user":
@@ -957,6 +961,8 @@ class AnthropicClient(BaseModelClient):
                 ant_messages[-1]["content"].extend(blocks)
             else:
                 ant_messages.append({"role": role, "content": list(blocks)})
+
+        system_str = "\n\n".join(system_parts)
 
         # Opt-in prompt caching: the last message carries a breakpoint, so the conversation is
         # read back from the cache on the next request, and the system prompt carries one too,

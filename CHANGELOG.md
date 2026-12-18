@@ -31,6 +31,10 @@
 
 ### Models
 
+- **Fix** **A summary from `summarize_messages` no longer replaces the system prompt on Anthropic.** Anthropic takes
+  one top-level system prompt, and the adapter kept only the last `{"role": "system"}` message, so the summary
+  (a second system message) silently replaced the agent's instructions. Every system message is now kept, in order,
+  joined by a blank line.
 - **Change** **`cache_prompt=True` now caches the conversation on Anthropic, not only the system prompt and
   tools.** Each chat request also marks the final block of its last message with an ephemeral cache breakpoint,
   so the next request, which extends the conversation, reads everything before it from the cache. Inside an agent
