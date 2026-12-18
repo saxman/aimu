@@ -246,6 +246,15 @@ def test_thinking_last_block_left_unmarked():
     assert _markers(msgs) == 0
 
 
+def test_caller_marker_on_last_block_is_kept():
+    from aimu.models.providers.anthropic import _mark_last_message_for_cache
+
+    own = {"type": "ephemeral", "ttl": "1h"}
+    msgs = [{"role": "user", "content": [{"type": "text", "text": "q", "cache_control": own}]}]
+    _mark_last_message_for_cache(msgs)
+    assert msgs[0]["content"][-1]["cache_control"] == own
+
+
 def test_history_not_mutated_by_marker():
     client = _bare_anthropic(cache_prompt=True)
     history = [{"role": "user", "content": [{"type": "text", "text": "q"}]}]

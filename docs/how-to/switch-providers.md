@@ -298,9 +298,9 @@ agent.run("Second question")   # reads back everything the first run sent
 
 - **Anthropic only.** It's a provider-specific kwarg; passing it to another provider raises `TypeError`. Other providers need no flag: OpenAI and Gemini cache a repeated prefix on their own, and local servers (Ollama, llama.cpp, vLLM) reuse it through their KV caches.
 - **What it costs.** Writing to the cache costs more than ordinary input (1.25x) and reading it costs much less, so caching pays back from the second request of a conversation. A one-off call pays the write and never reads it, which is why the flag is opt-in. Stateless `generate()` is never marked.
-- **Below the minimum size** (1024 tokens; 2048 for Haiku) the API doesn't cache, and raises no error.
-- **Compaction breaks the prefix.** A compaction that changes an earlier message makes everything after that point a cache miss, so a trim that moves on every request rewrites the cache on every request. See [Compacting at the budget changes every request](../explanation/context-management.md#compacting-at-the-budget-changes-every-request).
-- **Very wide tool turns.** Anthropic looks back about 20 blocks from a breakpoint for a cached prefix, so a single turn with more than about 10 parallel tool calls can miss the cache once.
+- **Below the minimum size** the API doesn't cache, and raises no error. The minimum depends on the model: 512 tokens on the 5.x models, more on older ones.
+- **Compaction breaks the prefix.** A compaction that changes an earlier message makes everything after that point a cache miss, so a trim that moves on every request rewrites the cache on every request. Each rewrite is billed at the 1.25x write rate and nothing is read back, so in that case the flag costs more than leaving it off. A change to the advertised tools (a forced final answer with tools disabled, a tool group loading) misses the same way, once. See [Compacting at the budget changes every request](../explanation/context-management.md#compacting-at-the-budget-changes-every-request).
+- **Very long single requests.** Anthropic looks back about 20 positions from a breakpoint for a cached prefix, so one request that adds more than about 20 content blocks (many images, say) can miss the cache once. Parallel tool calls and their results each count as one position, so wide tool turns are not affected.
 - **Observe it.** When the response reports caching, `client.last_usage` includes `cache_creation_input_tokens` (tokens written to the cache) and `cache_read_input_tokens` (tokens read from it).
 
 ## Failure modes
