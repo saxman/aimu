@@ -114,12 +114,13 @@ def _mark_last_message_for_cache(ant_messages: list[dict]) -> None:
     so far to the cache and the next one, which extends it, reads that back. The block is
     replaced with a marked copy rather than marked in place: adapted blocks can be the same
     dicts that sit in ``client.messages``, and a marker left there would ride along on every
-    later request and push it past the API's limit of four breakpoints.
+    later request and push it past the API's limit of four breakpoints. A block the caller
+    already marked keeps its own marker, which may carry a longer TTL.
     """
     if not ant_messages or not ant_messages[-1]["content"]:
         return
     content = ant_messages[-1]["content"]
-    if content[-1].get("type") in _UNCACHEABLE_BLOCK_TYPES:
+    if content[-1].get("type") in _UNCACHEABLE_BLOCK_TYPES or "cache_control" in content[-1]:
         return
     content[-1] = {**content[-1], "cache_control": {"type": "ephemeral"}}
 
