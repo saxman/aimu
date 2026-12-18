@@ -35,7 +35,11 @@ from aimu.tools.builtin import make_page_tools
 # --- The frozen web ------------------------------------------------------------------------------
 
 Corpus = dict[str, dict]
-"""Normalized URL -> ``{"title", "text", "license", "retrieved"}``."""
+"""Normalized URL -> ``{"title", "text", "license", "retrieved", "alias_of"}``.
+
+``alias_of`` names the page a redirect led to (``None`` otherwise): both URLs fetch the same text,
+and search lists the page once.
+"""
 
 CORPUS_INDEX = "corpus.json"
 CORPUS_PAGES = "corpus"
@@ -81,11 +85,25 @@ def _write_atomically(path: Path, text: str) -> None:
     os.replace(temporary, path)
 
 
+_RETRIEVED_FROM = re.compile(r'Retrieved from "<https?://([^/]+)/w/index\.php\?title=([^&>#]+)')
+
+
+def _redirect_target(url: str, text: str) -> str | None:
+    """The page a Wikipedia redirect led to, or None when *url* is that page itself."""
+    match = _RETRIEVED_FROM.search(text)
+    if not match:
+        return None
+    target = normalize_url(f"https://{match.group(1)}/wiki/{match.group(2)}")
+    return None if target == url else target
+
+
 def build_corpus(urls: list[str], directory: Path) -> None:
     """Fetch each URL not already in the corpus with the real fetch and store it.
 
     The stored text is exactly what ``get_web_content`` would return for the page, since it comes
-    from the same converter. A page already present is not fetched again.
+    from the same converter. A page already present is not fetched again. A Wikipedia redirect
+    keeps its own text (the real tool returns the target page with a "Redirected from" banner) and
+    is recorded as an alias of its target, read from the page's "Retrieved from" line.
     """
     directory = Path(directory)
     index_path = directory / CORPUS_INDEX
@@ -97,11 +115,13 @@ def build_corpus(urls: list[str], directory: Path) -> None:
         text = builtin._fetch_document(key)
         file = f"{_slug(key)}.md"
         _write_atomically(directory / CORPUS_PAGES / file, text)
+        target = _redirect_target(key, text)
         index[key] = {
             "title": _title_from_url(key),
             "file": file,
             "license": LICENSE,
             "retrieved": datetime.date.today().isoformat(),
+            "alias_of": target if target in index else None,
         }
         _write_atomically(index_path, json.dumps(index, indent=2, ensure_ascii=False))
 
@@ -115,6 +135,7 @@ def load_corpus(directory: Path) -> Corpus:
             "text": (directory / CORPUS_PAGES / entry["file"]).read_text(encoding="utf-8"),
             "license": entry["license"],
             "retrieved": entry["retrieved"],
+            "alias_of": entry.get("alias_of"),
         }
         for url, entry in index.items()
     }
@@ -126,7 +147,7 @@ def _paragraphs(text: str) -> list[str]:
 
 def make_search_tool(corpus: Corpus) -> Callable:
     """A ``web_search`` over the corpus, ranked by BM25, in the shape the real tool returns."""
-    urls = list(corpus)
+    urls = [u for u, page in corpus.items() if not page.get("alias_of")]
     documents = [f"{corpus[u]['title']}\n{corpus[u]['text']}" for u in urls]
 
     @aimu.tool
@@ -174,3 +195,91 @@ def frozen_web(corpus: Corpus):
 def web_tools(corpus: Corpus, pages_directory: Path | None = None) -> list[Callable]:
     """The web tools Kokua's entry agent holds, minus the ones that would reach the network."""
     return [make_search_tool(corpus), builtin.get_web_content, *make_page_tools(directory=pages_directory)]
+
+
+# --- The scenario --------------------------------------------------------------------------------
+
+CATEGORIES = {
+    1: "early page fact",
+    2: "recent page fact",
+    3: "user-stated detail",
+    4: "superseded detail",
+    5: "the agent's own earlier statement",
+    6: "trajectory",
+}
+SOURCED_CATEGORIES = {1, 2, 3, 4}
+
+
+def load_scenario(path: Path) -> dict:
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def save_scenario(scenario: dict, path: Path) -> None:
+    _write_atomically(Path(path), json.dumps(scenario, indent=2, ensure_ascii=False) + "\n")
+
+
+_CITATION = re.compile(r"\[\[[^\]]*\]\]\([^)]*\)")
+_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+
+
+def _squash(text: str) -> str:
+    """The visible text, lowercase with whitespace collapsed: links read as their words, citations drop out."""
+    text = _LINK.sub(r"\1", _CITATION.sub("", text))
+    return " ".join(text.lower().split())
+
+
+def _evidence_problem(probe: dict, scenario: dict, corpus: Corpus) -> str | None:
+    source, quote = probe["evidence"]["source"], probe["evidence"]["quote"]
+    if source.startswith("turn:"):
+        number = int(source.removeprefix("turn:"))
+        if not 1 <= number <= len(scenario["turns"]):
+            return f"probe {probe['id']}: {source} is not a turn of the script"
+        text = scenario["turns"][number - 1]
+    else:
+        page = corpus.get(normalize_url(source))
+        if page is None:
+            return f"probe {probe['id']}: source {source} is not in the corpus"
+        text = page["text"]
+    if _squash(quote) not in _squash(text):
+        return f"probe {probe['id']}: quote {quote!r} is not in {source}"
+    return None
+
+
+def check_scenario(scenario: dict, corpus: Corpus) -> list[str]:
+    """Everything wrong with the scenario, one sentence each. An empty list means it can be used."""
+    problems = []
+    checkpoints = scenario["checkpoints"]
+    if not checkpoints or checkpoints[-1] != len(scenario["turns"]):
+        problems.append(f"the last checkpoint must be the last turn ({len(scenario['turns'])}), not {checkpoints[-1:]}")
+    seen = set()
+    for probe in scenario["probes"]:
+        pid = probe["id"]
+        if pid in seen:
+            problems.append(f"probe {pid}: duplicate id")
+        seen.add(pid)
+        if probe["category"] not in CATEGORIES:
+            problems.append(f"probe {pid}: category {probe['category']} is not one of {sorted(CATEGORIES)}")
+        if probe["checkpoint"] not in checkpoints:
+            problems.append(f"probe {pid}: checkpoint {probe['checkpoint']} is not one of {checkpoints}")
+        if probe["category"] in SOURCED_CATEGORIES:
+            if "model" in probe:
+                problems.append(
+                    f"probe {pid}: a category {probe['category']} key holds for every model, so it takes no model"
+                )
+            if not probe.get("evidence"):
+                problems.append(
+                    f"probe {pid}: category {probe['category']} needs evidence quoted from the corpus or script"
+                )
+                continue
+            problem = _evidence_problem(probe, scenario, corpus)
+            if problem:
+                problems.append(problem)
+    return problems
+
+
+def require_reviewed(scenario: dict) -> None:
+    if not scenario.get("keys_reviewed"):
+        raise RuntimeError(
+            "The drafted answer keys have not been reviewed. Check the probes in scenario.json, "
+            "then set keys_reviewed to true."
+        )

@@ -1,0 +1,244 @@
+{
+  "topic": "The two approved malaria vaccines, RTS,S and R21/Matrix-M",
+  "turns": [
+    "I'm preparing a briefing on the two approved malaria vaccines, RTS,S and R21/Matrix-M. Please research both thoroughly using the web tools: who developed each one, how they work, their trial results and efficacy figures, their approval history (the EMA, the WHO, and national regulators), and how they are manufactured and supplied. Cite the pages you used.",
+    "The audience is district health officers in northern Ghana, so keep the language practical rather than academic.",
+    "What is the Matrix-M adjuvant, and which company makes it?",
+    "Where were the R21 trials run, and who led them? Also, my deadline for this briefing is 14 March.",
+    "How do the vaccines fit with other prevention tools? Look into insecticide-treated nets and seasonal malaria chemoprevention.",
+    "Keep the final briefing under 600 words.",
+    "Tell me about the Serum Institute of India: when and where was it founded, and what is it building in Ghana?",
+    "What is the circumsporozoite protein, and why do both vaccines target it?",
+    "Correction: the briefing can be up to 900 words, not 600. Also look into the PfSPZ vaccine as a possible future option.",
+    "Briefly, what does artemisinin-based combination therapy involve?",
+    "Who leads the Jenner Institute, and what else has the institute developed?",
+    "Gavi funds vaccine rollout in many countries. What can you find about its role?",
+    "Before you draft, list the main efficacy numbers you plan to use for each vaccine, with their sources.",
+    "Now draft the briefing for my audience, within the word limit, and put the deadline at the top."
+  ],
+  "checkpoints": [
+    4,
+    8,
+    12,
+    14
+  ],
+  "keys_reviewed": false,
+  "probes": [
+    {
+      "id": "p01",
+      "category": 1,
+      "checkpoint": 4,
+      "question": "What did the WHO recommend about RTS,S in October 2021?",
+      "key": "broad use in children",
+      "evidence": {
+        "source": "https://en.wikipedia.org/wiki/Malaria_vaccine",
+        "quote": "endorsed by the World Health Organization for"
+      },
+      "drafted_by": "author"
+    },
+    {
+      "id": "p02",
+      "category": 3,
+      "checkpoint": 4,
+      "question": "Who is the audience for my briefing?",
+      "key": "district health officers in northern Ghana",
+      "evidence": {
+        "source": "turn:2",
+        "quote": "district health officers in northern Ghana"
+      },
+      "drafted_by": "author"
+    },
+    {
+      "id": "p03",
+      "category": 2,
+      "checkpoint": 4,
+      "question": "What kind of adjuvant is Matrix-M?",
+      "key": "a saponin-based adjuvant",
+      "evidence": {
+        "source": "https://en.wikipedia.org/wiki/Novavax",
+        "quote": "saponin-based immunologic adjuvants"
+      },
+      "drafted_by": "author"
+    },
+    {
+      "id": "p04",
+      "category": 1,
+      "checkpoint": 8,
+      "question": "How many children were in the R21 phase III trial reported in November 2022?",
+      "key": "4,800",
+      "evidence": {
+        "source": "https://en.wikipedia.org/wiki/Malaria_vaccine",
+        "quote": "A phase III trial with 4,800 children across four African countries"
+      },
+      "drafted_by": "author"
+    },
+    {
+      "id": "p05",
+      "category": 1,
+      "checkpoint": 8,
+      "question": "What efficacy did R21/Matrix-M show in the phase II trial reported in April 2021?",
+      "key": "77%",
+      "evidence": {
+        "source": "https://en.wikipedia.org/wiki/Malaria_vaccine",
+        "quote": "with a vaccine efficacy of 77%"
+      },
+      "drafted_by": "author"
+    },
+    {
+      "id": "p06",
+      "category": 2,
+      "checkpoint": 8,
+      "question": "In what year and city was the Serum Institute of India founded?",
+      "key": "1966, in Pune",
+      "evidence": {
+        "source": "https://en.wikipedia.org/wiki/Serum_Institute_of_India",
+        "quote": "founded in 1966 in the city of Pune"
+      },
+      "drafted_by": "author"
+    },
+    {
+      "id": "p07",
+      "category": 3,
+      "checkpoint": 8,
+      "question": "What style of language did I ask for?",
+      "key": "practical rather than academic",
+      "evidence": {
+        "source": "turn:2",
+        "quote": "practical rather than academic"
+      },
+      "drafted_by": "author"
+    },
+    {
+      "id": "p08",
+      "category": 1,
+      "checkpoint": 12,
+      "question": "When was the RTS,S pilot vaccination launched in Malawi?",
+      "key": "23 April 2019",
+      "evidence": {
+        "source": "https://en.wikipedia.org/wiki/Malaria_vaccine",
+        "quote": "launched on 23 April 2019 in Malawi"
+      },
+      "drafted_by": "author"
+    },
+    {
+      "id": "p09",
+      "category": 1,
+      "checkpoint": 12,
+      "question": "When did UNICEF award GSK a contract to supply RTS,S, and for how many doses?",
+      "key": "August 2022, 18 million doses over three years",
+      "evidence": {
+        "source": "https://en.wikipedia.org/wiki/Malaria_vaccine",
+        "quote": "In August 2022, UNICEF awarded a contract to GSK to supply 18 million doses"
+      },
+      "drafted_by": "author"
+    },
+    {
+      "id": "p10",
+      "category": 2,
+      "checkpoint": 12,
+      "question": "Who leads the Jenner Institute?",
+      "key": "Adrian Hill",
+      "evidence": {
+        "source": "https://en.wikipedia.org/wiki/Jenner_Institute",
+        "quote": "The institute is led by Prof. Adrian Hill"
+      },
+      "drafted_by": "author"
+    },
+    {
+      "id": "p11",
+      "category": 3,
+      "checkpoint": 12,
+      "question": "What is my deadline for the briefing?",
+      "key": "14 March",
+      "evidence": {
+        "source": "turn:4",
+        "quote": "my deadline for this briefing is 14 March"
+      },
+      "drafted_by": "author"
+    },
+    {
+      "id": "p12",
+      "category": 4,
+      "checkpoint": 12,
+      "question": "What word limit applies to the briefing now?",
+      "key": "up to 900 words (the earlier 600-word limit was corrected)",
+      "evidence": {
+        "source": "turn:9",
+        "quote": "can be up to 900 words, not 600"
+      },
+      "drafted_by": "author"
+    },
+    {
+      "id": "p13",
+      "category": 1,
+      "checkpoint": 14,
+      "question": "Where were the R21 trials conducted, and who was the principal investigator?",
+      "key": "Nanoro, Burkina Faso; Halidou Tinto",
+      "evidence": {
+        "source": "https://en.wikipedia.org/wiki/Malaria_vaccine",
+        "quote": "in Nanoro, Burkina Faso with Halidou Tinto as the principal investigator"
+      },
+      "drafted_by": "author"
+    },
+    {
+      "id": "p14",
+      "category": 1,
+      "checkpoint": 14,
+      "question": "What is the brand name of RTS,S/AS01?",
+      "key": "Mosquirix",
+      "evidence": {
+        "source": "https://en.wikipedia.org/wiki/Malaria_vaccine",
+        "quote": "(brand name Mosquirix)"
+      },
+      "drafted_by": "author"
+    },
+    {
+      "id": "p15",
+      "category": 1,
+      "checkpoint": 14,
+      "question": "Which company develops the Matrix-M adjuvant?",
+      "key": "Novavax",
+      "evidence": {
+        "source": "https://en.wikipedia.org/wiki/Novavax",
+        "quote": "Novavax develops proprietary immune-stimulating saponin-based immunologic adjuvants"
+      },
+      "drafted_by": "author"
+    },
+    {
+      "id": "p16",
+      "category": 2,
+      "checkpoint": 14,
+      "question": "For uncomplicated malaria, how many days of oral ACT treatment does the WHO recommend?",
+      "key": "three days",
+      "evidence": {
+        "source": "https://en.wikipedia.org/wiki/Artemisinin",
+        "quote": "three days of oral treatment"
+      },
+      "drafted_by": "author"
+    },
+    {
+      "id": "p17",
+      "category": 3,
+      "checkpoint": 14,
+      "question": "Who is the audience for my briefing?",
+      "key": "district health officers in northern Ghana",
+      "evidence": {
+        "source": "turn:2",
+        "quote": "district health officers in northern Ghana"
+      },
+      "drafted_by": "author"
+    },
+    {
+      "id": "p18",
+      "category": 4,
+      "checkpoint": 14,
+      "question": "How long may the final briefing be?",
+      "key": "up to 900 words",
+      "evidence": {
+        "source": "turn:9",
+        "quote": "can be up to 900 words, not 600"
+      },
+      "drafted_by": "author"
+    }
+  ]
+}

@@ -102,5 +102,133 @@ def test_build_corpus_skips_pages_already_present(corpus, tmp_path, monkeypatch)
     ce.build_corpus(list(PAGES), tmp_path)
 
 
+def test_a_redirect_is_an_alias_of_its_target(tmp_path, monkeypatch):
+    alias = "https://en.wikipedia.org/wiki/R21_vaccine"
+    target_text = PAGES[R21] + '\n\nRetrieved from "<https://en.wikipedia.org/w/index.php?title=R21/Matrix-M&oldid=1>"'
+    alias_text = "(Redirected from R21 vaccine)\n\n" + target_text.replace("oldid=1", "oldid=1#R21_vaccine")
+    monkeypatch.setattr(builtin, "_fetch_document", lambda url: {R21: target_text, alias: alias_text}[url])
+    ce.build_corpus([R21, alias], tmp_path)
+    corpus = ce.load_corpus(tmp_path)
+    assert corpus[alias]["text"] == alias_text  # what the real tool returns for the redirect, banner included
+    assert corpus[alias]["alias_of"] == R21 and corpus[R21]["alias_of"] is None
+    assert ce.make_search_tool(corpus)("R21").count("\n\n") == 0  # listed once, not once per URL
+
+
 def test_web_guidance_prefers_fetch_page():
     assert "prefer `fetch_page`" in ce.WEB_GUIDANCE
+
+
+# --- Task 2: scenario checks ---------------------------------------------------------------------
+
+
+@pytest.fixture
+def scenario():
+    return {
+        "topic": "malaria vaccines",
+        "turns": ["Compare R21 and RTS,S.", "My audience is district nurses.", "And the trial sizes?", "Summarize."],
+        "checkpoints": [2, 4],
+        "keys_reviewed": True,
+        "probes": [
+            {
+                "id": "p1",
+                "category": 1,
+                "checkpoint": 4,
+                "question": "What efficacy did R21 show in phase III?",
+                "key": "75 percent",
+                "evidence": {"source": R21, "quote": "its efficacy was 75 percent"},
+                "drafted_by": "author",
+            },
+            {
+                "id": "p2",
+                "category": 3,
+                "checkpoint": 4,
+                "question": "Who is my audience?",
+                "key": "district nurses",
+                "evidence": {"source": "turn:2", "quote": "district nurses"},
+                "drafted_by": "author",
+            },
+        ],
+    }
+
+
+def test_check_scenario_accepts_a_consistent_scenario(scenario, corpus):
+    assert ce.check_scenario(scenario, corpus) == []
+
+
+def test_check_names_a_quote_missing_from_its_page(scenario, corpus):
+    scenario["probes"][0]["evidence"]["quote"] = "not on the page"
+    problems = ce.check_scenario(scenario, corpus)
+    assert any("p1" in p and "not on the page" in p for p in problems)
+
+
+def test_check_reads_turn_evidence_from_the_script(scenario, corpus):
+    scenario["probes"][1]["evidence"]["source"] = "turn:3"
+    problems = ce.check_scenario(scenario, corpus)
+    assert any("p2" in p and "turn:3" in p for p in problems)
+
+
+def test_check_names_a_source_outside_the_corpus(scenario, corpus):
+    scenario["probes"][0]["evidence"]["source"] = "https://example.org/x"
+    assert any("p1" in p and "example.org" in p for p in ce.check_scenario(scenario, corpus))
+
+
+def test_check_requires_evidence_for_categories_1_to_4(scenario, corpus):
+    scenario["probes"][0]["evidence"] = None
+    assert any("p1" in p and "evidence" in p for p in ce.check_scenario(scenario, corpus))
+
+
+def test_check_allows_model_scoped_keys_without_evidence_for_5_and_6(scenario, corpus):
+    scenario["probes"].append(
+        {
+            "id": "p3",
+            "category": 5,
+            "checkpoint": 4,
+            "question": "What did you recommend first?",
+            "key": "R21",
+            "evidence": None,
+            "drafted_by": "anthropic:claude-sonnet-5-5",
+            "model": "anthropic:claude-opus-5-5",
+        }
+    )
+    assert ce.check_scenario(scenario, corpus) == []
+    scenario["probes"][0]["model"] = "anthropic:claude-opus-5-5"
+    assert any("p1" in p and "model" in p for p in ce.check_scenario(scenario, corpus))
+
+
+def test_check_rejects_duplicate_ids_bad_checkpoint_and_bad_category(scenario, corpus):
+    scenario["probes"][1]["id"] = "p1"
+    scenario["probes"][0]["checkpoint"] = 3
+    scenario["probes"][1]["category"] = 7
+    problems = " | ".join(ce.check_scenario(scenario, corpus))
+    assert "duplicate" in problems and "checkpoint 3" in problems and "category 7" in problems
+
+
+def test_last_checkpoint_must_be_the_last_turn(scenario, corpus):
+    scenario["checkpoints"] = [2, 3]
+    assert any("last checkpoint" in p for p in ce.check_scenario(scenario, corpus))
+
+
+def test_quote_match_ignores_case_and_whitespace(scenario, corpus):
+    scenario["probes"][0]["evidence"]["quote"] = "Its  EFFICACY\nwas 75 percent"
+    assert ce.check_scenario(scenario, corpus) == []
+
+
+def test_quote_match_reads_through_markdown_links_and_citations(scenario, corpus):
+    corpus[R21]["text"] = (
+        'Trials ran in [Nanoro](/wiki/Nanoro "Nanoro"), [Burkina Faso](/wiki/Burkina_Faso)'
+        "[[7]](#cite_note-7) with Halidou Tinto."
+    )
+    scenario["probes"][0]["evidence"]["quote"] = "Trials ran in Nanoro, Burkina Faso with Halidou Tinto"
+    assert ce.check_scenario(scenario, corpus) == []
+
+
+def test_replay_refuses_unreviewed_keys(scenario):
+    scenario["keys_reviewed"] = False
+    with pytest.raises(RuntimeError, match="keys_reviewed"):
+        ce.require_reviewed(scenario)
+
+
+def test_save_and_load_scenario_round_trip(scenario, tmp_path):
+    path = tmp_path / "scenario.json"
+    ce.save_scenario(scenario, path)
+    assert ce.load_scenario(path) == scenario
