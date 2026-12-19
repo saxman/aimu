@@ -543,4 +543,58 @@ reuses.
 
 ## K - What this run found
 
-To be written from the recorded results.
+The numbers below are from the run committed with this notebook: Opus 5.5 and qwen3.8:27b (build
+`22130167c4c2`, served from a machine with enough GPU memory for a 128k window), one recording each,
+34 probes, replay graded by the judge and spot-checked by a second grading that agreed on all 228
+answers it regraded. A rerun will move them a little; the conclusions below are the ones that held
+across the replay and the live check.
+
+**The recommendation is `mask+trim-steps` at 32,000 tokens.** It is one of two pairs that pass the rule
+on both models (the other is `mask+trim` at 32,000), and it ranks first whether the cache is warm or
+cold. In replay it scored 100% on both models; live, it answered 54 of 54 probes on Opus and 53 of 54
+on qwen, across three runs each.
+
+**Whether it saves money depends on the cache.** With the cache warm for the whole conversation, sending
+everything is cheapest: on Opus, `none` costs 249,295 weighted tokens to the recommendation's 285,816
+(15% more), and on qwen 185,034 to 217,872 (18% more). Compaction rewrites part of the prefix each time
+it changes what it drops, and a rewritten prefix is paid at the cache-write price. The live runs, whose
+turns followed each other within the cache's lifetime, agree: Opus reported reading 96% of `none`'s
+input from its cache and 81% of the recommendation's. With the cache cold at every user turn, as it is
+when a user takes longer than Anthropic's 5 minutes to reply, the order reverses: the recommendation
+costs 23% less than `none` on Opus and 27% less on qwen, because each cold turn rewrites the whole
+conversation and compaction keeps that conversation shorter. Which case applies is a property of how
+people use the agent, not of the strategy.
+
+**16,000 tokens is cheaper still with a cold cache, but it does not hold up live.** In replay
+`mask+trim-steps` at 16,000 passed on Opus and failed on qwen only on the research-trajectory probes
+(category 6, 67%), and with a cold cache it costs about half of `none` on both models. Live it answered 44 of 54 on Opus and 49 of 54 on qwen.
+The losses differ by model. Opus missed user details: 9 of its 10 wrong answers were stated or corrected
+details (categories 3 and 4), which replay had scored at 100%, while it answered 35 of 36 page facts.
+qwen missed page facts only. Opus also leaned on `get_message`, about 62 calls per run against 3 at
+32,000, and the compaction changed what it dropped 60 to 85 times per run. Each change rewrites the
+prefix, so Opus read only 31% of its input from cache against the 67% the offline count predicted.
+qwen never called `get_message` and fetched pages again instead, about 7 times per run. Replay holds the
+conversation fixed, so it could not show any of this.
+
+**Dropping whole messages loses what the user said.** `trim` and `sticky-summary` were the only
+strategies to lose user details in replay: `trim` scored 25% to 50% on stated details (category 3) on
+both models, and `sticky-summary` 38% at 16,000 on qwen. A user states a detail once, in passing, and
+oldest-first dropping removes it with everything else from that stretch. Masking replaces old tool
+results first and reaches user text last, which is why every masking strategy kept them.
+
+**The rule's margins are near the noise.** At both budgets this conversation never grew past what masking
+alone could fit, so `mask` and `mask+trim` sent identical requests. qwen still scored them 92% and 94%
+at 16,000 and 98% and 100% at 32,000, and `mask` at 32,000 failed the category rule on one recent page
+fact (88% against 100%) that `mask+trim` answered. A category holds 4 to 16 probes, so one answer moves
+it 6 to 25 points. Read a pass or fail within one answer of the threshold as a tie.
+
+**Smaller notes.**
+
+- Budgets are in this notebook's estimate of tokens, the length of the text over 4. Opus reported
+  1.69 times that estimate and qwen 1.11 times, so a 32,000 budget is about 54,000 Opus tokens and
+  35,500 qwen tokens. A budget chosen here carries over only through the same estimate.
+- One Opus probe was declined by the provider's safety classifier (`trim` at 16,000, a
+  `reasoning_extraction` refusal) and graded wrong.
+- qwen's recording is from build `22130167c4c2`. The first attempt, on a 36 GB Mac, ran out of GPU
+  memory near 52,000 tokens; another build of the same tag answers differently, so a rerun on it records
+  a new conversation rather than continuing this one.
