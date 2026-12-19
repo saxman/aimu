@@ -415,6 +415,15 @@ for model in MODELS:
         print(f"  {model} {name} {budget or '-'}: "
               + "  ".join(f"c{c['category']}@{c['checkpoint']} {c['correct']}/{c['total']}" for c in cells))
 
+refused = [r for r in records if (r["error"] or "").startswith("ModelRefusalError")]
+print("\nRefusals by the provider's safety classifier (graded wrong, counted here so they can be told apart):")
+for model in MODELS:
+    counts = {}
+    for r in refused:
+        if r["model"] == model:
+            counts[(r["strategy"], r["budget"])] = counts.get((r["strategy"], r["budget"]), 0) + 1
+    print(f"  {model}: {counts or 'none'}")
+
 failed = [r for r in records if r["error"]]
 print(f"\n{len(failed)} failed probe runs (graded wrong):")
 for r in failed:
