@@ -551,6 +551,14 @@ def tool_token_count(tools: list[Callable]) -> int:
     return len(json.dumps([t.__tool_spec__ for t in tools])) // 4
 
 
+# What ranks strategies: input-token equivalents at Anthropic's prices. A cache write costs 1.25 times
+# an input token and a cache read 0.1 times, and output costs 5 times input. Without the read price,
+# appending to an unchanged history would always look cheapest, since a cache reuses all of it.
+CACHE_WRITE_WEIGHT = 1.25
+CACHE_READ_WEIGHT = 0.1
+OUTPUT_WEIGHT = 5
+
+
 def simulate(recording: dict, compaction, *, tool_tokens: int, snapshot_at=()) -> tuple[dict, dict]:
     """Rebuild every recorded request as *compaction* would have sent it, and count what it costs.
 
@@ -598,6 +606,12 @@ def simulate(recording: dict, compaction, *, tool_tokens: int, snapshot_at=()) -
         "floors": getattr(compaction, "floors", 0),
     }
     cost["non_reusable"] = cost["sent"] - cost["reusable"]
+    cost["weighted"] = (
+        CACHE_WRITE_WEIGHT * cost["non_reusable"]
+        + CACHE_READ_WEIGHT * cost["reusable"]
+        + cost["summarizer"]["input"]
+        + OUTPUT_WEIGHT * cost["summarizer"]["output"]
+    )
     return cost, snapshots
 
 
@@ -756,8 +770,9 @@ def decide(summary: dict, *, overall_drop: float = 5, category_drop: float = 10)
 
     A pair passes on a model when its overall accuracy is within *overall_drop* points of ``none``
     and no category is more than *category_drop* points lower. Among pairs passing on every model,
-    the recommendation spends the fewest non-reusable tokens, measured as a share of each model's
-    own ``none`` and averaged across models, so neither recording's length outweighs the other.
+    the recommendation has the lowest weighted cost (see ``CACHE_WRITE_WEIGHT``), measured as a
+    share of each model's own ``none`` and averaged across models, so neither recording's length
+    outweighs the other.
     Ties go to fewer tokens sent. If nothing passes everywhere, each model's most accurate
     compacting pair is its finalist and ``met_rule`` is False.
     """
@@ -776,7 +791,7 @@ def decide(summary: dict, *, overall_drop: float = 5, category_drop: float = 10)
     def share(pair, field):
         return sum(t[pair][field] / t[BASELINE][field] for t in summary.values()) / len(summary)
 
-    ranked = sorted(everywhere, key=lambda pair: (share(pair, "non_reusable"), share(pair, "sent")))
+    ranked = sorted(everywhere, key=lambda pair: (share(pair, "weighted"), share(pair, "sent")))
     if ranked:
         finalists = {model: ranked[:3] for model in summary}
         return {"passes": passes, "recommended": ranked[0], "finalists": finalists, "met_rule": True}
@@ -942,6 +957,7 @@ def decision_summary(records: list[dict], costs: dict) -> dict:
                 "overall": overall,
                 "categories": categories,
                 "non_reusable": cost["non_reusable"],
+                "weighted": cost["weighted"],
                 "sent": cost["sent"],
             }
     return summary

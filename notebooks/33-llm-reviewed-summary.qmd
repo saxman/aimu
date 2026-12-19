@@ -225,7 +225,7 @@ leaves an old one whole, so the request prefix changes at every call.
 ```{python}
 #| label: costs
 costs, snapshots, outcomes = {}, {}, {}
-print(f"{'model':<28}{'variant':<24}{'budget':>8}{'non-reusable':>14}{'reviewer calls':>16}{'reviewer in':>13}"
+print(f"{'model':<28}{'variant':<24}{'budget':>8}{'weighted':>12}{'reviewer calls':>16}{'reviewer in':>13}"
       f"{'reviewer out':>14}{'rejected plans':>16}{'fallbacks':>11}{'floors':>8}")
 for reviewer, sees in VARIANTS:
     for model, rec in recordings.items():
@@ -239,13 +239,13 @@ for reviewer, sees in VARIANTS:
                 rec, compaction, tool_tokens=tool_tokens, snapshot_at=positions)
             outcomes[(model, pair)] = compaction
             c, s = costs[model][pair], costs[model][pair]["summarizer"]
-            print(f"{model:<28}{pair[0]:<24}{budget:>8}{c['non_reusable']:>14,}{s['calls']:>16}{s['input']:>13,}"
+            print(f"{model:<28}{pair[0]:<24}{budget:>8}{c['weighted']:>12,.0f}{s['calls']:>16}{s['input']:>13,}"
                   f"{s['output']:>14,}{compaction.rejected_plans:>16}{compaction.fallbacks:>11}{c['floors']:>8}")
 ```
 
 A review is two calls (read, then plan), three when a plan is sent back. Reviewer tokens are what the
-provider reported. The non-reusable column is the conversation's own requests only, so the reviewer's
-tokens add to it. Rows print as they finish, small reviewers first, so a run that is asking the reviewer
+provider reported. The weighted column is notebook 32's cost measure, and it already includes the
+reviewer's tokens: input at 1 and output at 5 input-token equivalents. Rows print as they finish, small reviewers first, so a run that is asking the reviewer
 far more often than expected can be stopped before the larger reviewers are paid for. A fallback is a
 review that ended in trimming, either because two plans failed the checks or because the reviewer raised;
 floors also count valid plans that still did not fit.
@@ -299,15 +299,15 @@ for model in MODELS:
     print(f"\n{model}")
     categories = sorted(ce.CATEGORIES)
     print(f"{'strategy':<24}{'budget':>8}{'overall':>9}" + "".join(f"{'c' + str(c):>6}" for c in categories)
-          + f"{'non-reusable':>14}{'+ reviewer':>12}")
+          + f"{'weighted':>12}{'+ reviewer':>12}")
     for (name, budget), entry in summary[model].items():
         cats = "".join(f"{entry['categories'].get(c, float('nan')):>6.0f}" for c in categories)
         extra = both[model][(name, budget)]["summarizer"]["input"]
-        print(f"{name:<24}{budget or '-':>8}{entry['overall']:>8.0f}%{cats}{entry['non_reusable']:>14,}{extra:>12,}")
+        print(f"{name:<24}{budget or '-':>8}{entry['overall']:>8.0f}%{cats}{entry['weighted']:>12,.0f}{extra:>12,}")
 ```
 
 The `+ reviewer` column is the input tokens spent on summarizing or reviewing, for the strategies that
-make model calls. As in notebook 32, read the category columns as coarse: a few probes per category.
+make model calls, shown separately although the weighted cost already includes them. As in notebook 32, read the category columns as coarse: a few probes per category.
 
 ```{python}
 #| label: frontier
@@ -324,13 +324,13 @@ for ax, model in zip(axes, MODELS):
         reviewed = name.startswith("reviewed-")
         hue = COLORS[name.split("-")[1].split("+")[0]] if reviewed else COLORS[name]
         hollow = reviewed and not name.endswith("+request")
-        ax.scatter(entry["non_reusable"], entry["overall"], s=64, marker="o" if budget in (None, BUDGETS[0]) else "s",
+        ax.scatter(entry["weighted"], entry["overall"], s=64, marker="o" if budget in (None, BUDGETS[0]) else "s",
                    facecolors="white" if hollow else hue, edgecolors=hue, linewidths=2, zorder=3)
         label = name if budget is None else f"{name} {budget // 1000}k"
-        ax.annotate(label, (entry["non_reusable"], entry["overall"]), xytext=(6, 4), textcoords="offset points",
+        ax.annotate(label, (entry["weighted"], entry["overall"]), xytext=(6, 4), textcoords="offset points",
                     fontsize=8, color=INK)
     ax.set_title(model, color=INK, loc="left")
-    ax.set_xlabel("non-reusable tokens over the conversation (estimated)", color=MUTED)
+    ax.set_xlabel("weighted cost over the conversation (input-token equivalents)", color=MUTED)
     ax.grid(color="#e6e6e6", linewidth=0.8)
     ax.spines[["top", "right"]].set_visible(False)
 axes[0].set_ylabel("probe accuracy (%)", color=MUTED)

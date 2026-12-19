@@ -10,9 +10,9 @@ tokens and risks the agent forgetting something it needs. This notebook measures
 trade for every compaction AIMU ships, on one long web-research conversation and two models.
 
 It is built to answer a practical question: which compaction, at which budget, should an assistant
-whose users pick their own model run by default? So cost is counted in tokens, not dollars, and the
-measure that ranks strategies is the tokens a request cannot reuse from a prefix cache. Accuracy and
-cost are reported side by side, never folded into one score.
+whose users pick their own model run by default? So cost is counted in tokens, not dollars, weighted the
+way a prompt cache bills them: tokens a request shares with the one before cost a tenth of the rest.
+Accuracy and cost are reported side by side, never folded into one score.
 
 **What this notebook covers:**
 - A frozen web: real fetch tools reading a snapshot of Wikipedia, so every run sees the same pages
@@ -275,8 +275,15 @@ Every request in a recording is rebuilt as each strategy would have sent it: the
 reply it produced, compacted. Its tokens are counted, along with how many of them begin with exactly the
 messages the previous request began with. That shared start is what a prefix cache reuses: Anthropic's
 with `cache_prompt=True`, OpenAI's and Gemini's automatic caching, and a local server's KV cache. The rest
-is processed afresh, and that is the number this notebook ranks by. A compaction that moves its cut on
-every request sends fewer tokens and still makes nearly all of each request new.
+is processed afresh. A compaction that moves its cut on every request sends fewer tokens and still makes
+nearly all of each request new.
+
+Counted alone, the tokens processed afresh would make `none` the cheapest strategy at any length: its
+history only grows, so a cache reuses all of it. But reading a cache is not free. The weighted column
+prices tokens the way Anthropic bills them, in input-token equivalents: a fresh token costs 1.25 (it is
+written to the cache), a reused one 0.1, and the summarizer's own calls 1 per input token and 5 per
+output token. That is the number this notebook ranks by. On a local server a reused token costs almost
+nothing, and the limit is the window instead, which is why every strategy runs at a fixed budget.
 
 The strategies:
 
@@ -303,19 +310,19 @@ for model, rec in recordings.items():
 
 for model in MODELS:
     print(f"\n{model}")
-    print(f"{'strategy':<18}{'budget':>8}{'sent':>12}{'reusable':>10}{'non-reusable':>14}{'invalidating':>14}"
-          f"{'summarizer calls':>18}{'floors':>8}")
+    print(f"{'strategy':<18}{'budget':>8}{'sent':>12}{'reusable':>10}{'non-reusable':>14}{'weighted':>12}"
+          f"{'invalidating':>14}{'summarizer calls':>18}{'floors':>8}")
     for (name, budget), c in costs[model].items():
         print(f"{name:<18}{budget or '-':>8}{c['sent']:>12,}{c['reusable'] / c['sent']:>10.0%}{c['non_reusable']:>14,}"
-              f"{c['invalidating_requests']:>14}{c['summarizer']['calls']:>18}{c['floors']:>8}")
+              f"{c['weighted']:>12,.0f}{c['invalidating_requests']:>14}{c['summarizer']['calls']:>18}{c['floors']:>8}")
 ```
 
 Summarizer calls count toward the strategy that made them, at the usage the provider reported, input
 and output, and floors are requests where the summary and the kept messages still did not fit and had
-to be trimmed. On Anthropic, an invalidating request also pays to write the cache again, at a premium
-over ordinary input; the table counts those requests rather than pricing them.
+to be trimmed. An invalidating request is one that could not reuse the whole of the previous request,
+so it writes part of the conversation to the cache again.
 
-Non-reusable tokens per request across the Opus conversation, at the smaller budget:
+Weighted cost per request across the Opus conversation, at the smaller budget:
 
 ```{python}
 #| label: cost-plot
@@ -330,9 +337,10 @@ fig, ax = plt.subplots(figsize=(9, 4))
 for name in ce.STRATEGIES:
     pair = ("none", None) if name == "none" else (name, BUDGETS[0])
     rows = costs[model][pair]["rows"]
-    ax.plot(range(len(rows)), [r["sent"] - r["reusable"] for r in rows], color=COLORS[name], linewidth=2, label=name)
+    weighted = [ce.CACHE_WRITE_WEIGHT * (r["sent"] - r["reusable"]) + ce.CACHE_READ_WEIGHT * r["reusable"] for r in rows]
+    ax.plot(range(len(rows)), weighted, color=COLORS[name], linewidth=2, label=name)
 ax.set_xlabel("request", color=MUTED)
-ax.set_ylabel("non-reusable tokens (estimated)", color=MUTED)
+ax.set_ylabel("weighted cost (input-token equivalents)", color=MUTED)
 ax.set_title(f"{model}, budget {BUDGETS[0]:,}", color=INK, loc="left")
 ax.grid(axis="y", color="#e6e6e6", linewidth=0.8)
 ax.spines[["top", "right"]].set_visible(False)
@@ -394,10 +402,10 @@ for model in MODELS:
     print(f"\n{model}")
     categories = sorted(ce.CATEGORIES)
     print(f"{'strategy':<18}{'budget':>8}{'overall':>9}" + "".join(f"{'c' + str(c):>6}" for c in categories)
-          + f"{'non-reusable':>14}")
+          + f"{'weighted':>12}")
     for (name, budget), entry in summary[model].items():
         cats = "".join(f"{entry['categories'].get(c, float('nan')):>6.0f}" for c in categories)
-        print(f"{name:<18}{budget or '-':>8}{entry['overall']:>8.0f}%{cats}{entry['non_reusable']:>14,}")
+        print(f"{name:<18}{budget or '-':>8}{entry['overall']:>8.0f}%{cats}{entry['weighted']:>12,.0f}")
 
 print("\nCorrect of asked, by category and checkpoint:")
 for model in MODELS:
@@ -417,8 +425,8 @@ Categories are 1 an early page fact, 2 a recent page fact, 3 a stated detail, 4 
 5 the agent's own statement, 6 the research trajectory. With a few probes per category, one wrong answer
 moves a category by many points, so read the category columns as coarse.
 
-The trade-off itself: each point is one strategy at one budget, its accuracy against the tokens it could
-not reuse. Up and to the left is better.
+The trade-off itself: each point is one strategy at one budget, its accuracy against its weighted cost.
+Up and to the left is better.
 
 ```{python}
 #| label: frontier
@@ -426,13 +434,13 @@ fig, axes = plt.subplots(1, len(MODELS), figsize=(11, 4.5), sharey=True)
 for ax, model in zip(axes, MODELS):
     for (name, budget), entry in summary[model].items():
         marker = "o" if budget in (None, BUDGETS[0]) else "s"
-        ax.scatter(entry["non_reusable"], entry["overall"], s=64, marker=marker, color=COLORS[name],
+        ax.scatter(entry["weighted"], entry["overall"], s=64, marker=marker, color=COLORS[name],
                    edgecolors="white", linewidths=2, zorder=3)
         label = name if budget is None else f"{name} {budget // 1000}k"
-        ax.annotate(label, (entry["non_reusable"], entry["overall"]), xytext=(6, 4), textcoords="offset points",
+        ax.annotate(label, (entry["weighted"], entry["overall"]), xytext=(6, 4), textcoords="offset points",
                     fontsize=8, color=INK)
     ax.set_title(model, color=INK, loc="left")
-    ax.set_xlabel("non-reusable tokens over the conversation (estimated)", color=MUTED)
+    ax.set_xlabel("weighted cost over the conversation (input-token equivalents)", color=MUTED)
     ax.grid(color="#e6e6e6", linewidth=0.8)
     ax.spines[["top", "right"]].set_visible(False)
 axes[0].set_ylabel("probe accuracy (%)", color=MUTED)
@@ -443,8 +451,8 @@ plt.show()
 
 The decision rule: a pair passes on a model if its overall accuracy is within 5 points of `none` and no
 category is more than 10 points lower. Among pairs that pass on both models, the recommendation is the
-one with the fewest non-reusable tokens, measured as a share of each model's own `none` so neither
-recording's length outweighs the other; ties go to fewer tokens sent.
+one with the lowest weighted cost, measured as a share of each model's own `none` so neither recording's
+length outweighs the other; ties go to fewer tokens sent.
 
 ```{python}
 #| label: decide

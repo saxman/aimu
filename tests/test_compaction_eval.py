@@ -576,11 +576,11 @@ def test_judge_marks_an_empty_answer_wrong_without_asking():
 def _summary(**pairs):
     """model -> {(strategy, budget): {...}} with `none` at budget None."""
 
-    def entry(overall, categories, non_reusable, sent):
+    def entry(overall, categories, weighted, sent):
         return {
             "overall": overall,
             "categories": dict(enumerate(categories, 1)),
-            "non_reusable": non_reusable,
+            "weighted": weighted,
             "sent": sent,
         }
 
@@ -613,7 +613,7 @@ def test_decide_requires_both_models():
     assert result["recommended"] is None and not result["met_rule"]
 
 
-def test_decide_ranks_by_non_reusable_then_sent():
+def test_decide_ranks_by_weighted_cost_then_sent():
     pairs = {
         ("trim", 16000): (90, [90, 90], 300, 500),
         ("mask", 16000): (90, [90, 90], 300, 400),
@@ -771,10 +771,19 @@ def test_decision_summary_feeds_decide(tmp_path):
         {"model": "a", "strategy": "trim", "budget": 16000, "category": 1, "correct": True, "error": None},
     ]
     costs = {
-        "a": {("none", None): {"non_reusable": 100, "sent": 200}, ("trim", 16000): {"non_reusable": 50, "sent": 90}}
+        "a": {
+            ("none", None): {"non_reusable": 100, "weighted": 150, "sent": 200},
+            ("trim", 16000): {"non_reusable": 50, "weighted": 70, "sent": 90},
+        }
     }
     summary = ce.decision_summary(records, costs)
-    assert summary["a"][("trim", 16000)] == {"overall": 50.0, "categories": {1: 50.0}, "non_reusable": 50, "sent": 90}
+    assert summary["a"][("trim", 16000)] == {
+        "overall": 50.0,
+        "categories": {1: 50.0},
+        "non_reusable": 50,
+        "weighted": 70,
+        "sent": 90,
+    }
     assert summary["a"][("none", None)]["overall"] == 100.0
 
 
@@ -1062,3 +1071,17 @@ def test_sticky_summary_keeps_the_newest_message_even_when_it_is_huge():
     history = _history(6) + [{"role": "user", "content": "z" * 12000}]
     sticky(history)
     assert sticky.calls and "z" * 12000 not in summarizer.prompts[0]
+
+
+def test_weighted_cost_prices_writes_reads_and_summarizer_calls():
+    summarizer = FakeSummarizer()
+    cost, _ = ce.simulate(_recording(_history(12)), ce.StickySummary(4000, summarizer), tool_tokens=100)
+    s = cost["summarizer"]
+    expected = (
+        ce.CACHE_WRITE_WEIGHT * cost["non_reusable"]
+        + ce.CACHE_READ_WEIGHT * cost["reusable"]
+        + s["input"]
+        + ce.OUTPUT_WEIGHT * s["output"]
+    )
+    assert s["calls"] and cost["weighted"] == pytest.approx(expected)
+    assert (ce.CACHE_WRITE_WEIGHT, ce.CACHE_READ_WEIGHT, ce.OUTPUT_WEIGHT) == (1.25, 0.1, 5)

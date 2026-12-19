@@ -130,6 +130,7 @@ notebooks = [
     # `quarto` binary, so Quarto must be on PATH for that path).
     "jupyter",
     "jupytext",
+    "matplotlib",  # notebooks 32 and 33 plot their results
 ]
 docs = [
     "mkdocs>=1.6",

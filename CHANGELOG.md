@@ -57,10 +57,12 @@
 - **New: notebook 32, Compaction Strategies.** Measures `trim`, `mask`, `chain(mask, trim)`, a stepped variant and a
   summary kept across requests on a 14-turn web-research conversation over a frozen Wikipedia corpus (so every
   run reads the same pages), at two token budgets and on two models. It records each conversation once, replays
-  the compactions offline to count what each request sends and how much of that a prompt cache could reuse, then
+  the compactions offline to count what each request sends and how much of that a prompt cache could reuse (ranked
+  by a cost that prices reused tokens at a tenth of fresh ones, as a cache bills them), then
   asks probe questions at four checkpoints and grades them with a judge model. The result is a cost-and-accuracy
   frontier and a stated rule for picking a strategy. The helpers live in `notebooks/compaction_eval.py`, with tests
-  in `tests/test_compaction_eval.py`. The findings section is filled in once the recorded runs exist.
+  in `tests/test_compaction_eval.py`. The findings section is filled in once the recorded runs exist. The `notebooks`
+  extra now includes `matplotlib`, which these two notebooks plot with.
 - **New: notebook 33, Letting a Model Choose What to Summarize.** On the same recordings and probes, a reviewer
   model reads a numbered listing of the conversation, may read up to five messages in full, and returns spans to
   summarize. Plans are checked before they are applied (no span over the system message or the task, none
