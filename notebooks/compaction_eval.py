@@ -612,6 +612,14 @@ def simulate(recording: dict, compaction, *, tool_tokens: int, snapshot_at=()) -
         + cost["summarizer"]["input"]
         + OUTPUT_WEIGHT * cost["summarizer"]["output"]
     )
+    # The same, with the cache gone cold at every user turn, as it is when the user takes longer to
+    # reply than the provider keeps a cache (five minutes on Anthropic): the first request of each
+    # turn writes everything it sends.
+    starts = [0, *recording.get("turn_ends", [])[:-1]]
+    firsts = {next((i for i, r in enumerate(rows) if r["index"] >= start), None) for start in starts}
+    cost["weighted_cold"] = cost["weighted"] + sum(
+        (CACHE_WRITE_WEIGHT - CACHE_READ_WEIGHT) * rows[i]["reusable"] for i in firsts if i is not None
+    )
     return cost, snapshots
 
 
@@ -765,14 +773,15 @@ def accuracy(records: list[dict], by: tuple[str, ...]) -> list[dict]:
 BASELINE = ("none", None)
 
 
-def decide(summary: dict, *, overall_drop: float = 5, category_drop: float = 10) -> dict:
+def decide(summary: dict, *, overall_drop: float = 5, category_drop: float = 10, measure: str = "weighted") -> dict:
     """Apply the decision rule.
 
     A pair passes on a model when its overall accuracy is within *overall_drop* points of ``none``
     and no category is more than *category_drop* points lower. Among pairs passing on every model,
     the recommendation has the lowest weighted cost (see ``CACHE_WRITE_WEIGHT``), measured as a
     share of each model's own ``none`` and averaged across models, so neither recording's length
-    outweighs the other.
+    outweighs the other. *measure* names the cost to rank by: ``"weighted"`` assumes the cache stays
+    warm, ``"weighted_cold"`` that it goes cold at every user turn.
     Ties go to fewer tokens sent. If nothing passes everywhere, each model's most accurate
     compacting pair is its finalist and ``met_rule`` is False.
     """
@@ -791,7 +800,7 @@ def decide(summary: dict, *, overall_drop: float = 5, category_drop: float = 10)
     def share(pair, field):
         return sum(t[pair][field] / t[BASELINE][field] for t in summary.values()) / len(summary)
 
-    ranked = sorted(everywhere, key=lambda pair: (share(pair, "weighted"), share(pair, "sent")))
+    ranked = sorted(everywhere, key=lambda pair: (share(pair, measure), share(pair, "sent")))
     if ranked:
         finalists = {model: ranked[:3] for model in summary}
         return {"passes": passes, "recommended": ranked[0], "finalists": finalists, "met_rule": True}
@@ -958,6 +967,7 @@ def decision_summary(records: list[dict], costs: dict) -> dict:
                 "categories": categories,
                 "non_reusable": cost["non_reusable"],
                 "weighted": cost["weighted"],
+                "weighted_cold": cost.get("weighted_cold"),
                 "sent": cost["sent"],
             }
     return summary

@@ -274,7 +274,8 @@ print(f"{agree} of {len(sample)} regrades agree" + (f" ({agree / len(sample):.0%
 ```
 
 Notebook 32's results and costs, recomputed from its cached summaries so nothing is paid again, give the
-rows to compare with: `none`, `sticky-summary`, and the pair notebook 32 recommended.
+rows to compare with: `none`, `sticky-summary`, and the pairs notebook 32 recommended with the cache warm
+and with it cold.
 
 ```{python}
 #| label: compare
@@ -286,12 +287,14 @@ for model, rec in recordings.items():
     shipped[model] = {pair: ce.simulate(rec, ce.strategy(pair[0], pair[1] or 0, summarizer=summarizer),
                                         tool_tokens=tool_tokens)[0] for pair in pairs}
 rule = dict(overall_drop=THRESHOLDS["overall"], category_drop=THRESHOLDS["category"])
-recommended = ce.decide(ce.decision_summary(earlier, shipped), **rule)["recommended"]
-print("notebook 32 recommended:", recommended)
+earlier_summary = ce.decision_summary(earlier, shipped)
+recommended = [ce.decide(earlier_summary, **rule, measure=m)["recommended"] for m in ("weighted", "weighted_cold")]
+print("notebook 32 recommended, cache warm and cache cold:", recommended)
 
 compared = [("none", None), *[("sticky-summary", b) for b in BUDGETS]]
-if recommended and recommended not in compared:
-    compared.append(tuple(recommended))
+for pair in recommended:
+    if pair and tuple(pair) not in compared:
+        compared.append(tuple(pair))
 both = {m: {**{p: shipped[m][p] for p in compared}, **costs[m]} for m in MODELS}
 summary = ce.decision_summary(earlier + records, both)
 
@@ -299,11 +302,11 @@ for model in MODELS:
     print(f"\n{model}")
     categories = sorted(ce.CATEGORIES)
     print(f"{'strategy':<24}{'budget':>8}{'overall':>9}" + "".join(f"{'c' + str(c):>6}" for c in categories)
-          + f"{'weighted':>12}{'+ reviewer':>12}")
+          + f"{'weighted':>12}{'cold':>12}{'+ reviewer':>12}")
     for (name, budget), entry in summary[model].items():
         cats = "".join(f"{entry['categories'].get(c, float('nan')):>6.0f}" for c in categories)
         extra = both[model][(name, budget)]["summarizer"]["input"]
-        print(f"{name:<24}{budget or '-':>8}{entry['overall']:>8.0f}%{cats}{entry['weighted']:>12,.0f}{extra:>12,}")
+        print(f"{name:<24}{budget or '-':>8}{entry['overall']:>8.0f}%{cats}{entry['weighted']:>12,.0f}{entry['weighted_cold']:>12,.0f}{extra:>12,}")
 ```
 
 The `+ reviewer` column is the input tokens spent on summarizing or reviewing, for the strategies that
@@ -340,15 +343,18 @@ plt.tight_layout()
 plt.show()
 ```
 
-The decision rule from notebook 32, applied to the combined table. A reviewed variant that is among its
-finalists goes to the live check below.
+The decision rule from notebook 32, applied to the combined table with the cache warm and with it cold at
+each user turn. A reviewed variant among the finalists under either goes to the live check below.
 
 ```{python}
 #| label: decide
 decision = ce.decide(summary, **rule)
+cold = ce.decide(summary, **rule, measure="weighted_cold")
 print("met the rule:", decision["met_rule"])
-print("recommended:", decision["recommended"])
-live_pairs = {m: [p for p in decision["finalists"][m] if p[0].startswith("reviewed-")] for m in MODELS}
+print("recommended, cache warm throughout:", decision["recommended"])
+print("recommended, cache cold at each user turn:", cold["recommended"])
+live_pairs = {m: sorted({p for d in (decision, cold) for p in d["finalists"][m] if p[0].startswith("reviewed-")})
+              for m in MODELS}
 print("reviewed variants for the live check:", live_pairs)
 ```
 

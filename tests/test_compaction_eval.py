@@ -772,8 +772,8 @@ def test_decision_summary_feeds_decide(tmp_path):
     ]
     costs = {
         "a": {
-            ("none", None): {"non_reusable": 100, "weighted": 150, "sent": 200},
-            ("trim", 16000): {"non_reusable": 50, "weighted": 70, "sent": 90},
+            ("none", None): {"non_reusable": 100, "weighted": 150, "weighted_cold": 300, "sent": 200},
+            ("trim", 16000): {"non_reusable": 50, "weighted": 70, "weighted_cold": 80, "sent": 90},
         }
     }
     summary = ce.decision_summary(records, costs)
@@ -782,6 +782,7 @@ def test_decision_summary_feeds_decide(tmp_path):
         "categories": {1: 50.0},
         "non_reusable": 50,
         "weighted": 70,
+        "weighted_cold": 80,
         "sent": 90,
     }
     assert summary["a"][("none", None)]["overall"] == 100.0
@@ -1085,3 +1086,34 @@ def test_weighted_cost_prices_writes_reads_and_summarizer_calls():
     )
     assert s["calls"] and cost["weighted"] == pytest.approx(expected)
     assert (ce.CACHE_WRITE_WEIGHT, ce.CACHE_READ_WEIGHT, ce.OUTPUT_WEIGHT) == (1.25, 0.1, 5)
+
+
+def test_cold_cost_rewrites_the_whole_request_at_each_user_turn():
+    messages = [
+        {"role": "system", "content": "sys"},
+        {"role": "user", "content": "the task " + "x" * 4000},
+        {"role": "assistant", "content": "a1"},
+        {"role": "user", "content": "next"},
+        {"role": "assistant", "content": "a2"},
+    ]
+    rec = {
+        "messages": messages,
+        "requests": [{"index": 2, "usage": None}, {"index": 4, "usage": None}],
+        "turn_ends": [3, 5],
+    }
+    cost, _ = ce.simulate(rec, ce.no_compaction, tool_tokens=0)
+    reused = cost["rows"][1]["reusable"]
+    assert reused > 0
+    assert cost["weighted_cold"] == pytest.approx(
+        cost["weighted"] + (ce.CACHE_WRITE_WEIGHT - ce.CACHE_READ_WEIGHT) * reused
+    )
+
+
+def test_decide_ranks_by_the_measure_it_is_given():
+    pairs = {("trim", 16000): (90, [90, 90], 300, 400), ("mask", 16000): (90, [90, 90], 500, 400)}
+    summary = _summary(a={**BASE, **pairs}, b={**BASE, **pairs})
+    for table in summary.values():
+        for pair, entry in table.items():
+            entry["weighted_cold"] = {("none", None): 1000, ("trim", 16000): 800, ("mask", 16000): 200}[pair]
+    assert ce.decide(summary)["recommended"] == ("trim", 16000)
+    assert ce.decide(summary, measure="weighted_cold")["recommended"] == ("mask", 16000)

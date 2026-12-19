@@ -285,6 +285,12 @@ written to the cache), a reused one 0.1, and the summarizer's own calls 1 per in
 output token. That is the number this notebook ranks by. On a local server a reused token costs almost
 nothing, and the limit is the window instead, which is why every strategy runs at a fixed budget.
 
+The weighted column assumes the cache stays warm for the whole conversation. A provider keeps a cache for
+minutes (five on Anthropic), and a person often takes longer than that to reply, so the cold column
+repeats the count with the cache gone at every user turn: the first request of each turn writes all it
+sends. An assistant people chat with sits somewhere between the two, and the decision below is made both
+ways.
+
 The strategies:
 
 - `none`: the baseline.
@@ -310,11 +316,11 @@ for model, rec in recordings.items():
 
 for model in MODELS:
     print(f"\n{model}")
-    print(f"{'strategy':<18}{'budget':>8}{'sent':>12}{'reusable':>10}{'non-reusable':>14}{'weighted':>12}"
+    print(f"{'strategy':<18}{'budget':>8}{'sent':>12}{'reusable':>10}{'non-reusable':>14}{'weighted':>12}{'cold':>12}"
           f"{'invalidating':>14}{'summarizer calls':>18}{'floors':>8}")
     for (name, budget), c in costs[model].items():
         print(f"{name:<18}{budget or '-':>8}{c['sent']:>12,}{c['reusable'] / c['sent']:>10.0%}{c['non_reusable']:>14,}"
-              f"{c['weighted']:>12,.0f}{c['invalidating_requests']:>14}{c['summarizer']['calls']:>18}{c['floors']:>8}")
+              f"{c['weighted']:>12,.0f}{c['weighted_cold']:>12,.0f}{c['invalidating_requests']:>14}{c['summarizer']['calls']:>18}{c['floors']:>8}")
 ```
 
 Summarizer calls count toward the strategy that made them, at the usage the provider reported, input
@@ -402,10 +408,10 @@ for model in MODELS:
     print(f"\n{model}")
     categories = sorted(ce.CATEGORIES)
     print(f"{'strategy':<18}{'budget':>8}{'overall':>9}" + "".join(f"{'c' + str(c):>6}" for c in categories)
-          + f"{'weighted':>12}")
+          + f"{'weighted':>12}{'cold':>12}")
     for (name, budget), entry in summary[model].items():
         cats = "".join(f"{entry['categories'].get(c, float('nan')):>6.0f}" for c in categories)
-        print(f"{name:<18}{budget or '-':>8}{entry['overall']:>8.0f}%{cats}{entry['weighted']:>12,.0f}")
+        print(f"{name:<18}{budget or '-':>8}{entry['overall']:>8.0f}%{cats}{entry['weighted']:>12,.0f}{entry['weighted_cold']:>12,.0f}")
 
 print("\nCorrect of asked, by category and checkpoint:")
 for model in MODELS:
@@ -460,32 +466,41 @@ plt.show()
 
 The decision rule: a pair passes on a model if its overall accuracy is within 5 points of `none` and no
 category is more than 10 points lower. Among pairs that pass on both models, the recommendation is the
-one with the lowest weighted cost, measured as a share of each model's own `none` so neither recording's
-length outweighs the other; ties go to fewer tokens sent.
+one with the lowest cost, measured as a share of each model's own `none` so neither recording's length
+outweighs the other; ties go to fewer tokens sent. It is applied twice: with the cache warm throughout,
+and with it cold at every user turn.
 
 ```{python}
 #| label: decide
-decision = ce.decide(summary, overall_drop=THRESHOLDS["overall"], category_drop=THRESHOLDS["category"])
+rule = dict(overall_drop=THRESHOLDS["overall"], category_drop=THRESHOLDS["category"])
+decision = ce.decide(summary, **rule)
+cold = ce.decide(summary, **rule, measure="weighted_cold")
 print("passes:", {m: decision["passes"][m] for m in MODELS})
 print("met the rule:", decision["met_rule"])
-print("recommended:", decision["recommended"])
-print("live finalists:", decision["finalists"])
+print("recommended, cache warm throughout:", decision["recommended"], "then", decision["finalists"][MODELS[0]][1:])
+print("recommended, cache cold at each user turn:", cold["recommended"], "then", cold["finalists"][MODELS[0]][1:])
 ```
 
 ## J - Live check
 
 Replay holds the conversation fixed, so it cannot show a compaction changing what the agent does next: a
 model that forgot a page may fetch it again, or answer differently and steer the rest of the chat. Here
-each finalist runs the whole script live, `LIVE_RUNS` times, with its compaction applied, and is probed at
-the checkpoints. Only the probes whose keys come from the corpus or the script are scored, since they hold
+each strategy in `LIVE_PAIRS` runs the whole script live, `LIVE_RUNS` times, with its compaction applied,
+next to `none`, and is probed at the checkpoints.
+
+`LIVE_PAIRS` is a choice made after seeing the replay, not the rule's output: the recommendation with the
+cache warm, and the stepped compaction at the smaller budget, which costs least with the cache cold and
+lost accuracy in replay only on category 1 and 6 probes, where one wrong answer moves a model's score by
+many points. The live runs test whether those losses hold up. Only the probes whose keys come from the corpus or the script are scored, since they hold
 for any trajectory. For a page fact, each run also records whether it had read the page holding the
 answer, since an answer the agent had to look up tests research rather than memory.
 
 ```{python}
 #| label: live
+LIVE_PAIRS = [("mask+trim-steps", 32_000), ("mask+trim-steps", 16_000)]
 live = ce.ResultStore(DATA / "results-live.json")
 for model in MODELS:
-    for name, budget in [("none", None), *decision["finalists"][model]]:
+    for name, budget in [("none", None), *LIVE_PAIRS]:
         for run in range(LIVE_RUNS):
             key = live.key(model=model, strategy=name, budget=budget, run=run)
             if live.has(key):
