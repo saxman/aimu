@@ -1,5 +1,6 @@
 """Mock-only tests for the compaction-eval harness behind notebooks 32 and 33."""
 
+import httpx
 import pytest
 
 from aimu.models import ModelConnectionError
@@ -538,7 +539,11 @@ class UnreachableMock(MockModelClient):
 
 @pytest.mark.parametrize(
     "error",
-    [ConnectionError("Failed to connect to Ollama"), ModelConnectionError("server unreachable")],
+    [
+        ConnectionError("Failed to connect to Ollama"),
+        ModelConnectionError("server unreachable"),
+        httpx.ReadTimeout("timed out"),
+    ],
 )
 def test_ask_probe_raises_when_the_server_is_unreachable(corpus, error):
     # A lost server says nothing about the strategy; stored, it would be graded wrong and never asked again.

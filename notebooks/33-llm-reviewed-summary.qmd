@@ -64,6 +64,8 @@ SMALL_CONTEXT = {"ollama:qwen3:8b": 40_960}  # its trained window; the 131,072 a
 # Ollama sets no output cap, and a constrained reply can run on indefinitely; a reply cut here fails
 # to parse and counts as a fallback.
 REVIEW_MAX_TOKENS = 8_192
+# Ollama's client waits forever by default, so a request the server dropped would hang the run.
+OLLAMA_TIMEOUT = 900
 
 DATA = Path("data/compaction-eval")
 PAGES = DATA / "pages"
@@ -76,7 +78,7 @@ def slug(model: str) -> str:
 def make_client(model: str):
     if model.startswith("anthropic:"):
         return aimu.client(model, cache_prompt=True)
-    client = aimu.client(model)
+    client = aimu.client(model, timeout=OLLAMA_TIMEOUT) if model.startswith("ollama:") else aimu.client(model)
     if model.startswith("ollama:"):
         client.default_generate_kwargs = {"context_length": SMALL_CONTEXT.get(model, CONTEXT_LENGTH)}
     return client
@@ -99,7 +101,8 @@ def model_digests() -> dict[str, str]:
 
 def run_config() -> dict:
     return {"models": MODELS, "reviewers": REVIEWERS, "judge": JUDGE, "budgets": BUDGETS, "repeats": REPEATS,
-            "thresholds": THRESHOLDS, "context_length": CONTEXT_LENGTH, "small_context": SMALL_CONTEXT, "review_max_tokens": REVIEW_MAX_TOKENS,
+            "thresholds": THRESHOLDS, "context_length": CONTEXT_LENGTH, "small_context": SMALL_CONTEXT,
+            "review_max_tokens": REVIEW_MAX_TOKENS, "ollama_timeout": OLLAMA_TIMEOUT,
             "model_digests": model_digests()}
 
 

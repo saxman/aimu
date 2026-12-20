@@ -642,10 +642,15 @@ from dataclasses import dataclass  # noqa: E402
 
 
 def _unreachable_errors() -> tuple[type[BaseException], ...]:
-    """The errors that mean the model's server could not be reached, on every provider the notebooks use."""
+    """The errors that mean the model's server could not be reached, on every provider the notebooks use.
+
+    ``httpx.TransportError`` covers a request that timed out: Ollama's client raises it as-is.
+    """
+    import httpx
+
     from aimu.models import ModelConnectionError
 
-    errors: list[type[BaseException]] = [ConnectionError, ModelConnectionError]
+    errors: list[type[BaseException]] = [ConnectionError, ModelConnectionError, httpx.TransportError]
     with contextlib.suppress(ImportError):
         import anthropic
 
