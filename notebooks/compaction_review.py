@@ -22,6 +22,8 @@ from pydantic import BaseModel, Field
 from aimu.context import count_tokens
 from aimu.context.compaction import trim
 
+from compaction_eval import UNREACHABLE
+
 MAX_READS = 5
 
 
@@ -194,6 +196,8 @@ class ReviewedSummary:
             return request
         try:
             return self._review(messages, request)
+        except UNREACHABLE:
+            raise  # a lost server is not the reviewer's failure, and a fallback would change the plan measured
         except Exception as exc:  # a reply that will not parse, an overflowing reviewer: fall back, counted
             self.rejections.append(f"the reviewer failed: {type(exc).__name__}: {exc}")
             self.fallbacks += 1

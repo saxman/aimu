@@ -641,6 +641,21 @@ import copy  # noqa: E402
 from dataclasses import dataclass  # noqa: E402
 
 
+def _unreachable_errors() -> tuple[type[BaseException], ...]:
+    """The errors that mean the model's server could not be reached, on every provider the notebooks use."""
+    from aimu.models import ModelConnectionError
+
+    errors: list[type[BaseException]] = [ConnectionError, ModelConnectionError]
+    with contextlib.suppress(ImportError):
+        import anthropic
+
+        errors.append(anthropic.APIConnectionError)
+    return tuple(errors)
+
+
+UNREACHABLE = _unreachable_errors()
+
+
 def ask_probe(
     make_client: Callable[[], object],
     history: list[dict],
@@ -655,7 +670,8 @@ def ask_probe(
 
     The copy is set as the client's messages directly. ``Agent.restore`` would strip its system
     message, and a client seeds its system prompt only into an empty history. A run that raises is
-    returned with its error and an empty answer, so it is graded wrong rather than dropped.
+    returned with its error and an empty answer, so it is graded wrong rather than dropped, except
+    when the server cannot be reached, which raises: that failure belongs to the machine, not the strategy.
     """
     from aimu.agents import Agent
     from aimu.events import ModelTurnFinished, ToolCalled
@@ -684,6 +700,8 @@ def ask_probe(
     try:
         with frozen_web(corpus):
             answer = agent.run(question) or ""
+    except UNREACHABLE:
+        raise  # a lost server says nothing about the strategy: stop the run rather than grade it wrong
     except Exception as exc:  # a failed run is a result: it is graded wrong and listed
         error = f"{type(exc).__name__}: {exc}"
     return {

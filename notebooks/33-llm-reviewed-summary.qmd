@@ -61,6 +61,9 @@ REVIEWERS = {
     "ollama:qwen3.8:27b": {"same": "ollama:qwen3.8:27b", "small": "ollama:qwen3:8b"},
 }
 SMALL_CONTEXT = {"ollama:qwen3:8b": 40_960}  # its trained window; the 131,072 above is qwen3.8's
+# Ollama sets no output cap, and a constrained reply can run on indefinitely; a reply cut here fails
+# to parse and counts as a fallback.
+REVIEW_MAX_TOKENS = 8_192
 
 DATA = Path("data/compaction-eval")
 PAGES = DATA / "pages"
@@ -96,7 +99,7 @@ def model_digests() -> dict[str, str]:
 
 def run_config() -> dict:
     return {"models": MODELS, "reviewers": REVIEWERS, "judge": JUDGE, "budgets": BUDGETS, "repeats": REPEATS,
-            "thresholds": THRESHOLDS, "context_length": CONTEXT_LENGTH, "small_context": SMALL_CONTEXT,
+            "thresholds": THRESHOLDS, "context_length": CONTEXT_LENGTH, "small_context": SMALL_CONTEXT, "review_max_tokens": REVIEW_MAX_TOKENS,
             "model_digests": model_digests()}
 
 
@@ -116,7 +119,10 @@ live conversation differs from the recorded one.
 #| label: reviewers
 def reviewer_client(model: str, reviewer: str, *, live: bool = False):
     name = f"reviews-{'live-' if live else ''}{slug(model)}-{reviewer}.json"
-    return ce.CachedClient(make_client(REVIEWERS[model][reviewer]), DATA / name)
+    client = make_client(REVIEWERS[model][reviewer])
+    if REVIEWERS[model][reviewer].startswith("ollama:"):
+        client.default_generate_kwargs = {**client.default_generate_kwargs, "max_tokens": REVIEW_MAX_TOKENS}
+    return ce.CachedClient(client, DATA / name)
 
 
 problems = []

@@ -1,5 +1,7 @@
 """Mock-only tests for notebook 33's LLM-reviewed summary."""
 
+import pytest
+
 from aimu.context import count_tokens
 
 import compaction_review as cr
@@ -192,3 +194,15 @@ def test_a_reviewer_that_raises_falls_back_instead_of_crashing():
     out = compaction(_history())
     assert count_tokens(out) <= 3000 and compaction.fallbacks == 1
     assert any("could not parse" in r for r in compaction.rejections)
+
+
+def test_an_unreachable_reviewer_raises_instead_of_falling_back():
+    # A lost server is not a reviewer failure: counted as a fallback, it would change the plan being measured.
+    class Unreachable(FakeReviewer):
+        def generate(self, prompt, schema=None, **kwargs):
+            raise ConnectionError("Failed to connect to Ollama")
+
+    compaction = cr.ReviewedSummary(3000, Unreachable([]))
+    with pytest.raises(ConnectionError):
+        compaction(_history())
+    assert compaction.fallbacks == 0

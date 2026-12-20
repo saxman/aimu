@@ -2,6 +2,8 @@
 
 import pytest
 
+from aimu.models import ModelConnectionError
+
 from aimu.tools import builtin
 
 import compaction_eval as ce
@@ -523,6 +525,25 @@ def test_ask_probe_applies_the_compaction(corpus):
 def test_a_probe_that_raises_is_recorded_with_its_error(corpus):
     out = ce.ask_probe(lambda: RaisingMock([]), _probe_history(), "Q?", ce.strategy("none", 0), corpus)
     assert out["answer"] == "" and "boom" in out["error"]
+
+
+class UnreachableMock(MockModelClient):
+    def __init__(self, error):
+        super().__init__([])
+        self.error = error
+
+    def _chat(self, *args, **kwargs):
+        raise self.error
+
+
+@pytest.mark.parametrize(
+    "error",
+    [ConnectionError("Failed to connect to Ollama"), ModelConnectionError("server unreachable")],
+)
+def test_ask_probe_raises_when_the_server_is_unreachable(corpus, error):
+    # A lost server says nothing about the strategy; stored, it would be graded wrong and never asked again.
+    with pytest.raises(type(error)):
+        ce.ask_probe(lambda: UnreachableMock(error), _probe_history(), "Q?", ce.strategy("none", 0), corpus)
 
 
 def test_ask_probe_reports_tool_calls(corpus):
