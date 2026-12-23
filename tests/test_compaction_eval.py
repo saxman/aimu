@@ -1143,3 +1143,15 @@ def test_decide_ranks_by_the_measure_it_is_given():
             entry["weighted_cold"] = {("none", None): 1000, ("trim", 16000): 800, ("mask", 16000): 200}[pair]
     assert ce.decide(summary)["recommended"] == ("trim", 16000)
     assert ce.decide(summary, measure="weighted_cold")["recommended"] == ("mask", 16000)
+
+
+def test_summarizer_price_scales_the_summarizer_calls_only():
+    # A reviewer on a cheaper model than the agent's: its tokens count at its own price, relative to the agent's.
+    recording = _recording(_history(12))
+    full, _ = ce.simulate(recording, ce.StickySummary(4000, FakeSummarizer()), tool_tokens=100)
+    cheap, _ = ce.simulate(recording, ce.StickySummary(4000, FakeSummarizer()), tool_tokens=100, summarizer_price=0.025)
+    s = full["summarizer"]
+    summarizer_part = s["input"] + ce.OUTPUT_WEIGHT * s["output"]
+    assert s["calls"]
+    assert cheap["weighted"] == pytest.approx(full["weighted"] - summarizer_part * (1 - 0.025))
+    assert cheap["weighted_cold"] == pytest.approx(full["weighted_cold"] - summarizer_part * (1 - 0.025))

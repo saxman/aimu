@@ -559,12 +559,17 @@ CACHE_READ_WEIGHT = 0.1
 OUTPUT_WEIGHT = 5
 
 
-def simulate(recording: dict, compaction, *, tool_tokens: int, snapshot_at=()) -> tuple[dict, dict]:
+def simulate(
+    recording: dict, compaction, *, tool_tokens: int, snapshot_at=(), summarizer_price: float = 1.0
+) -> tuple[dict, dict]:
     """Rebuild every recorded request as *compaction* would have sent it, and count what it costs.
 
     Request j holds the messages before the assistant message it produced, compacted. Its
     reusable part is the tool definitions plus the longest run of leading messages identical to the
     previous request's: what a prefix cache, on any provider, would not process again.
+
+    *summarizer_price* is the summarizing model's price relative to the agent's, for a summarizer on a
+    different model: 0.025 for Haiku 5.5 reviewing for Opus 5.5. Its calls count at that fraction.
     """
     messages = recording["messages"]
     pending = sorted(snapshot_at)
@@ -609,8 +614,7 @@ def simulate(recording: dict, compaction, *, tool_tokens: int, snapshot_at=()) -
     cost["weighted"] = (
         CACHE_WRITE_WEIGHT * cost["non_reusable"]
         + CACHE_READ_WEIGHT * cost["reusable"]
-        + cost["summarizer"]["input"]
-        + OUTPUT_WEIGHT * cost["summarizer"]["output"]
+        + summarizer_price * (cost["summarizer"]["input"] + OUTPUT_WEIGHT * cost["summarizer"]["output"])
     )
     # The same, with the cache gone cold at every user turn, as it is when the user takes longer to
     # reply than the provider keeps a cache (five minutes on Anthropic): the first request of each

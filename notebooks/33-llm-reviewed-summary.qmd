@@ -63,6 +63,9 @@ REVIEWERS = {
 SMALL_CONTEXT = {"ollama:qwen3:8b": 40_960}  # its trained window; the 131,072 above is qwen3.8's
 # Ollama sets no output cap, and a constrained reply can run on indefinitely; a reply cut here fails
 # to parse and counts as a fallback.
+# Input price per million tokens, to count a reviewer on a cheaper model at its own price (output is 5x
+# input for both Claude models). Local models have no per-token price, so they count at the agent's.
+PRICES = {"anthropic:claude-opus-5-5": 4.00, "anthropic:claude-haiku-5-5": 0.10}
 REVIEW_MAX_TOKENS = 8_192
 # Ollama's client waits forever by default, so a request the server dropped would hang the run.
 OLLAMA_TIMEOUT = 900
@@ -102,8 +105,14 @@ def model_digests() -> dict[str, str]:
 def run_config() -> dict:
     return {"models": MODELS, "reviewers": REVIEWERS, "judge": JUDGE, "budgets": BUDGETS, "repeats": REPEATS,
             "thresholds": THRESHOLDS, "context_length": CONTEXT_LENGTH, "small_context": SMALL_CONTEXT,
-            "review_max_tokens": REVIEW_MAX_TOKENS, "ollama_timeout": OLLAMA_TIMEOUT,
+            "review_max_tokens": REVIEW_MAX_TOKENS, "prices": PRICES, "ollama_timeout": OLLAMA_TIMEOUT,
             "model_digests": model_digests()}
+
+
+def reviewer_price(model: str, reviewer: str) -> float:
+    """The reviewer's price relative to the agent model's: 1 when they are the same or either is local."""
+    mine, theirs = PRICES.get(model), PRICES.get(REVIEWERS[model][reviewer])
+    return theirs / mine if mine and theirs else 1.0
 
 
 def variant(reviewer: str, sees_request: bool) -> str:
@@ -245,7 +254,8 @@ for reviewer, sees in VARIANTS:
             pair = (variant(reviewer, sees), budget)
             compaction = cr.ReviewedSummary(budget, reviewer_client(model, reviewer), sees_request=sees)
             costs[model][pair], snapshots[model][pair] = ce.simulate(
-                rec, compaction, tool_tokens=tool_tokens, snapshot_at=positions)
+                rec, compaction, tool_tokens=tool_tokens, snapshot_at=positions,
+                summarizer_price=reviewer_price(model, reviewer))
             outcomes[(model, pair)] = compaction
             c, s = costs[model][pair], costs[model][pair]["summarizer"]
             print(f"{model:<28}{pair[0]:<24}{budget:>8}{c['weighted']:>12,.0f}{s['calls']:>16}{s['input']:>13,}"
@@ -254,7 +264,8 @@ for reviewer, sees in VARIANTS:
 
 A review is two calls (read, then plan), three when a plan is sent back. Reviewer tokens are what the
 provider reported. The weighted column is notebook 32's cost measure, and it already includes the
-reviewer's tokens: input at 1 and output at 5 input-token equivalents. Rows print as they finish, small reviewers first, so a run that is asking the reviewer
+reviewer's tokens: input at 1 and output at 5 input-token equivalents, times the reviewer's price relative to
+the agent model's (0.025 for Haiku reviewing for Opus; 1 for a local reviewer, which has no per-token price). Rows print as they finish, small reviewers first, so a run that is asking the reviewer
 far more often than expected can be stopped before the larger reviewers are paid for. A fallback is a
 review that ended in trimming, either because two plans failed the checks or because the reviewer raised;
 floors also count valid plans that still did not fit.
@@ -406,4 +417,55 @@ for r in live.records():
 
 ## F - What this run found
 
-To be written from the recorded results.
+**This is an interim write-up: the Opus half is complete, the qwen half is not.** The replay finished all
+448 Opus answers. It stopped at 321 of 384 qwen answers when the machine serving qwen went offline, and the
+rest will be added when it returns. The decision rule needs both models, so it has not been applied, and the
+live check in section E was not run: at about $9 an Opus run it was over this study's budget. Everything
+below is replay, which in notebook 32 overstated how well a 16,000 budget did live.
+
+Opus, with reviewer tokens priced at the reviewer's own rate (Haiku 5.5 at 1/40 of Opus 5.5):
+
+| variant | budget | accuracy | weighted | cold | rejected plans | fallbacks |
+|---|---|---|---|---|---|---|
+| `none` | - | 100% | 249,295 | 917,928 | | |
+| notebook 32's `mask+trim-steps` | 32,000 | 100% | 285,816 | 702,906 | | |
+| `reviewed-same` | 32,000 | 100% | 267,386 | 605,080 | 0 | 0 |
+| `reviewed-same+request` | 32,000 | 100% | 266,458 | 598,223 | 0 | 0 |
+| `reviewed-same+request` | 16,000 | 100% | 409,897 | 580,749 | 0 | 0 |
+| `reviewed-small` | 32,000 | 100% | 223,893 | 525,095 | 2 | 1 |
+| `reviewed-small+request` | 32,000 | 98% | 223,825 | 543,758 | 4 | 1 |
+| `reviewed-small` | 16,000 | 91% | 245,001 | 392,974 | 1 | 0 |
+| `reviewed-small+request` | 16,000 | 96% | 272,385 | 434,007 | 6 | 2 |
+
+**On Opus, a reviewed summary beats notebook 32's recommendation in replay.** Every variant reviewed by Opus
+itself scored 100% at both budgets, never had a plan sent back, and at 32,000 costs less than
+`mask+trim-steps` both warm (267,386 against 285,816) and cold (605,080 against 702,906), counting its own
+review calls at the full Opus price.
+
+**A Haiku reviewer at 32,000 is cheaper still.** It scored 100% (98% when it also saw the request) for
+223,893 weighted tokens, less than sending everything with the cache warm, and 25% less than
+`mask+trim-steps` with it cold. The saving comes from how far below the budget a plan goes: the reviewer
+is asked to leave room, so a request of about 31,000 estimated tokens went out at about 7,700, and one
+plan lasts many turns. Fewer plans mean fewer rewrites of the cached prefix.
+
+**At 16,000 the Haiku reviewer lost what the user said**, the same failure as `trim` in notebook 32: 75% on
+stated details and 50% on corrected ones without the request, 88% and 75% with it. Its plans were also
+rougher than Opus's, with plans sent back and the occasional fallback to trimming. Showing the reviewer the
+user's latest request did not help reliably: it raised accuracy at 16,000 and cost more there.
+
+**On qwen, only the cost table is complete, and it splits by reviewer.** qwen3:8b could not plan reliably:
+at 16,000 it was asked 85 times, 54 plans were sent back and 27 reviews fell back to trimming, for a weighted
+cost of 1,291,357 against `none`'s 185,034. qwen3.8:27b reviewing for itself had no plans sent back, at
+300,907 for 32,000 and 404,116 for 16,000 with the request shown. A local reviewer's tokens count at full
+price here, since local compute has no per-token rate.
+
+**Smaller notes.**
+
+- The judge's grades held: a second grading agreed on all 166 Opus answers it regraded.
+- One Opus probe was declined by the provider's safety classifier (`reviewed-small` at 16,000, probe p09,
+  `reasoning_extraction`), the same probe declined once in notebook 32.
+- Not measured: the time a review adds to the turn that triggers it. A review is two or three extra model
+  calls, and with Opus as the reviewer each reads a listing of the whole conversation.
+- Because review replies are cached only when they succeed, a rerun re-asks the calls that failed, so a
+  row with failed reviews can differ slightly between runs (Opus `reviewed-small` at 16,000 went from 2
+  fallbacks to 0 between two runs; its accuracy above was replayed in the run that had 2).
