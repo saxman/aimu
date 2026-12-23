@@ -32,7 +32,7 @@ The `"thinking"` key is **not** part of the OpenAI message schema. It is deliber
 - The Anthropic and HuggingFace adapters rebuild each request payload from `role` / `content` / `tool_calls`, so the extra key never survives the conversion.
 - OpenAI-compat (OpenAI, Gemini, local servers) and Ollama forward message dicts closer to verbatim, so those two request paths call `strip_inert_keys()` (`aimu.models._internal.message_meta`) first, removing every key in `INERT_MESSAGE_KEYS` (`"thinking"`, `"provenance"`, `"timestamp"`).
 
-So the key is inert with respect to the model. It exists for humans and persistence. This keeps `self.messages` usable as plain data while still carrying the reasoning for tooling. (Design principle #2 — "plain data" — is preserved in spirit: the reasoning travels as an additive, ignorable annotation, never as a new message class, and never changes what the provider sees.)
+So the key is inert with respect to the model. It exists for humans and persistence. This keeps `self.messages` usable as plain data while still carrying the reasoning for tooling. (Design principle #2, "plain data", is preserved in spirit: the reasoning travels as an additive, ignorable annotation, never as a new message class, and never changes what the provider sees.)
 
 ## The `"provenance"` key: distinguishing framework-injected turns
 
@@ -44,7 +44,7 @@ AIMU tags them with a `"provenance"` key (`aimu.PROVENANCE_KEY`), whose value is
 
 On a multi-turn conversation, the reasoning from earlier assistant turns is **not** sent back to the model. This is intentional and matches the model authors' explicit guidance:
 
-- **Qwen3** (AIMU's primary local thinking family): *"No Thinking Content in History: In multi-turn conversations, the historical model output should only include the final output part and does not need to include the thinking content."* This is enforced **inside the Qwen3 Jinja chat template itself** — even if AIMU left `<think>` in the message `content`, the template would strip it for all but the live turn.
+- **Qwen3** (AIMU's primary local thinking family): *"No Thinking Content in History: In multi-turn conversations, the historical model output should only include the final output part and does not need to include the thinking content."* This is enforced **inside the Qwen3 Jinja chat template itself**. Even if AIMU left `<think>` in the message `content`, the template would strip it for all but the live turn.
 - **Gemma** documents the same: strip generated thoughts from previous turns before passing history back.
 - The original **DeepSeek-R1** convention is identical.
 
@@ -90,20 +90,20 @@ See [Control thinking effort](../how-to/control-thinking.md) for a runnable walk
 
 For **plain multi-turn chat**, this matches what litellm and similar frameworks do for the same models: prior-turn reasoning is not resent.
 
-There is one nuance, and it is specifically about **tool calling**. Some *API* reasoning models — Anthropic with extended thinking, newer DeepSeek, Moonshot Kimi K2 — *require* the reasoning block to be preserved on the assistant message **between a tool call and the tool result**, or the API returns a 400. litellm carries `reasoning_content` / `thinking_blocks` through for those providers for exactly this reason.
+There is one nuance, and it is specifically about **tool calling**. Some *API* reasoning models (Anthropic with extended thinking, newer DeepSeek, Moonshot Kimi K2) *require* the reasoning block to be preserved on the assistant message **between a tool call and the tool result**, or the API returns a 400. litellm carries `reasoning_content` / `thinking_blocks` through for those providers for exactly this reason.
 
 That requirement does **not** apply to the local models AIMU ships:
 
 - It is an API-side constraint (a remote 400). Local HuggingFace / llama-cpp inference re-renders from a chat template that, for Qwen3 and DeepSeek-R1, strips prior reasoning by design.
-- AIMU's local thinking catalog is the Qwen3 family and DeepSeek-R1 distillations — both follow the "strip from history" convention.
+- AIMU's local thinking catalog is the Qwen3 family and DeepSeek-R1 distillations; both follow the "strip from history" convention.
 - The preserve-during-tool-use requirement for Anthropic is handled inside `AnthropicClient`'s native-thinking path, not the local `<think>`-tag path.
 
 ## Summary
 
 | Question | Answer |
 | --- | --- |
-| Is reasoning stored in `messages`? | Yes — under a `"thinking"` key, uniformly across providers; omitted when there is none. |
-| Is that key sent to the model? | No — chat templates and request adapters ignore it. |
+| Is reasoning stored in `messages`? | Yes, under a `"thinking"` key, uniformly across providers; omitted when there is none. |
+| Is that key sent to the model? | No. Chat templates and request adapters ignore it. |
 | Is prior-turn reasoning re-fed on the next turn? | No. |
 | Is that correct? | Yes, it matches Qwen3 / Gemma / DeepSeek-R1 guidance and the chat templates' own behavior. For Qwen 3.8, whose card defaults the other way (`preserve_thinking=True`), it is a deliberate deviation instead; see the note above. |
 | Where do I read the latest reasoning? | `client.last_thinking`. |

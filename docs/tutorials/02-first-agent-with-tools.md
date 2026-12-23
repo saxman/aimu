@@ -120,7 +120,7 @@ This is OpenAI's message format; there's no proprietary wrapper.
 
 ## 5. Stream the agent
 
-Pass `stream=True` to watch the loop live — each `StreamChunk` carries the agent name, the loop
+Pass `stream=True` to watch the loop live: each `StreamChunk` carries the agent name, the loop
 iteration, and `TOOL_CALLING` chunks as tools fire:
 
 ```python

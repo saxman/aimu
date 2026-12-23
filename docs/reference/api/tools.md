@@ -50,7 +50,7 @@ The `aimu.tools.builtin` module ships ready-made `@tool` functions grouped by do
 | `builtin.ALL_TOOLS` | All of the above **except** `execute_python` and `run_command` (isolation, not containment; opt in via `builtin.compute`) |
 
 `execute_python` runs code in a fresh subprocess (its own hard timeout, crash isolation,
-and no access to this process's environment variables -- but it does not confine the
+and no access to this process's environment variables, but it does not confine the
 filesystem or the network; see its docstring). `execute_python_in_process` is the
 explicit opt-in for trusted code where subprocess startup cost matters; it is not
 included in `builtin.compute` or `builtin.ALL_TOOLS`.
@@ -116,7 +116,7 @@ variable reaches the child beyond its default allowlist.
 
 `builtin.fs` carries writes as well as reads, so handing over a group should be a
 conscious choice. `select` narrows one, and `builtin.unscoped` names the tools that can reach any target
-the running account can — the group to deny when an agent should stay inside its own work.
+the running account can: the group to deny when an agent should stay inside its own work.
 There is no `SAFE_TOOLS` complement, deliberately: safety is a property of a deployment rather
 than of a tool, and a list named for it would promise what it cannot deliver.
 

@@ -91,7 +91,7 @@ client.chat(
 
 This stays a separate, Anthropic-specific parameter outside `thinking=`, since no other
 provider has an equivalent numeric knob to translate it to. On every other Anthropic
-model it is dropped with a warning naming `thinking=` as the replacement -- those models have no
+model it is dropped with a warning naming `thinking=` as the replacement, since those models have no
 budget parameter at all.
 
 ## Anthropic: effort on the adaptive models
@@ -139,7 +139,7 @@ explicit `{"type": "disabled"}` there instead. Two exceptions:
   effort with `thinking="low"` instead.
 
 The adaptive models also reject `temperature`, `top_p`, and `top_k` outright, thinking or not, so
-those keys are dropped from every request to them -- including the `temperature` the Anthropic
+those keys are dropped from every request to them, including the `temperature` the Anthropic
 client's own defaults supply.
 
 ## On an agent
@@ -189,7 +189,7 @@ spawn = make_subagent_tool(
 
 The key is read with `.get()`, so an explicit `False` survives. Note the asymmetry with
 `"model"`: an omitted `"model"` falls back to the model the factory was built with, while an
-omitted `"thinking"` leaves the spawned agent at `None` — the factory has no thinking tier to fall
+omitted `"thinking"` leaves the spawned agent at `None`: the factory has no thinking tier to fall
 back to. A caller wanting one default across every spec should write it into each one.
 
 A spec may also carry `"generate_kwargs"`, a dict assigned to the spawned client's

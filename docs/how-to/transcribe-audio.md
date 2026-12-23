@@ -20,10 +20,10 @@ text = client.transcribe("./clip.wav")
 
 Each `audio` argument accepts the same forms as `audio=` on `chat()`:
 
-- **File path** as `str` or `pathlib.Path` -- read from disk
-- **Raw `bytes`** -- WAV format assumed
-- **`https://` URL** -- fetched eagerly
-- **`data:audio/...;base64,...` URL** -- passed through
+- **File path** as `str` or `pathlib.Path`: read from disk
+- **Raw `bytes`**: WAV format assumed
+- **`https://` URL**: fetched eagerly
+- **`data:audio/...;base64,...` URL**: passed through
 
 Supported format strings: `wav`, `mp3`, `ogg`, `flac`, `m4a`, `webm`.
 
@@ -104,5 +104,5 @@ For a custom client: `make_transcription_tool(client)` returns a bound version.
 
 ## See also
 
-- [Handle audio input](handle-audio-input.md) -- `audio=` on text models for analysis/QA without dedicated transcription
+- [Handle audio input](handle-audio-input.md): `audio=` on text models for analysis/QA without dedicated transcription
 - Notebook [21 - Transcription](https://github.com/saxman/aimu/blob/main/notebooks/21-transcription.qmd)

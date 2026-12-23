@@ -65,7 +65,7 @@ Three properties worth knowing:
 
 A reason is *not* a security boundary: it constrains the arguments the model chose, so what a tool
 does *after* dispatch is the tool's own business. Gate on what you can check here, and keep the
-tool's own limits in the tool — AIMU's own submit tools do exactly that, refusing to follow a
+tool's own limits in the tool. AIMU's own submit tools do exactly that, refusing to follow a
 [cross-host redirect](browse-and-submit-forms.md#redirects-stop-at-the-host-boundary) precisely
 because no dispatch-time policy could see one.
 
@@ -100,7 +100,7 @@ one: a path that slips past normalization then fails the check.
 
 ## Use it
 
-Approval is part of the agent's tool-loop, so it lives on the `Agent` — a constructor field and a
+Approval is part of the agent's tool-loop, so it lives on the `Agent`: a constructor field and a
 per-run override, mirroring `deps=`. (Tools are only ever executed by an agent, so there is no
 bare-client approval path.)
 
@@ -133,7 +133,7 @@ agent = aio.Agent(aio.client("ollama:qwen3:8b"), tools=[my_tool], tool_approval=
 ```
 
 A sync agent requires a sync policy; handing it a coroutine raises a clear error pointing at the
-`aimu.aio` surface. An async policy may return `Denied(reason)` too — the awaited result is the
+`aimu.aio` surface. An async policy may return `Denied(reason)` too; the awaited result is the
 verdict, so it works the same as on the sync surface.
 
 ## Worked example

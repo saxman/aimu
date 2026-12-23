@@ -44,7 +44,7 @@ so moving a working client default to another provider never breaks the call.
 
 | Provider | Per request? | Where it comes from |
 |---|---|---|
-| `ollama` | **yes** — `num_ctx` | the request, or `OLLAMA_CONTEXT_LENGTH` on the server |
+| `ollama` | **yes** (`num_ctx`) | the request, or `OLLAMA_CONTEXT_LENGTH` on the server |
 | `llamacpp` | no | `LlamaCppClient(..., n_ctx=N)`, at load time |
 | `ollama-openai` | no | `OLLAMA_CONTEXT_LENGTH` on the server |
 | `llamaserver`, `vllm`, `sglang` | no | server launch (`--ctx-size`, `--max-model-len`) |

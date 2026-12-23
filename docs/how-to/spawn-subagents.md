@@ -2,11 +2,11 @@
 
 `make_subagent_tool` gives an agent a `spawn_subagent` tool: at runtime the LLM decides to delegate an independent subtask to a **fresh sub-agent with its own isolated context**, and can spawn several to run **in parallel**. This is AIMU's answer to the dynamic sub-agent pattern (as in Claude Code's `Task` tool).
 
-It is the *dynamic complement* to [`OrchestratorAgent`](build-orchestrator.md): an orchestrator dispatches to a **fixed roster** of workers you wire up in Python; `spawn_subagent` hands the LLM one tool and lets it decide **how many** sub-agents to spawn and with what tasks. Both reduce to `subagent.run(task)` under the hood — the difference is who decides the roster.
+It is the *dynamic complement* to [`OrchestratorAgent`](build-orchestrator.md): an orchestrator dispatches to a **fixed roster** of workers you wire up in Python; `spawn_subagent` hands the LLM one tool and lets it decide **how many** sub-agents to spawn and with what tasks. Both reduce to `subagent.run(task)` under the hood; the difference is who decides the roster.
 
 ## Generic sub-agents
 
-Pass a model (enum, `"provider:model_id"` string, or a client to clone from). Each spawn builds a fresh `ModelClient` — its own message history, so concurrent spawns share no state.
+Pass a model (enum, `"provider:model_id"` string, or a client to clone from). Each spawn builds a fresh `ModelClient` with its own message history, so concurrent spawns share no state.
 
 ```python
 import aimu
@@ -24,7 +24,7 @@ agent = Agent(
 print(agent.run("Compare GDP growth of France, Japan, and Brazil since 2019."))
 ```
 
-The tool the model sees is `spawn_subagent(task: str) -> str`. Give each sub-agent a complete, self-contained task — it has no view of the parent conversation.
+The tool the model sees is `spawn_subagent(task: str) -> str`. Give each sub-agent a complete, self-contained task. It has no view of the parent conversation.
 
 ## Typed sub-agents (a registry of specialists)
 
@@ -89,7 +89,7 @@ Parallelism is free and rides the existing `concurrent_tool_calls` machinery: gi
 
 Caveats:
 
-- Concurrent spawns overlap only for **cloud** models (each sub-agent makes independent network requests). A single **local** model serializes on the GIL/CUDA, and concurrent in-process client construction touches the shared weight cache — warm it once or spawn serially for HuggingFace/LlamaCpp.
+- Concurrent spawns overlap only for **cloud** models (each sub-agent makes independent network requests). A single **local** model serializes on the GIL/CUDA, and concurrent in-process client construction touches the shared weight cache; warm it once or spawn serially for HuggingFace/LlamaCpp.
 - Provider rate limits are the practical ceiling (same as `Parallel` / `ResearchReportAgent`).
 - A `deps` object shared across concurrent spawns must be thread-safe/async-safe.
 
@@ -130,7 +130,7 @@ The tool learns how the worker ended from the worker's own `RunFinished` (`ended
 
 ## Bound recursion with `max_depth`
 
-`max_depth` (default `1`) counts the caller's agent as level 1, so by default spawned sub-agents get **no** spawn tool of their own — a safe anti-fan-out default. Raise it to let sub-agents spawn their own:
+`max_depth` (default `1`) counts the caller's agent as level 1, so by default spawned sub-agents get **no** spawn tool of their own, a safe anti-fan-out default. Raise it to let sub-agents spawn their own:
 
 ```python
 spawn = make_subagent_tool(model, max_depth=2)   # sub-agents may spawn one more level, no deeper
@@ -152,7 +152,7 @@ spawn = make_subagent_tool(model, timeout=600)
 
 ## Gate a sub-agent's tools
 
-`tool_approval` forwards an approval gate to every spawned sub-agent (and, with `max_depth > 1`, to the sub-agents they spawn). It is the same hook `Agent` accepts — a callable `(name, arguments) -> bool | Denied` (may be a coroutine) run before each tool call; returning `False` skips the call and feeds the model a refusal, and returning `Denied(reason)` does the same while telling the model why (useful here, since a sub-agent refused without a reason will often just try again). Use it so a delegated sub-agent does not run a sensitive tool unattended:
+`tool_approval` forwards an approval gate to every spawned sub-agent (and, with `max_depth > 1`, to the sub-agents they spawn). It is the same hook `Agent` accepts: a callable `(name, arguments) -> bool | Denied` (may be a coroutine) run before each tool call; returning `False` skips the call and feeds the model a refusal, and returning `Denied(reason)` does the same while telling the model why (useful here, since a sub-agent refused without a reason will often just try again). Use it so a delegated sub-agent does not run a sensitive tool unattended:
 
 ```python
 from aimu.tools.builtin import make_subagent_tool, web, compute
@@ -212,8 +212,8 @@ Every event of a child run carries its own `run_id` and a `parent_run_id` naming
 
 ## When to use this vs `OrchestratorAgent`
 
-- **`OrchestratorAgent`** — you know the specialist roster up front and want named, hand-wired workers (possibly workflows or remote agents). See [Build an orchestrator](build-orchestrator.md).
-- **`make_subagent_tool`** — the model should decide the fan-out at runtime: how many sub-agents, what each one does. Typed mode still lets you constrain *which kinds* of specialist it may spawn.
+- **`OrchestratorAgent`**: you know the specialist roster up front and want named, hand-wired workers (possibly workflows or remote agents). See [Build an orchestrator](build-orchestrator.md).
+- **`make_subagent_tool`**: the model should decide the fan-out at runtime: how many sub-agents, what each one does. Typed mode still lets you constrain *which kinds* of specialist it may spawn.
 
 Streaming a spawned sub-agent's tokens through the parent stream is intentionally **not** supported: it would disable the concurrent-dispatch path and interleave concurrent sub-agents' output. `spawn_subagent` returns the sub-agent's final answer; use `observer=` (async only, see above) to watch a spawn's progress without that interleaving.
 

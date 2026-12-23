@@ -27,7 +27,7 @@ client = aimu.client("vllm:Qwen/Qwen3-8B@http://gpu-box:8000/v1")
 client = aimu.client("ollama:qwen3.5:9b@http://gpu-box:11434")
 ```
 
-This is the string-form equivalent of a constructor kwarg (see [Pass provider-specific kwargs](#pass-provider-specific-kwargs)); use whichever fits how the model is configured. Each provider takes its own SDK's spelling — `base_url=` for the OpenAI-compatible providers, `host=` for the native `ollama` one:
+This is the string-form equivalent of a constructor kwarg (see [Pass provider-specific kwargs](#pass-provider-specific-kwargs)); use whichever fits how the model is configured. Each provider takes its own SDK's spelling: `base_url=` for the OpenAI-compatible providers, `host=` for the native `ollama` one:
 
 ```python
 client = aimu.client("vllm:Qwen/Qwen3-8B", base_url="http://gpu-box:8000/v1")
@@ -50,7 +50,7 @@ Constructing a client does not download the model. `pull=True` on the client, or
 
 ### Local discovery stays env-driven
 
-`host=` and `base_url=` configure *one client*. They are invisible to the local-availability probes behind [`aimu.available_text_models()`](../reference/provider-matrix.md), the omitted-`model` default, and ambiguous bare-name resolution — those run before any client exists, so they read `OLLAMA_HOST` (else `127.0.0.1:11434`) for Ollama and each OpenAI-compatible provider's *default* `base_url` for the local servers. Export `OLLAMA_HOST` when you want discovery to see a remote server too:
+`host=` and `base_url=` configure *one client*. They are invisible to the local-availability probes behind [`aimu.available_text_models()`](../reference/provider-matrix.md), the omitted-`model` default, and ambiguous bare-name resolution. Those run before any client exists, so they read `OLLAMA_HOST` (else `127.0.0.1:11434`) for Ollama and each OpenAI-compatible provider's *default* `base_url` for the local servers. Export `OLLAMA_HOST` when you want discovery to see a remote server too:
 
 ```bash
 export OLLAMA_HOST=http://gpu-box:11434
@@ -75,7 +75,7 @@ Notes:
 - `@<endpoint>` is accepted by the local providers (`ollama`, `llamaserver`, `lmstudio`, `vllm`, `hf-openai`, `sglang`, `ollama-openai`, `omlx`) and the generic `openai-compat` prefix. Passing it to a cloud or in-process provider raises `ValueError`.
 - **Ad-hoc ids are narrower than endpoints.** The native `ollama` provider accepts an endpoint but stays catalog-only: its ids are registry tags whose capabilities AIMU knows, so `ollama:some-unknown-tag` raises. The ad-hoc form is for providers whose ids are user-chosen (a GGUF filename, an oMLX directory name, an LM Studio loaded-model key).
 - The generic `openai-compat` prefix always requires `@<base_url>` (it has no default) and always takes an ad-hoc id.
-- Flags apply only to ad-hoc ids, and an omitted flag defaults to `False`, so declare `;tools` (etc.) for the capabilities your model actually has. Passing flags with a catalog id raises `ValueError` — the catalog already declares its capabilities.
+- Flags apply only to ad-hoc ids, and an omitted flag defaults to `False`, so declare `;tools` (etc.) for the capabilities your model actually has. Passing flags with a catalog id raises `ValueError`, since the catalog already declares its capabilities.
 - No authentication is added; the endpoint is assumed unauthenticated (`api_key` is unset).
 
 ## Use an enum member
@@ -187,7 +187,7 @@ models are hosted on the HuggingFace Hub but only mlx-lm/mlx-vlm can execute the
 MLX only through servers.
 
 oMLX ids are **`--model-dir` subdirectory names**, so the catalog can only ever be a convention.
-For any other layout, declare the model ad hoc — flags default to `False`, so spell them out:
+For any other layout, declare the model ad hoc; flags default to `False`, so spell them out:
 
 ```python
 aimu.client("omlx:my-own-conversion-4bit;tools,thinking,vision")

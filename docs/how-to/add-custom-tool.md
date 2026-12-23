@@ -122,7 +122,7 @@ agent.run("quick lookup", tools=[search])          # only search, this run
 agent.run("answer from memory", tools=[])          # no tools, this run
 ```
 
-`tools=None` (default) uses the agent's configured tools. Any other value (including `[]` to disable tools) replaces them for that run only and is restored afterward (MCP tools, being callables in the list via `as_tools()`, are included in the swap). The override applies to every turn of the agentic loop. `chat(..., tools=[...])` takes the same keyword at the client level, but a single `chat()` only *advertises* those tools for one model turn — it parses and stores any tool call and leaves execution to an `Agent`.
+`tools=None` (default) uses the agent's configured tools. Any other value (including `[]` to disable tools) replaces them for that run only and is restored afterward (MCP tools, being callables in the list via `as_tools()`, are included in the swap). The override applies to every turn of the agentic loop. `chat(..., tools=[...])` takes the same keyword at the client level, but a single `chat()` only *advertises* those tools for one model turn; it parses and stores any tool call and leaves execution to an `Agent`.
 
 ## Share state across tool calls (`ToolContext`)
 

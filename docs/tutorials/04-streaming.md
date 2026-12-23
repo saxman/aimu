@@ -1,6 +1,6 @@
 # Streaming
 
-In ~10 minutes you'll learn the full streaming API — one `StreamChunk` type that flows through plain
+In ~10 minutes you'll learn the full streaming API: one `StreamChunk` type that flows through plain
 chats, agents, and workflows alike.
 
 If you've done the first three tutorials you've seen `stream=True` in passing; this is the one place
@@ -78,7 +78,7 @@ for chunk in client.chat("Reason about this...", stream=True, include=["thinking
 
 ## 4. Stream through an agent
 
-The same chunk type flows through an `Agent` — now the `agent` and `iteration` fields carry context,
+The same chunk type flows through an `Agent`. Now the `agent` and `iteration` fields carry context,
 and you'll see `TOOL_CALLING` chunks as the loop dispatches tools:
 
 ```python
@@ -132,7 +132,7 @@ Same field, contextually meaningful: agent loop index for an `Agent`, step index
 You now know the whole streaming surface: `stream=True`, the `StreamChunk` fields and helpers, the
 `include=` filter, and how the same chunks flow through agents and workflows.
 
-- **[Vision & audio input](05-vision-and-audio.md)**: the last tutorial — send images and audio to a
+- **[Vision & audio input](05-vision-and-audio.md)**: the last tutorial. Send images and audio to a
   model.
 - **[How-to: stream output](../how-to/stream-output.md)**: task-focused streaming recipes.
 - **[Explanation: StreamChunk model](../explanation/streamchunk-model.md)**: why there's one chunk

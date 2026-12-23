@@ -4,8 +4,8 @@ The `builtin.web` tools include `get_web_content` (Markdown) and `web_search`, b
 agent needs to see a page's **raw markup**, discover its **forms**, and **submit** them (a site
 search, a login, a data entry). Two additions cover this:
 
-- `get_webpage_html(url)` — a stateless tool returning the page's raw HTML.
-- `make_web_tools()` — a factory returning `find_forms`, `submit_form`, and `submit_json`, which
+- `get_webpage_html(url)`: a stateless tool returning the page's raw HTML.
+- `make_web_tools()`: a factory returning `find_forms`, `submit_form`, and `submit_json`, which
   share a `requests.Session` so cookies (and thus logins and CSRF tokens) persist across calls.
 
 !!! note "Server-rendered HTML only"
@@ -44,7 +44,7 @@ agent.run("On https://httpbin.org/forms/post, submit the form with custname='Ada
 ```
 
 - **`find_forms(url)`** fetches the page and lists each form's index, submission URL (resolved to an
-  absolute URL), HTTP method, and fields — including `type=hidden` fields, so **CSRF tokens surface**
+  absolute URL), HTTP method, and fields, including `type=hidden` fields, so **CSRF tokens surface**
   for the agent to echo back.
 - **`submit_form(url, method="POST", data=None)`** submits `data` to a URL. `method="POST"` sends it
   as a form body; `method="GET"` sends it as query parameters. It returns the response status, the
@@ -66,7 +66,7 @@ argument at dispatch. The body goes out JSON-encoded with the matching `Content-
 agent.run("Create an item named 'widget' with tags ['a','b'] at https://api.example.com/items.")
 ```
 
-`method` accepts `"POST"` (default), `"PUT"`, and `"PATCH"` — the verbs that carry a body. `GET` is
+`method` accepts `"POST"` (default), `"PUT"`, and `"PATCH"`: the verbs that carry a body. `GET` is
 `submit_form`'s job, and `DELETE` is deliberately absent. Anything else is refused before a request
 goes out, with a message the model can act on.
 
@@ -114,7 +114,7 @@ there. Submit to that URL directly if you intend to.
 The reason is specific: a 307 or 308 replays the request **method and body**, so following one
 off-host would re-send your whole payload to a host the model never named and no approval policy
 ever inspected. (`requests` does strip `Authorization` across hosts, so the credential is not the
-leak — the payload is.) Refusing the hop puts the new host back in front of the approval gate,
+leak; the payload is.) Refusing the hop puts the new host back in front of the approval gate,
 because reaching it now takes a fresh tool call that the policy sees.
 
 Same-host redirects are followed, which is what keeps the login flow above working in one call, with
@@ -139,7 +139,7 @@ precedence over the session's own). Pass `user_agent=None` to send none and leav
 ## Confirm before submitting
 
 `submit_form` and `submit_json` perform writes, to any URL the model names. To require confirmation
-before one runs, gate it with the [tool-approval hook](gate-tool-calls.md) — the policy sees the tool
+before one runs, gate it with the [tool-approval hook](gate-tool-calls.md). The policy sees the tool
 name and the model's arguments, so you can approve reads and prompt on submits:
 
 ```python

@@ -1,6 +1,6 @@
 # Manage context
 
-A conversation is `self.messages` — a plain `list[dict]`, OpenAI format — and it only grows.
+A conversation is `self.messages` (a plain `list[dict]`, OpenAI format), and it only grows.
 Left alone, a long-running agent eventually produces a request that no longer fits the model's
 context window. `aimu.context` holds the tools for that: `count_tokens`, the estimate every budget
 is measured in, and `aimu.context.compaction`, which bundles the strategies (mask, trim, summarize)
@@ -23,9 +23,9 @@ the oldest message dropped is usually the task itself), see
 ## Count tokens
 
 `count_tokens` estimates a message list's size. The default counter is `len(text) // 4` over each
-message JSON-serialized (AIMU's own inert bookkeeping keys — `timestamp`, `thinking`,
-`provenance` — stripped first, since a provider never sees those but the structural overhead of
-`role`/`tool_calls`/JSON punctuation does ride along in the real request):
+message JSON-serialized, after stripping AIMU's own inert bookkeeping keys (`timestamp`, `thinking`,
+and `provenance`). A provider never sees those, but the structural overhead of
+`role`/`tool_calls`/JSON punctuation does ride along in the real request:
 
 ```python
 import aimu
@@ -47,7 +47,7 @@ aimu.count_tokens(messages, counter=lambda text: len(enc.encode(text)))  # enc: 
 ## Trim to a budget
 
 `compaction.trim_messages` drops the oldest messages until the conversation fits `max_tokens` (per
-`count_tokens`), and returns a new list — the input is never mutated. Dropping leaves no trace, so
+`count_tokens`), and returns a new list; the input is never mutated. Dropping leaves no trace, so
 as a compaction it is the backstop behind masking (next section):
 
 ```python
@@ -89,7 +89,7 @@ the last 2 messages, which is likely mid-turn; pass more if you want whole excha
 `tool` message from the `assistant` message carrying the `tool_calls` it's answering. Every
 provider rejects that shape, and it's exactly what a naive `messages[-n:]` slice produces.
 `trim_messages` treats an `assistant`-with-`tool_calls` message and every `tool` message
-answering it as one indivisible unit — dropped together, kept together, never split. On a real
+answering it as one indivisible unit: dropped together, kept together, never split. On a real
 two-turn tool-using conversation:
 
 ```python
@@ -306,12 +306,12 @@ sent; a callable that counts with a real tokenizer or a word count will disagree
 
 **If the compaction callable raises, the run raises.** A compaction that can't be trusted to run
 should stop the turn, not be silently skipped while the caller believes their context is being
-managed — the same "failures are apparent" rule as everywhere else in AIMU.
+managed. This is the same "failures are apparent" rule as everywhere else in AIMU.
 
 ## When it's already too late: `ContextOverflowError`
 
 Compaction is preventive. `ContextOverflowError` (`from aimu.models import ContextOverflowError`)
-is what a request that *already* doesn't fit raises — the input-side counterpart of
+is what a request that *already* doesn't fit raises, the input-side counterpart of
 `TruncatedTurnError` (`aimu.agents`), which reports an *output* that ran out of room instead.
 
 Coverage differs by backend, because the failure itself looks different per backend:
@@ -324,7 +324,7 @@ Coverage differs by backend, because the failure itself looks different per back
 | `hf`, `llamacpp` | in-process pre-flight token count against the model's own known window, before the call is even attempted |
 
 A local OpenAI-compat server that doesn't set `context_length_exceeded` on its 400 isn't caught
-here — its own error propagates unchanged, so the failure still surfaces. On a
+here; its own error propagates unchanged, so the failure still surfaces. On a
 provider where `__cause__` exists (every networked backend), the original SDK exception is
 chained; the in-process pre-flight path has no such error to chain and `__cause__` is `None` by
 design.
@@ -351,9 +351,9 @@ larger one.
 
 - [Context management](../explanation/context-management.md): the *why*, including what each
   strategy costs the model and why compacting at the budget compacts every turn.
-- [Observe a run](observe-a-run.md) — `ContextCompacted` and every other event `compaction=` and
+- [Observe a run](observe-a-run.md): `ContextCompacted` and every other event `compaction=` and
   the rest of a run can emit.
-- [Set the context length](set-context-length.md) — the other side of the same problem: making the
+- [Set the context length](set-context-length.md): the other side of the same problem: making the
   window itself bigger.
-- [Cancel a run](cancel-a-run.md) — resuming from partial state, the async-only sibling concern to
+- [Cancel a run](cancel-a-run.md): resuming from partial state, the async-only sibling concern to
   compacting state that's already there.

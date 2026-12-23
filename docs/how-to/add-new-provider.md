@@ -15,7 +15,7 @@ There are two paths depending on the backend's API.
 
 ### Path A: OpenAI-compatible endpoint (easiest)
 
-If the backend speaks the OpenAI REST API, you don't reimplement chat/streaming/tools. Subclass `OpenAICompatClient` and supply a `base_url` + a `Model` enum. For a *local inference server*, add it alongside the others in [`providers/openai_compat.py`](https://github.com/saxman/aimu/blob/main/aimu/models/providers/openai_compat.py). A local-server catalog is a **local-runtime catalog** (see [Add a new model](add-new-model.md#local-runtime-catalogs)): each member is a `Wire(id)` that resolves against the shared `MODEL_FACTS` table, not a standalone `ModelSpec` -- the same weights are already catalogued under `OllamaModel`/`HuggingFaceModel`/the other `*OpenAIModel` catalogs, so your new server's members should share those facts:
+If the backend speaks the OpenAI REST API, you don't reimplement chat/streaming/tools. Subclass `OpenAICompatClient` and supply a `base_url` + a `Model` enum. For a *local inference server*, add it alongside the others in [`providers/openai_compat.py`](https://github.com/saxman/aimu/blob/main/aimu/models/providers/openai_compat.py). A local-server catalog is a **local-runtime catalog** (see [Add a new model](add-new-model.md#local-runtime-catalogs)): each member is a `Wire(id)` that resolves against the shared `MODEL_FACTS` table, not a standalone `ModelSpec`. The same weights are already catalogued under `OllamaModel`/`HuggingFaceModel`/the other `*OpenAIModel` catalogs, so your new server's members should share those facts:
 
 ```python
 # aimu/models/providers/openai_compat.py
@@ -40,7 +40,7 @@ class MyServerOpenAIClient(OpenAICompatClient):
 
 `tests/test_model_catalog_consistency.py::test_every_local_runtime_member_has_a_wire` fails the suite if a member here is left as a bare `ModelSpec`, so the rule is enforced.
 
-A *cloud* provider with its own identity and ≥2 modalities gets a subpackage instead. See how `OpenAIClient` lives in `providers/openai/text.py` and subclasses `OpenAICompatClient` via `from ..openai_compat import OpenAICompatClient`. A cloud provider's catalog stays a plain `ModelSpec` per member (see [Add a new model](add-new-model.md#basic-case)) -- add its enum name to `CLOUD_CATALOG_NAMES` in `tests/test_model_catalog_consistency.py` when you do.
+A *cloud* provider with its own identity and ≥2 modalities gets a subpackage instead. See how `OpenAIClient` lives in `providers/openai/text.py` and subclasses `OpenAICompatClient` via `from ..openai_compat import OpenAICompatClient`. A cloud provider's catalog stays a plain `ModelSpec` per member (see [Add a new model](add-new-model.md#basic-case)); add its enum name to `CLOUD_CATALOG_NAMES` in `tests/test_model_catalog_consistency.py` when you do.
 
 ### Path B: native SDK
 
@@ -79,9 +79,9 @@ class MyProviderClient(BaseModelClient):
     def _chat(self, user_message, generate_kwargs=None, use_tools=True, stream=False, images=None): ...
 ```
 
-The example above (a new, single-provider model named `BIG`) uses a bare `ModelSpec`, which is correct only if `MyProviderClient` is the *only* place these weights are served -- register the enum's name in `CLOUD_CATALOG_NAMES` (`tests/test_model_catalog_consistency.py`) once you add it. If your new provider serves weights that already exist in another catalog (Ollama, HuggingFace, ...), it is a **local-runtime catalog** and its members should be `Wire(id)` against the shared `MODEL_FACTS` table instead -- see [Add a new model](add-new-model.md#local-runtime-catalogs).
+The example above (a new, single-provider model named `BIG`) uses a bare `ModelSpec`, which is correct only if `MyProviderClient` is the *only* place these weights are served. Register the enum's name in `CLOUD_CATALOG_NAMES` (`tests/test_model_catalog_consistency.py`) once you add it. If your new provider serves weights that already exist in another catalog (Ollama, HuggingFace, ...), it is a **local-runtime catalog** and its members should be `Wire(id)` against the shared `MODEL_FACTS` table instead. See [Add a new model](add-new-model.md#local-runtime-catalogs).
 
-`chat()` / `generate()` (and the `include=` stream filter) are concrete on the base; you only implement `_chat` / `_generate`. Use `self._chat_setup(...)` to build the request; when the model returns tool calls, call `self._record_tool_calls(tool_calls, content)` to parse and store them on the assistant message. `_chat` only *records* tool calls — it never executes them. Tool execution and the call-model → run-tools → repeat loop belong to the agent's tool-loop engine (`aimu.agents._tool_loop`). See [`providers/anthropic.py`](https://github.com/saxman/aimu/blob/main/aimu/models/providers/anthropic.py) for a full native example (including the OpenAI↔Anthropic format adapters).
+`chat()` / `generate()` (and the `include=` stream filter) are concrete on the base; you only implement `_chat` / `_generate`. Use `self._chat_setup(...)` to build the request; when the model returns tool calls, call `self._record_tool_calls(tool_calls, content)` to parse and store them on the assistant message. `_chat` only *records* tool calls; it never executes them. Tool execution and the call-model → run-tools → repeat loop belong to the agent's tool-loop engine (`aimu.agents._tool_loop`). See [`providers/anthropic.py`](https://github.com/saxman/aimu/blob/main/aimu/models/providers/anthropic.py) for a full native example (including the OpenAI↔Anthropic format adapters).
 
 !!! warning "`_rewrite_generate_kwargs` must consume the reserved thinking key"
     The generation kwargs are resolved on the base: `_resolve_generate_kwargs()` layers the four
@@ -122,9 +122,9 @@ The example above (a new, single-provider model named `BIG`) uses a bare `ModelS
     and still pop it at the request-building site.
 
 !!! warning "Declare a verdict for all eight portable generation kwargs"
-    AIMU accepts eight generation parameters under one portable name each --
+    AIMU accepts eight generation parameters under one portable name each:
     `temperature`, `top_p`, `top_k`, `min_p`, `presence_penalty`, `repetition_penalty`,
-    `max_tokens`, and [`context_length`](set-context-length.md) -- and your backend either accepts
+    `max_tokens`, and [`context_length`](set-context-length.md). Your backend either accepts
     one under its own spelling or cannot honour it at all. Say which, per key, in
     `GENERATE_KWARG_SUPPORT`. The base applies the table between the tier merge and your rewrite
     hook, so a provider cannot forget the drop and put an unknown parameter on the wire.

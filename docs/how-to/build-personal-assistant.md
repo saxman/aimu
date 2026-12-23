@@ -196,7 +196,7 @@ write_skill(
 !!! danger "Scripts run with full access (no sandbox)"
     Skill scripts execute as real subprocesses with your user privileges, exactly like OpenClaw and
     Hermes Agent. There is no sandbox. Only run an assistant that can author/run scripts with a model
-    and inputs you trust. AIMU ships no containment boundary for untrusted code -- `builtin.execute_python`
+    and inputs you trust. AIMU ships no containment boundary for untrusted code. `builtin.execute_python`
     and `builtin.run_command` are not one either; both stop accidents, not attempts, from code or
     commands you've already chosen to run. For
     untrusted input, gate the authoring/execution tools with a [`tool_approval`](gate-tool-calls.md)

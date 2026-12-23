@@ -66,7 +66,7 @@ print(client.chat("What did I just tell you?"))
 
 `client.chat()` accumulates history in `client.messages`. The system message is set at construction time and locks once the first chat is sent. Call `client.reset()` if you need to start over.
 
-For UIs and progress visibility, every call takes `stream=True` to yield tokens as they arrive — that gets its own [Streaming tutorial](04-streaming.md).
+For UIs and progress visibility, every call takes `stream=True` to yield tokens as they arrive; that gets its own [Streaming tutorial](04-streaming.md).
 
 ## 4. Swap providers
 

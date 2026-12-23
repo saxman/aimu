@@ -70,13 +70,13 @@ agent.run("answer from memory", tools=[])  # no tools, this run
 
 `tools=None` (the default) uses the agent's configured tools, unchanged behaviour. Any other value, *including `[]`* to disable tools, replaces them for the duration of that run and is restored afterward. Since MCP tools are just callables in the same list (via `as_tools()`), the override covers them too. The override applies to every model turn in the agentic loop (the initial turn and all continuations), then the agent's configured tools are back in place.
 
-`chat()` also takes the same `tools=` keyword, but at the client level it only *advertises* those tools for a single model turn: the model may return a tool call, which `chat()` parses and stores on the assistant message — it does **not** execute it. Executing tools and running the call-model → run-tools → repeat loop is the agent's job (see [Dispatch](#dispatch)). So to actually run tools, use an `Agent` (or `agent.as_model_client()`), not a bare `client.chat(..., tools=[...])`.
+`chat()` also takes the same `tools=` keyword, but at the client level it only *advertises* those tools for a single model turn: the model may return a tool call, which `chat()` parses and stores on the assistant message. It does **not** execute it. Executing tools and running the call-model → run-tools → repeat loop is the agent's job (see [Dispatch](#dispatch)). So to actually run tools, use an `Agent` (or `agent.as_model_client()`), not a bare `client.chat(..., tools=[...])`.
 
 Mechanically the per-turn `tools=` is a scoped swap on the client that covers request-spec building. Like `self.messages`, it isn't safe across *concurrent* `chat()` calls on a shared client, which matches the existing single-conversation contract.
 
 ## Dispatch
 
-Executing tools is the job of the agent's tool-loop engine (`aimu.agents._tool_loop._ToolLoop`, and the async `aimu.aio._tool_loop._AsyncToolLoop`), which the agent composes per run — not the model client. When a model turn returns a tool call, the engine resolves the name against one lookup table built from the agent's tool list, `{fn.__name__: fn for fn in tools}`:
+Executing tools is the job of the agent's tool-loop engine (`aimu.agents._tool_loop._ToolLoop`, and the async `aimu.aio._tool_loop._AsyncToolLoop`), which the agent composes per run. It is not the model client's job. When a model turn returns a tool call, the engine resolves the name against one lookup table built from the agent's tool list, `{fn.__name__: fn for fn in tools}`:
 
 1. **Match → validate arguments, then invoke the callable in-process.** For a `@tool` function that's a direct call; for an `as_tools()` wrapper it's a cross-process `call_tool()` behind the same calling convention.
 2. **No match → a "tool not found" message is appended.** The model sees this and can decide what to do.
@@ -104,10 +104,10 @@ There is no second copy. If you add a new built-in tool, it appears on both rout
 | The tool is small (no DB, no heavy state) | **`@tool`** |
 | The tool is in another language or ships as a binary | **`MCPClient`** |
 | Many agents share the tool catalogue | **`MCPClient`** to a shared server |
-| You want process isolation (not sandboxing -- see below) | **`MCPClient`** |
+| You want process isolation (not sandboxing; see below) | **`MCPClient`** |
 | Conflicting dependencies (e.g. your tool needs PyTorch but your agent shouldn't) | **`MCPClient`** to an isolated subprocess |
 
-**Process isolation is not sandboxing.** An MCP server is a separate OS process, but it still runs as the same user with the same filesystem and network access as everything else -- it is not a security boundary. If you need to run untrusted code safely, containerize the server (or the code it runs) yourself; `MCPClient` alone does not provide that.
+**Process isolation is not sandboxing.** An MCP server is a separate OS process, but it still runs as the same user with the same filesystem and network access as everything else. It is not a security boundary. If you need to run untrusted code safely, containerize the server (or the code it runs) yourself; `MCPClient` alone does not provide that.
 
 If you can't decide, start with `@tool`. Switching to `MCPClient` later is a small change: lift the function to a separate file, run it as an MCP server, and swap `tools=[fn]` for `tools=mcp.as_tools()`.
 

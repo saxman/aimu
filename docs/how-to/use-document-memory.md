@@ -138,7 +138,7 @@ A full read grants permission to replace; a truncated read takes it back; creati
 document needs no read at all; and a document changed out-of-band after the read no longer
 matches, so the permission lapses. The tracking is per `make_document_tools(...)` call and
 in-process, so two agents over one store each answer for what they have read. A programmatic
-caller is unaffected -- `store.write()` has no such guard, because the caller holds the
+caller is unaffected: `store.write()` has no such guard, because the caller holds the
 document and the tools exist to keep a *model* from discarding text it has never seen.
 
 `save_document` also refuses to replace a file that is in the folder but cannot be read (not UTF-8,
@@ -152,7 +152,7 @@ a path with nothing there, which `store.read` cannot, since it raises `KeyError`
 DOCUMENT_STORE_PATH=./doc_store python -m aimu.memory.document_mcp
 ```
 
-Registers `memory_list`, `memory_search`, `memory_read`, `memory_write`, `memory_edit`, `memory_delete` — AIMU's own names and parameters. They are **not** wire-compatible with Anthropic's memory tool (whose commands are `view` / `create` / `str_replace` / `insert` / `delete` / `rename`) or with its Managed Agents memory stores (id-addressed, and reached inside a session as a mounted filesystem). Unlike the in-process tools above, these raise rather than returning a message on a miss.
+Registers `memory_list`, `memory_search`, `memory_read`, `memory_write`, `memory_edit`, `memory_delete`. These are AIMU's own names and parameters. They are **not** wire-compatible with Anthropic's memory tool (whose commands are `view` / `create` / `str_replace` / `insert` / `delete` / `rename`) or with its Managed Agents memory stores (id-addressed, and reached inside a session as a mounted filesystem). Unlike the in-process tools above, these raise rather than returning a message on a miss.
 
 ## When to pick this vs semantic memory
 
