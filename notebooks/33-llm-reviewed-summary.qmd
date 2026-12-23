@@ -419,9 +419,9 @@ for r in live.records():
 
 **This is an interim write-up: the Opus half is complete, the qwen half is not.** The replay finished all
 448 Opus answers. It stopped at 321 of 384 qwen answers when the machine serving qwen went offline, and the
-rest will be added when it returns. The decision rule needs both models, so it has not been applied, and the
-live check in section E was not run: at about $9 an Opus run it was over this study's budget. Everything
-below is replay, which in notebook 32 overstated how well a 16,000 budget did live.
+rest will be added when it returns. The decision rule needs both models, so it has not been applied. The live check
+in section E was run for Opus only, for the two reviewers at 32,000, three conversations each; it is
+reported after the replay table.
 
 Opus, with reviewer tokens priced at the reviewer's own rate (Haiku 5.5 at 1/40 of Opus 5.5):
 
@@ -442,11 +442,32 @@ itself scored 100% at both budgets, never had a plan sent back, and at 32,000 co
 `mask+trim-steps` both warm (267,386 against 285,816) and cold (605,080 against 702,906), counting its own
 review calls at the full Opus price.
 
-**A Haiku reviewer at 32,000 is cheaper still.** It scored 100% (98% when it also saw the request) for
+**In replay, a Haiku reviewer at 32,000 is cheaper still.** It scored 100% (98% when it also saw the request) for
 223,893 weighted tokens, less than sending everything with the cache warm, and 25% less than
 `mask+trim-steps` with it cold. The saving comes from how far below the budget a plan goes: the reviewer
 is asked to leave room, so a request of about 31,000 estimated tokens went out at about 7,700, and one
 plan lasts many turns. Fewer plans mean fewer rewrites of the cached prefix.
+
+**Live, both reviewers held their accuracy, but neither saved money.** Each answered all 54 probes
+across three live conversations, as `none` and `mask+trim-steps` at 32,000 did in notebook 32. What the
+conversations cost, priced from the usage Anthropic reported (Opus 5.5 at $4 input, $5 cache write, $0.20
+cache read and $20 output per million tokens; Haiku 5.5 at 1/40 of that), with the reviewer's calls included:
+
+| variant, Opus | per conversation, live | with the cache cold at each user turn | reviewer calls | fallbacks |
+|---|---|---|---|---|
+| `none` | $1.83 | $6.51 | | |
+| `mask+trim-steps` 32,000 | $3.03 | $5.49 | | |
+| `reviewed-same` 32,000 | $3.42 | $5.88 | 4, 6, 8 | 0, 0, 0 |
+| `reviewed-small` 32,000 | $4.68 | $6.57 | 65, 9, 30 | 9, 1, 3 |
+
+The live turns followed each other within the cache's 5 minutes, so the first column is a warm cache. The
+cold column adds, for the first request of each user turn, what writing its cached part again would have
+cost. Probes are not included. With a warm cache, sending everything is cheapest, as in notebook 32; with a
+cold one, `mask+trim-steps` is, with Opus reviewing for itself next. Neither reviewer reproduced its replay
+advantage. Opus as reviewer stayed stable (no plan sent back, at most 8 calls a conversation). Haiku did not:
+one conversation asked it 65 times, sent back 22 plans and fell back to trimming 9 times, and each fallback
+rewrites the cached prefix, so that conversation cost $7.57 against $2.51 and $3.44 for the other two. One
+recorded conversation, which is all replay sees, cannot show that spread.
 
 **At 16,000 the Haiku reviewer lost what the user said**, the same failure as `trim` in notebook 32: 75% on
 stated details and 50% on corrected ones without the request, 88% and 75% with it. Its plans were also
