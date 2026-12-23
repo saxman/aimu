@@ -3137,10 +3137,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-deliberate-tradeoffs" class="md-nav__link">
+  <a href="#the-tradeoffs" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The deliberate tradeoffs
+        The tradeoffs
       
     </span>
   </a>
@@ -3439,10 +3439,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-deliberate-tradeoffs" class="md-nav__link">
+  <a href="#the-tradeoffs" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The deliberate tradeoffs
+        The tradeoffs
       
     </span>
   </a>
@@ -3536,7 +3536,7 @@
 <p>Changing a chat's persona mid-conversation is the motivating use case: the model is re-conditioned on the new prompt for every subsequent turn while the full conversation history is preserved.</p>
 <h2 id="messages-is-the-source-of-truth"><code>messages</code> is the source of truth<a class="headerlink" href="#messages-is-the-source-of-truth" title="Permanent link">&para;</a></h2>
 <p>The active system prompt the model sees at request time is the system entry <strong>inside <code>messages</code></strong>, not <code>self._system_message</code>. <code>_system_message</code> is only a seed, consulted once (when <code>messages</code> is empty) to populate that entry on the first chat. This holds across every provider: the OpenAI-compatible and Ollama clients send the message list as-is, and the Anthropic client scans the list for the <code>role == "system"</code> entry and lifts it into its top-level <code>system=</code> param. So rewriting that one entry (which is what the setter does) is the correct, provider-portable way to change the active prompt. See <a href="https://github.com/saxman/aimu/blob/main/aimu/models/_internal/chat_state.py"><code>aimu/models/_internal/chat_state.py</code></a>.</p>
-<h2 id="the-deliberate-tradeoffs">The deliberate tradeoffs<a class="headerlink" href="#the-deliberate-tradeoffs" title="Permanent link">&para;</a></h2>
+<h2 id="the-tradeoffs">The tradeoffs<a class="headerlink" href="#the-tradeoffs" title="Permanent link">&para;</a></h2>
 <p>Allowing mid-conversation mutation has consequences that AIMU accepts:</p>
 <ul>
 <li><strong>The transcript becomes counterfactual.</strong> Prior assistant turns were generated under the <em>old</em> prompt but now sit beneath the new system entry. For a persona swap this is the intended, seamless behaviour; if you need an accurate record of where the switch happened, append a redirecting user turn instead, or <code>reset()</code> to start fresh.</li>

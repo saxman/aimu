@@ -3382,10 +3382,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-aimu-deliberately-doesnt-do" class="md-nav__link">
+  <a href="#what-aimu-doesnt-do-and-why" class="md-nav__link">
     <span class="md-ellipsis">
       
-        What AIMU deliberately doesn't do
+        What AIMU doesn't do, and why
       
     </span>
   </a>
@@ -3627,10 +3627,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-aimu-deliberately-doesnt-do" class="md-nav__link">
+  <a href="#what-aimu-doesnt-do-and-why" class="md-nav__link">
     <span class="md-ellipsis">
       
-        What AIMU deliberately doesn't do
+        What AIMU doesn't do, and why
       
     </span>
   </a>
@@ -3745,7 +3745,7 @@
 <h2 id="where-to-turn-it-on">Where to turn it on<a class="headerlink" href="#where-to-turn-it-on" title="Permanent link">&para;</a></h2>
 <p>Because a compaction never rewrites the history, the question is no longer whose conversation it is safe to rewrite. It is only whose requests need it. An agent whose conversation stays small needs none. A long-running worker reading many sources is the case it was built for, which is why <code>make_subagent_tool</code> accepts <code>compaction=</code> (at the factory level, or per type through <code>build_agent</code>; see <a href="../../how-to/spawn-subagents/#build-each-worker-yourself">Spawn sub-agents</a>). A long user-facing conversation can use one too, since compacting what the model is sent hides nothing from the person reading it. Either way, <code>compaction.chain(compaction.mask(n), compaction.trim(n))</code> is the shape to start from: masking keeps the record, the trim bounds what masking cannot, and the agent carries <code>get_message</code> to read back what a note names. (A trimmed message leaves no note, so the model has nothing to ask for; that is why the trim goes last.)</p>
 <p>AIMU does not make this choice for you. <code>compaction=</code> defaults to <code>None</code> on every agent, so an agent that does not opt in sends its whole history on every request.</p>
-<h2 id="what-aimu-deliberately-doesnt-do">What AIMU deliberately doesn't do<a class="headerlink" href="#what-aimu-deliberately-doesnt-do" title="Permanent link">&para;</a></h2>
+<h2 id="what-aimu-doesnt-do-and-why">What AIMU doesn't do, and why<a class="headerlink" href="#what-aimu-doesnt-do-and-why" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>No hidden context policy.</strong> A compaction does run inside the request path, and that would make the most consequential edit to what the model sees the hardest one to observe if it were invisible. It is not: it is a function you wrote and passed, what it left out is announced when that changes, and the request it produced is on <code>client.last_request</code>. AIMU adds the timing (every request of the run, including the forced wrap-up), the announcement, and the <code>get_message</code> tool that a note points the model to, and nothing else.</li>
 <li><strong>No default compaction.</strong> Automatically choosing what a model forgets would change its behavior in ways that show up only as "the model got worse".</li>
