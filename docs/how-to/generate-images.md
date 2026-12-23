@@ -253,7 +253,7 @@ agent = Agent(text_client, tools=[fast_tool])
 
 ### Refining a generated image: `reference_image`
 
-The tool takes an optional `reference_image`, so an agent can iterate on its own output: generate an image, then call the tool again with the path it returned and a prompt describing the change ("make the sky stormier"). The call becomes image-to-image, exactly as `client.generate(reference_image=...)` does (see [Image-to-image](#image-to-image)).
+The tool takes an optional `reference_image`, so an agent can iterate on its own output: generate an image, then call the tool again with the path it returned and a prompt describing the change ("make the sky stormier"). The call becomes image-to-image, the same way `client.generate(reference_image=...)` does (see [Image-to-image](#image-to-image)).
 
 ```python
 agent = Agent(text_client, tools=[make_image_tool(image_client("gemini:nano-banana"))])

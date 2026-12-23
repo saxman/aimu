@@ -47,13 +47,13 @@ agent = Agent(client, "Delegate to researcher then writer.", tools=[spawn], conc
 
 An unknown `agent_type` is returned to the model as a tool result, so it can self-correct. Programmer errors (`max_depth < 1`, an empty `agent_types`, a type missing `system_message`, a spec carrying a key outside the six above, a `max_iterations` that is not an int >= 1, a factory `compaction` that is not callable, an `inbox=` that is not an `Inbox`, a `timeout` that is not a positive number, or a `build_agent` that is not callable or comes with arguments it would ignore) raise `ValueError` at `make_subagent_tool(...)` call time.
 
-The spec key set is closed on purpose, because an ignored key reads exactly like an applied one: a misspelled `thinkng` or a hopeful `temperature` would leave the spawned agent at its default with nothing raised anywhere. Note the split in who is expected to recover: a bad *spec key* is the programmer's mistake and raises, while a bad *`agent_type`* is the model's and comes back as a tool result it can retry from.
+The spec key set is closed because an ignored key looks the same as an applied one: a misspelled `thinkng` or a hopeful `temperature` would leave the spawned agent at its default with nothing raised anywhere. Note the split in who is expected to recover: a bad *spec key* is the programmer's mistake and raises, while a bad *`agent_type`* is the model's and comes back as a tool result it can retry from.
 
 ## Build each worker yourself
 
-When a worker needs something a spec has no key for (a different gate or inbox per type, tool groups, an `Agent` subclass such as `SkillAgent`), pass `build_agent`, a `(agent_type, client) -> Agent` called once per spawn. AIMU still builds the client, from the spec's `model` and `generate_kwargs`, and still runs the returned agent exactly as it runs its own worker (run ids, round-cap note, overflow handling). The full contract, including which other arguments must stay at their defaults, is in the [`make_subagent_tool` docstring](../reference/api/tools.md). Three things in it fail silently:
+When a worker needs something a spec has no key for (a different gate or inbox per type, tool groups, an `Agent` subclass such as `SkillAgent`), pass `build_agent`, a `(agent_type, client) -> Agent` called once per spawn. AIMU still builds the client, from the spec's `model` and `generate_kwargs`, and still runs the returned agent the same way it runs its own worker (run ids, round-cap note, overflow handling). The full contract, including which other arguments must stay at their defaults, is in the [`make_subagent_tool` docstring](../reference/api/tools.md). These parts of it fail silently:
 
-- **Return a new agent on every call.** A builder that caches one `Agent` per type hands two concurrent spawns of that type the same client and the same history, which is exactly the sharing a spawn exists to avoid.
+- **Return a new agent on every call.** A builder that caches one `Agent` per type hands two concurrent spawns of that type the same client and the same history, which is the sharing a spawn exists to avoid.
 - **The agent's `name` is the run's identity.** It becomes the run id (`new_run_id(agent.name)`), the observer's `spawn_id`, and the label the inbox reader opens under. AIMU names its own workers `subagent-<agent_type>`, and the examples here do the same so a host sees the same ids either way.
 - **Which sink the run reports to.** The factory's `events=` wins when set; otherwise the run reports to a sink you set on the built agent (`Agent(events=...)`).
 
@@ -95,9 +95,9 @@ Caveats:
 
 ## When a sub-agent runs out of context
 
-A sub-agent starts from the task string alone, so what fills its window is the output of the tools *it* called. Two things follow.
+A sub-agent starts from the task string alone, so what fills its window is the output of the tools *it* called.
 
-**Give a long-running worker a compaction** and every request a spawned agent sends is compacted, exactly as [`Agent(compaction=...)`](manage-context.md) does: the worker's own history stays whole, and only what each of its requests carries is compacted. The parent's requests are never touched; this reaches the child's only.
+**Give a long-running worker a compaction** and every request a spawned agent sends is compacted, the same way [`Agent(compaction=...)`](manage-context.md) does: the worker's own history stays whole, and only what each of its requests carries is compacted. The parent's requests are never touched; this reaches the child's only.
 
 ```python
 from aimu.context import compaction

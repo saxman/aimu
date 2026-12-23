@@ -67,7 +67,7 @@ The `include=[...]` parameter on `chat()` and `generate()` is the only filtering
 
 `INBOX` opens an injected round too, so the cheap move would have been a third `kind` on `CONTINUING` and no new phase. The reason it is a phase of its own is that `CONTINUING`'s `kind` names *a prompt the loop composed for itself*, and an inbox message is the opposite: the user's own words, arriving mid-run through a different channel. Folding the two together would make every consumer render a transcript in which the loop appears to have said what the user said, which is a worse failure than the one `CONTINUING` was added to fix (a run visibly changing direction for no visible reason).
 
-The same distinction decides two things downstream, which shows it is load-bearing. The delivered message is stored with **no** `provenance` tag, while both `CONTINUING` kinds are tagged, so a stored transcript and a live stream agree on who spoke. And `WebChannel` gives a delivery its own `{"type": "inbox"}` frame rather than a third `reason` on its `loop` frame, for exactly the attribution reason above.
+The same distinction also decides how a delivery is stored and framed, which shows how much depends on it. The delivered message is stored with **no** `provenance` tag, while both `CONTINUING` kinds are tagged, so a stored transcript and a live stream agree on who spoke. And `WebChannel` gives a delivery its own `{"type": "inbox"}` frame rather than a third `reason` on its `loop` frame, for the same attribution reason.
 
 ## Phase semantics
 

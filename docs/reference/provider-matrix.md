@@ -88,8 +88,8 @@ the effective request. Assign a whole dict or mutate it in place; both work, and
 propagate through the `ModelClient` wrapper that `aimu.client()` returns, through
 `agent.as_model_client()`, and down a `FallbackClient`'s chain.
 
-Tier 1 sits *below* the model card on purpose: AIMU's generic `temperature=0.1` must not override
-the tuned value a card specifies. Provider-specific rewrites run *after* the merge and can still
+Tier 1 sits *below* the model card so that AIMU's generic `temperature=0.1` cannot override the
+tuned value a card specifies. Provider-specific rewrites run *after* the merge and can still
 override you where an API demands it (see the notes below).
 
 !!! note "Context length per provider"
@@ -141,7 +141,7 @@ override you where an API demands it (see the notes below).
     wants `repeat_penalty`, so LM Studio plausibly does too. Treat that one as untested, and
     confirm it against the server's reference before relying on it.
 
-    Six entries are worth the detail:
+    These entries need more detail:
 
     - **Ollama's `min_p`.** The `ollama` SDK types `options` as a pydantic `Options` model with no
       `min_p` field, so the value is discarded during request validation whatever the server

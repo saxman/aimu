@@ -23,11 +23,11 @@ Changing a chat's persona mid-conversation is the motivating use case: the model
 
 ## `messages` is the source of truth
 
-The active system prompt the model sees at request time is the system entry **inside `messages`**, not `self._system_message`. `_system_message` is only a seed, consulted once (when `messages` is empty) to populate that entry on the first chat. This holds across every provider: the OpenAI-compatible and Ollama clients send the message list as-is, and the Anthropic client scans the list for the `role == "system"` entry and lifts it into its top-level `system=` param. So rewriting that one entry (which is exactly what the setter does) is the correct, provider-portable way to change the active prompt. See [`aimu/models/_internal/chat_state.py`](https://github.com/saxman/aimu/blob/main/aimu/models/_internal/chat_state.py).
+The active system prompt the model sees at request time is the system entry **inside `messages`**, not `self._system_message`. `_system_message` is only a seed, consulted once (when `messages` is empty) to populate that entry on the first chat. This holds across every provider: the OpenAI-compatible and Ollama clients send the message list as-is, and the Anthropic client scans the list for the `role == "system"` entry and lifts it into its top-level `system=` param. So rewriting that one entry (which is what the setter does) is the correct, provider-portable way to change the active prompt. See [`aimu/models/_internal/chat_state.py`](https://github.com/saxman/aimu/blob/main/aimu/models/_internal/chat_state.py).
 
 ## The deliberate tradeoffs
 
-Allowing mid-conversation mutation has two consequences, both accepted on purpose:
+Allowing mid-conversation mutation has consequences that AIMU accepts:
 
 - **The transcript becomes counterfactual.** Prior assistant turns were generated under the *old* prompt but now sit beneath the new system entry. For a persona swap this is the intended, seamless behaviour; if you need an accurate record of where the switch happened, append a redirecting user turn instead, or `reset()` to start fresh.
 - **No guard against silent cross-agent mutation.** Earlier versions raised `RuntimeError` if you reassigned `system_message` after a conversation started, which incidentally caught the case of one agent mutating a `ModelClient` whose conversation another agent owns. That guard is gone. Don't share a single live-conversation client across agents that each set `system_message`; give each agent its own client (as the prebuilt orchestrator agents do, one `ModelClient(model_client.model)` per worker).

@@ -128,7 +128,7 @@ reasoning you turned off.
 Turning thinking off is where the two styles differ on the wire. On the `ENABLED`-style models
 (Haiku 4.5 alone, now) an absent `thinking` parameter *is* off, so `thinking=False` sends
 nothing. The adaptive models reason by default when the parameter is absent, so AIMU sends an
-explicit `{"type": "disabled"}` there instead. Two exceptions:
+explicit `{"type": "disabled"}` there instead, with these exceptions:
 
 - `CLAUDE_SONNET_5_5` rejects `disabled`. Its lowest setting is `{"type": "between_tools"}`,
   which skips up-front thinking but can still think between tool calls. `thinking=False` sends
@@ -209,7 +209,7 @@ make_subagent_tool(model, agent_types={"r": {"system_message": "R.", "thinkng": 
 #             thinking, tools.
 ```
 
-This matters most for exactly the value this page is about. A misspelled effort key would otherwise
+This matters most for the value this page is about. A misspelled effort key would otherwise
 leave the spawned agent reasoning at its default, silently, while the caller believed it had asked
 for something else: the same failure mode that makes `thinking="xhigh"` raise.
 

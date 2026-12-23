@@ -117,7 +117,7 @@ replacement. Four tiers apply, lowest precedence first, identically on every pro
 | 3 | `client.default_generate_kwargs` | the user, for every call on that client instance |
 | 4 | `chat(generate_kwargs={...})` | the user, for one call |
 
-Tier 1 sits *under* your profile deliberately, so the library's own `temperature=0.1` cannot
+Tier 1 sits *under* your profile so the library's own `temperature=0.1` cannot
 quietly beat a card's tuned value. Tiers 3 and 4 sit over it because they are explicit
 instructions from the caller. The chain is applied by `_resolve_generate_kwargs()` (shared via `_GenerateKwargsMixin`, backed
 by `merge_generate_kwargs()` in `aimu/models/_internal/generate_kwargs.py`),
@@ -193,7 +193,7 @@ class HuggingFaceModel(Model):
     )
 ```
 
-`tools=True`/`thinking=True` for both still come from their `MODEL_FACTS["QWEN_3_8B"]` / `MODEL_FACTS["QWEN_3_5_9B"]` entries, exactly as in any other local-runtime catalog; `Wire` here sits inside a 2- or 3-tuple alongside the extras.
+`tools=True`/`thinking=True` for both still come from their `MODEL_FACTS["QWEN_3_8B"]` / `MODEL_FACTS["QWEN_3_5_9B"]` entries, as in any other local-runtime catalog; `Wire` here sits inside a 2- or 3-tuple alongside the extras.
 
 Pick `ToolCallFormat.XML` / `JSON_OBJECT` / `JSON_ARRAY` / `BRACKETED` / `NA` based on how the base model emits tool calls. See existing entries in `aimu/models/providers/hf/text.py` for examples per model family.
 
@@ -286,7 +286,7 @@ Because these specs carry behaviour the runtime depends on (e.g. `pipeline_class
 
 ## Custom models
 
-For a one-off model not worth adding to the catalog, construct the spec yourself and pass the object (not a string) to the client. This is an explicit, deliberate escape hatch where you supply every capability flag:
+For a one-off model not worth adding to the catalog, construct the spec yourself and pass the object (not a string) to the client. This is an explicit escape hatch where you supply every capability flag:
 
 ```python
 from aimu.models import ImageClient

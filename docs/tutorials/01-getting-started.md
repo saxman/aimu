@@ -122,7 +122,7 @@ The agent's loop: send the user's message → if the model called tools, dispatc
 
 ## What's next
 
-You've now used the three load-bearing APIs:
+You've now used the three core APIs:
 
 - `aimu.chat()` for one-shots
 - `aimu.client()` for conversations

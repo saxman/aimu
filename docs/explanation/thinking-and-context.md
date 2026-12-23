@@ -26,7 +26,7 @@ This applies to **tool-calling turns** too: when a thinking model reasons and th
 
 ## The `"thinking"` key is metadata, not model input
 
-The `"thinking"` key is **not** part of the OpenAI message schema. It is deliberately a side-channel:
+The `"thinking"` key is **not** part of the OpenAI message schema. It is a side-channel:
 
 - Local chat templates (`tokenizer.apply_chat_template`) read `role`, `content`, and `tool_calls`. They never reference a `"thinking"` key, so it is ignored when the next request is rendered.
 - The Anthropic and HuggingFace adapters rebuild each request payload from `role` / `content` / `tool_calls`, so the extra key never survives the conversion.
@@ -90,11 +90,11 @@ See [Control thinking effort](../how-to/control-thinking.md) for a runnable walk
 
 For **plain multi-turn chat**, this matches what litellm and similar frameworks do for the same models: prior-turn reasoning is not resent.
 
-There is one nuance, and it is specifically about **tool calling**. Some *API* reasoning models (Anthropic with extended thinking, newer DeepSeek, Moonshot Kimi K2) *require* the reasoning block to be preserved on the assistant message **between a tool call and the tool result**, or the API returns a 400. litellm carries `reasoning_content` / `thinking_blocks` through for those providers for exactly this reason.
+There is one nuance, and it is specifically about **tool calling**. Some *API* reasoning models (Anthropic with extended thinking, newer DeepSeek, Moonshot Kimi K2) *require* the reasoning block to be preserved on the assistant message **between a tool call and the tool result**, or the API returns a 400. litellm carries `reasoning_content` / `thinking_blocks` through for those providers for this reason.
 
 That requirement does **not** apply to the local models AIMU ships:
 
-- It is an API-side constraint (a remote 400). Local HuggingFace / llama-cpp inference re-renders from a chat template that, for Qwen3 and DeepSeek-R1, strips prior reasoning by design.
+- It is an API-side constraint (a remote 400). Local HuggingFace / llama-cpp inference re-renders from a chat template that, for Qwen3 and DeepSeek-R1, strips prior reasoning.
 - AIMU's local thinking catalog is the Qwen3 family and DeepSeek-R1 distillations; both follow the "strip from history" convention.
 - The preserve-during-tool-use requirement for Anthropic is handled inside `AnthropicClient`'s native-thinking path, not the local `<think>`-tag path.
 

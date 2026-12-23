@@ -54,7 +54,7 @@ This is the shape to reach for when a rule depends on the **arguments**, beyond 
 Because the gate runs at dispatch, it covers every tool uniformly: built-ins, `@tool` functions, and
 MCP tools alike, including tools that expose no factory to configure.
 
-Three properties worth knowing:
+When you return a `Denied`:
 
 - `Denied` is **falsy**, so it substitutes for `False` anywhere you compose verdicts
   (`return cheap_check() and expensive_check()` behaves).
@@ -65,8 +65,8 @@ Three properties worth knowing:
 
 A reason is *not* a security boundary: it constrains the arguments the model chose, so what a tool
 does *after* dispatch is the tool's own business. Gate on what you can check here, and keep the
-tool's own limits in the tool. AIMU's own submit tools do exactly that, refusing to follow a
-[cross-host redirect](browse-and-submit-forms.md#redirects-stop-at-the-host-boundary) precisely
+tool's own limits in the tool. AIMU's own submit tools do that, refusing to follow a
+[cross-host redirect](browse-and-submit-forms.md#redirects-stop-at-the-host-boundary)
 because no dispatch-time policy could see one.
 
 ### Checking a path

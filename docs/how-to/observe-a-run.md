@@ -110,7 +110,7 @@ The event types, all dataclasses in `aimu.events`: `RunStarted`, `ModelTurnStart
 that raises is caught and logged, and the run it's observing carries on (the same contract
 `emit()` documents).
 
-Two contracts worth knowing before you write one:
+A sink has two contracts:
 
 - **A sink must be thread-safe.** With `concurrent_tool_calls=True` a turn's tool calls are
   dispatched from a `ThreadPoolExecutor` (sync) or an `asyncio.TaskGroup` (async), so
@@ -128,8 +128,8 @@ Two contracts worth knowing before you write one:
 
 ## Why a turn ended, and why a run did
 
-Two fields answer "why did it stop?" at the two levels a run has, and they are deliberately
-separate, because one is the model's answer and the other is the loop's:
+Two fields answer "why did it stop?" at the two levels a run has, and they are
+separate because one is the model's answer and the other is the loop's:
 
 - **`ModelTurnFinished.stop_reason`** is the provider's own word for how one model turn ended
   (`"end_turn"`, `"tool_use"`, `"length"`, `"refusal"`, ...; spellings differ by backend), the

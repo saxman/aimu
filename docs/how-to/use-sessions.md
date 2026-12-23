@@ -33,7 +33,7 @@ until you `save`.
 ## Routing a conversation to its session (the per-turn pattern)
 
 Agents never share a live `messages` list across sessions. Each turn loads that session's history
-into the agent via the existing [`restore()`](using-llms-inside-tools.md) seam, runs, then snapshots
+into the agent via the existing [`restore()`](using-llms-inside-tools.md) method, runs, then snapshots
 back. Serialize a single session's turns with `SessionLocks` while letting different sessions run
 concurrently:
 
@@ -64,7 +64,7 @@ Different users (different keys) hold different locks, so `handle("telegram", "A
     An `aio.Agent` with `system_message` set **resets its client at the start of every `run()`**
     (`_prepare_run`), which would wipe the history you just restored. Pass the system prompt to the
     client (`aio.client(system=...)`) and leave `agent.system_message` unset, so `restore()` survives
-    the run. (This is exactly how the personal-assistant example wires it.)
+    the run. (This is how the personal-assistant example wires it.)
 
 ## Single user
 

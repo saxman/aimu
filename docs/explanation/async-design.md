@@ -57,7 +57,7 @@ The Python floor this decision needed is `>=3.11`, and it was AIMU's floor throu
 
 Both surfaces expose an `MCPClient` class with the same construction signature (`config=` / `server=` / `file=`) and the same method names. Sync `aimu.tools.MCPClient` keeps the `anyio.start_blocking_portal()` machinery and emits **no deprecation warning**. Async `aimu.aio.MCPClient` is a thin parallel (~30 LOC) using FastMCP's `Client` directly. A single `aimu.tools.mcp_format.mcp_tools_to_openai` helper is shared.
 
-**Why:** the sync wrapper exists precisely so sync users can use MCP tools *without* learning asyncio. That's [progressive disclosure](design-principles.md#4-progressive-disclosure) working correctly: deprecating it would make the simple case harder. Symmetric class shape on both surfaces respects [uniform interfaces](design-principles.md#3-composability-through-uniform-interfaces).
+**Why:** the sync wrapper exists so sync users can use MCP tools *without* learning asyncio. That's [progressive disclosure](design-principles.md#4-progressive-disclosure) working correctly: deprecating it would make the simple case harder. Symmetric class shape on both surfaces respects [uniform interfaces](design-principles.md#3-composability-through-uniform-interfaces).
 
 **Rejected alternatives:**
 

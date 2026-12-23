@@ -34,7 +34,7 @@ store.list_paths()
 # ['/handbook.md']
 ```
 
-Two rules govern what counts as a document:
+These rules decide what counts as a document:
 
 - **UTF-8 text and PDFs.** A PDF is converted to Markdown when read (one `## Page N` heading per page), so
   it can be read and searched like any document, but it is read-only: `write` and `edit` on a `.pdf` path

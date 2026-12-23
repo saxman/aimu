@@ -61,7 +61,7 @@ The cost is that a note still costs tokens, twenty or so with its message's stru
 
 ### Trimming forgets that the model acted
 
-`trim_messages` leaves out the oldest messages until the request fits. It never splits an `assistant` message carrying `tool_calls` from the `tool` messages answering it, because every provider rejects a tool result with no call (or a call with no result), and that orphaned shape is exactly what a naive `messages[-n:]` slice produces. The pair goes as one unit.
+`trim_messages` leaves out the oldest messages until the request fits. It never splits an `assistant` message carrying `tool_calls` from the `tool` messages answering it, because every provider rejects a tool result with no call (or a call with no result), and that orphaned shape is what a naive `messages[-n:]` slice produces. The pair goes as one unit.
 
 The consequence: when a tool result is trimmed, the *call* goes with it. The model loses not only what it read but the fact that it read anything. A worker that fetched a page twelve turns ago, and whose requests have since stopped carrying that exchange, has no record of the URL. If the page still looks relevant to the task, fetching it again is the reasonable move from where the model stands. Repeated fetches under trimming are the model behaving correctly on an incomplete record, not a model bug.
 
@@ -83,7 +83,7 @@ That judgment would apply to the task too, so `summarize_messages` takes the sam
 
 ## What a request leaves out is announced
 
-When a request leaves out a message the previous request of the same agent sent, the loop emits a [`ContextCompacted`](../reference/api/events.md) event carrying copies of those messages (`dropped`), and logs a `WARNING` whether or not a sink is attached. The history still has them, but the model is working from less than the conversation holds, which is exactly the kind of silent change [principle 6](design-principles.md) rules out. A request that sends one the previous request left out reports it as `restored`, logged at `INFO`, since nothing was lost. A compaction that raises stops the run rather than being skipped.
+When a request leaves out a message the previous request of the same agent sent, the loop emits a [`ContextCompacted`](../reference/api/events.md) event carrying copies of those messages (`dropped`), and logs a `WARNING` whether or not a sink is attached. The history still has them, but the model is working from less than the conversation holds, which is the kind of silent change [principle 6](design-principles.md) rules out. A request that sends one the previous request left out reports it as `restored`, logged at `INFO`, since nothing was lost. A compaction that raises stops the run rather than being skipped.
 
 Only a change is announced. Once a conversation is over its budget, every request is compacted, and each one leaves out the same old messages the last one did, plus perhaps one more. Announcing every request would put a warning on every turn of every long conversation and teach people to ignore it, so a request that leaves out exactly what the previous one did says nothing, and one that leaves out one more message reports that one. The agent remembers what its last request left out across runs, so a conversation that has been over budget for an hour does not re-announce its first omissions on each new run.
 
@@ -111,7 +111,7 @@ Two cautions hold whatever the wording. Keep notes factual: an instruction stron
 
 `trim_messages` stops as soon as the request fits. Once the history reaches the budget, each new message pushes it over again and the next request leaves out one more group. From then on every request starts at a different message, and that has a cost: **no reuse of a cached prefix.** Many inference servers, local and cloud, reuse their computation for the start of a request they have already seen. Trimming changes the request right after the system message, so on every request the server reprocesses everything after that point. On Anthropic with `cache_prompt=True`, which caches the conversation as well as the system prompt and tools, trimming forfeits the conversation's share of the cache the same way; only the system prompt and tools stay cached.
 
-The remedy is to move the cut rarely: leave out more than the budget strictly requires, in whole steps, so the request starts at the same message for many turns before the cut moves again. Because a compaction is a function of the history, "rarely" has to be computed from the history (a compaction remembers nothing between requests), and rounding the amount left out up to a whole step does exactly that:
+The remedy is to move the cut rarely: leave out more than the budget strictly requires, in whole steps, so the request starts at the same message for many turns before the cut moves again. Because a compaction is a function of the history, "rarely" has to be computed from the history (a compaction remembers nothing between requests), and rounding the amount left out up to a whole step does that:
 
 ```python
 def trim_in_steps(messages, window=32768):

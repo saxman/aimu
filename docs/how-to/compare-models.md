@@ -98,12 +98,12 @@ client.last_usage
 ```
 
 Streaming populates it too, but only once the stream is fully consumed; reading it mid-stream gives
-`None`. AIMU deliberately reports tokens only: a price table would be stale within weeks, and the
-token counts are the part that doesn't change.
+`None`. AIMU reports tokens only: a price table would be stale within weeks, and the token counts
+are the part that doesn't change.
 
 ## 4. What did each one actually do?
 
-An answer string hides the interesting part. Two ways to see the work.
+An answer string hides the interesting part. You can see the work as it happens or afterwards.
 
 **Watch it happen.** A streamed run is labelled by phase, so reasoning, tool calls, and output
 stay separable:

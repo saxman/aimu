@@ -23,7 +23,7 @@ print(remote.run("Summarise the news"))  # round-trips to the remote agent
 remote.close()                            # tear down the connection (or let it be GC'd)
 ```
 
-Because `RemoteAgent` *is a* `Runner`, the remote agent composes exactly like a local one, with no A2A-specific wiring:
+Because `RemoteAgent` *is a* `Runner`, the remote agent composes the same way a local one does, with no A2A-specific wiring:
 
 ```python
 from aimu.agents import Agent, Chain, OrchestratorAgent

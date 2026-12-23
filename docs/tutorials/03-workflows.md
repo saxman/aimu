@@ -1,6 +1,6 @@
 # Workflows
 
-In ~15 minutes you'll build the three load-bearing code-controlled patterns: **Chain**, **Router**, and **Parallel**. Each has a one-line `.from_client(client, ...)` factory.
+In ~15 minutes you'll build the three core code-controlled patterns: **Chain**, **Router**, and **Parallel**. Each has a one-line `.from_client(client, ...)` factory.
 
 If you've done [First agent with tools](02-first-agent-with-tools.md), you've already used the *autonomous* path, where the LLM decides what tools to call. Workflows are the opposite: the LLM is invoked at points *you* control. You pick which is right for a given problem.
 

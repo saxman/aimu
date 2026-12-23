@@ -6,7 +6,7 @@ The short version: AIMU exists to help you explore what generative AI models and
 
 Read these when you want to know *why* the API looks the way it does.
 
-- **[Architecture](architecture.md)**: the load-bearing shape: `BaseModelClient`, `Agent`, `Runner`, how providers dispatch.
+- **[Architecture](architecture.md)**: the core structure: `BaseModelClient`, `Agent`, `Runner`, how providers dispatch.
 - **[Design principles](design-principles.md)**: why AIMU exists, the six principles that follow from it, and what each one therefore rules out (the line that separates AIMU from LangChain / LangGraph / Strands / PydanticAI). Start here.
 - **[Agents vs workflows](agents-vs-workflows.md)**: Anthropic's taxonomy and when to pick which.
 - **[StreamChunk model](streamchunk-model.md)**: why one chunk type instead of three.

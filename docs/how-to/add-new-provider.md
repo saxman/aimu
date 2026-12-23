@@ -156,7 +156,7 @@ The example above (a new, single-provider model named `BIG`) uses a bare `ModelS
     on every key: dropped, no warning, so a per-call `None` cancels a client default.
 
     A family declares the table once and its members inherit it, overriding single keys where they
-    differ (the OpenAI-compatible servers do exactly this).
+    differ (the OpenAI-compatible servers do this).
     `tests/test_generate_kwargs_merge.py::test_every_client_declares_a_verdict_for_every_portable_key`
     fails if you leave any of the eight undeclared, because an undeclared key is forwarded unchanged.
 

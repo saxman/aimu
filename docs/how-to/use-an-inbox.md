@@ -261,7 +261,7 @@ The drain returns `list[str]`, and an `INBOX` chunk carries `{"text": str}`. No 
 no selector, no group, no roster, no receipt. Who a message came from, who may send one, and whether
 delivery is acknowledged are your application's model, and a protocol carrying envelopes would make
 every host inherit one host's addressing scheme. The agent name is the one thing that crosses, and
-it is thin on purpose: AIMU attaches no meaning to the string beyond handing it back.
+it is thin: AIMU attaches no meaning to the string beyond handing it back.
 
 If you need routing richer than a name, put it on your side of `reader(agent)`, where you already
 have the whole language of your own application available.

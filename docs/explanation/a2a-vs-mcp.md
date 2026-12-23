@@ -37,7 +37,7 @@ A2A lives behind the `a2a` extra (`pip install 'aimu[a2a]'`) and adapts entirely
 
 ## Sync and async, mirroring the MCP split
 
-`aimu.agents.a2a.RemoteAgent` (sync) drives the async `a2a-sdk` client through an anyio blocking portal, the same mechanism `aimu.tools.MCPClient` uses, so synchronous code never has to touch `await`. `aimu.aio.a2a.RemoteAgent` (async) uses the SDK client natively (no portal), exactly as `aimu.aio.MCPClient` uses FastMCP's async `Client` directly. Real incremental streaming (`message/stream` → `StreamChunk`s) is available on the async surface; the sync surface returns the full response as a single `GENERATING` chunk.
+`aimu.agents.a2a.RemoteAgent` (sync) drives the async `a2a-sdk` client through an anyio blocking portal, the same mechanism `aimu.tools.MCPClient` uses, so synchronous code never has to touch `await`. `aimu.aio.a2a.RemoteAgent` (async) uses the SDK client natively (no portal), the same way `aimu.aio.MCPClient` uses FastMCP's async `Client` directly. Real incremental streaming (`message/stream` → `StreamChunk`s) is available on the async surface; the sync surface returns the full response as a single `GENERATING` chunk.
 
 ## Known limitations / notes
 

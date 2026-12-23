@@ -67,7 +67,7 @@ for message in client.messages:
         render_bubble(message)                        # genuine user or assistant turn
 ```
 
-The key is one of `PROVENANCE_CONTINUATION`, `PROVENANCE_FINAL_ANSWER`, or `PROVENANCE_PROACTIVE` (all exported from `aimu` and `aimu.models`). It is inert with respect to the model: it is stripped from every provider request, exactly like the [`thinking` key](../explanation/thinking-and-context.md#the-provenance-key-distinguishing-framework-injected-turns). The Streamlit examples in `examples/web/` use it to mute or hide injected turns when re-rendering history.
+The key is one of `PROVENANCE_CONTINUATION`, `PROVENANCE_FINAL_ANSWER`, or `PROVENANCE_PROACTIVE` (all exported from `aimu` and `aimu.models`). It is inert with respect to the model: it is stripped from every provider request, like the [`thinking` key](../explanation/thinking-and-context.md#the-provenance-key-distinguishing-framework-injected-turns). The Streamlit examples in `examples/web/` use it to mute or hide injected turns when re-rendering history.
 
 ## See also
 

@@ -238,7 +238,7 @@ client = aimu.client("vllm:Qwen/Qwen3-8B", timeout=30, max_retries=5)
 
 These are SDK-native (the `anthropic` and `openai` SDKs implement timeout + retry), so the names and behavior match those SDKs exactly. Unset values fall back to each SDK's defaults.
 
-Two caveats:
+Not every provider takes both:
 
 - **Ollama** (native provider) supports `timeout` but has no request-retry; passing `max_retries` raises `ValueError`. Use the `ollama-openai` provider (which routes through the OpenAI SDK) if you need retries against Ollama.
 - **In-process providers** (`hf:`, `llamacpp:`) run locally with no HTTP request, so they don't accept `timeout` / `max_retries` (passing them raises `TypeError`).

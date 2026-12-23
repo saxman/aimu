@@ -2,7 +2,7 @@
 
 The `builtin.web` tools include `get_web_content` (Markdown) and `web_search`, but sometimes an
 agent needs to see a page's **raw markup**, discover its **forms**, and **submit** them (a site
-search, a login, a data entry). Two additions cover this:
+search, a login, a data entry). For that, AIMU provides:
 
 - `get_webpage_html(url)`: a stateless tool returning the page's raw HTML.
 - `make_web_tools()`: a factory returning `find_forms`, `submit_form`, and `submit_json`, which
@@ -118,7 +118,7 @@ leak; the payload is.) Refusing the hop puts the new host back in front of the a
 because reaching it now takes a fresh tool call that the policy sees.
 
 Same-host redirects are followed, which is what keeps the login flow above working in one call, with
-a 301/302/303 downgrading to a bodyless `GET` exactly as `requests` and browsers do. A chain is
+a 301/302/303 downgrading to a bodyless `GET` as `requests` and browsers do. A chain is
 capped at five hops, and hitting the cap ends the chain with a report. The read tools are
 unaffected: a redirected `GET` carries no body and no credential, so `requests`' own handling stays
 in charge there.

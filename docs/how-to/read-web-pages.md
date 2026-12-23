@@ -57,7 +57,7 @@ Ochre sea stars prey on mussels and can survive several hours out of water.
 Read more with read_page("page-29b5c273cc20", offset=N); search with find_in_page("page-29b5c273cc20", "text").
 ```
 
-Four things to notice:
+In this output:
 
 - **Everything after the header is the page's own text.** Nothing was summarized or reworded, so
   whatever the agent quotes, the page said.
@@ -79,7 +79,7 @@ page instead (6,000 characters by default) and says which of the two happened.
 
 Ranking matches words, so a passage that answers the question in different words can be missed. The
 `fetch_page` description tells the model to look further before concluding a page does not say
-something. It has two ways to do that:
+something. It does that with `read_page` or `find_in_page`:
 
 ```text
 read_page("page-29b5c273cc20", offset=95, max_chars=400)   # the Zones section, from the outline

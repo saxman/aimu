@@ -53,7 +53,7 @@ await agent.run("continue where we left off")
 
 To cancel a turn *while it is running*, the app must keep reading input concurrently with the turn,
 so run each turn as a background `RunHandle`. The
-[personal-assistant example](build-personal-assistant.md) does exactly this: its serve loop starts
+[personal-assistant example](build-personal-assistant.md) does this: its serve loop starts
 each turn as a `RunHandle`, and a `/stop` message cancels the current one (which then reports
 "(stopped)" and persists its partial state, while the daemon keeps serving).
 

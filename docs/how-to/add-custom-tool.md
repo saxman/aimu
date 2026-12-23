@@ -56,7 +56,7 @@ def bad(x):                  # ❌ no hint, no default
 
 ## Argument validation
 
-Before a tool runs, AIMU validates and coerces the arguments the model supplied against your function's type hints. This happens automatically for every `@tool` function, on both the sync and async surfaces. Three things can go wrong, and each is reported back to the model as a tool result (not raised as a Python exception) so the model can correct itself and retry:
+Before a tool runs, AIMU validates and coerces the arguments the model supplied against your function's type hints. This happens automatically for every `@tool` function, on both the sync and async surfaces. Each outcome below is reported back to the model as a tool result (not raised as a Python exception) so the model can correct itself and retry:
 
 - **Coercible mismatch → coerced.** A model that returns `{"count": "5"}` for `count: int` gets `5`; `"true"` for a `bool` becomes `True`. Coercion is lax (Pydantic's `validate_python`), which absorbs the common case of a model stringifying a scalar.
 - **Uncoercible value → rejected.** `{"count": "abc"}` for `count: int` produces `invalid arguments for tool 'f': 'count' input should be a valid integer...`.
@@ -196,7 +196,7 @@ def long_search(query: str):
     return "\n".join(p.title for p in pages)  # this is the canonical tool response
 ```
 
-Three rules cover the contract:
+The contract for streaming tools:
 
 1. **The decorator detects it automatically.** `@aimu.tool` sets `func.__tool_is_streaming__ = True` when the function is a generator (`inspect.isgeneratorfunction`) or async generator (`inspect.isasyncgenfunction`). No opt-in flag.
 2. **Yield any phase that fits.** `GENERATING` for text progress, `IMAGE_GENERATING` for image-gen progress, future custom phases as needed. The agent forwards each chunk untouched (it only adds the `agent` and `iteration` metadata fields).

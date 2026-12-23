@@ -3,7 +3,7 @@
 A personal AI assistant (in the style of [OpenClaw](https://github.com/openclaw/openclaw) or
 [Hermes Agent](https://hermes-agent.nousresearch.com/)) is a long-running process that talks to
 you over a chat channel, acts unprompted (reminders, check-ins), and grows its own skills. AIMU
-ships three async-first primitives for exactly the pieces that go beyond a single LLM call:
+ships three async-first primitives for the pieces that go beyond a single LLM call:
 
 | Need | Primitive |
 |---|---|
@@ -40,7 +40,7 @@ distinct from LLM conversation state; `text` and `images` map straight onto `age
 `send()` accepts either a finished string or an `AsyncIterator[StreamChunk]` to relay a streamed
 reply token-by-token.
 
-The `reply_to` argument is the seam for network adapters: a Telegram/Slack `Channel` uses it to
+The `reply_to` argument is the hook for network adapters: a Telegram/Slack `Channel` uses it to
 route a reply to the right chat. `CLIChannel` is single-user, so it ignores it. A network adapter
 is a drop-in subclass (constructed via a `connect()` classmethod factory, like
 [`aio.MCPClient.connect`](use-mcp-tools.md)); none ships yet, keeping heavy SDKs out of core.
@@ -138,7 +138,7 @@ in a skill as a `{skill}__{stem}` tool that runs the script as a subprocess, wit
 string forwarded to the script's arguments and a 30-second timeout. This lets an assistant **automate a
 procedure as code** and run it as a tool, the self-improving pattern Hermes Agent uses.
 
-Three details of the execution environment shape how a script should be written:
+The execution environment shapes how a script should be written:
 
 - **`.sh` runs via `bash`. `.py` runs on the current Python**, unless it declares
   [PEP 723](https://peps.python.org/pep-0723/) dependencies in a `# /// script` block, in which case it
@@ -194,7 +194,7 @@ write_skill(
 ```
 
 !!! danger "Scripts run with full access (no sandbox)"
-    Skill scripts execute as real subprocesses with your user privileges, exactly like OpenClaw and
+    Skill scripts execute as real subprocesses with your user privileges, as in OpenClaw and
     Hermes Agent. There is no sandbox. Only run an assistant that can author/run scripts with a model
     and inputs you trust. AIMU ships no containment boundary for untrusted code. `builtin.execute_python`
     and `builtin.run_command` are not one either; both stop accidents, not attempts, from code or
@@ -285,14 +285,13 @@ blocks. The flags decide only what reaches the transport; a page is still free
 to collapse or hide a frame it received. Set either to `False` to drop that content upstream of the
 channel entirely.
 
-One phase is deliberately outside that arrangement. A `CONTINUING` chunk (a round the loop itself
+One phase is outside that arrangement. A `CONTINUING` chunk (a round the loop itself
 injected: a nudge after an empty turn, or the forced tools-disabled wrap-up at the round
 cap) always reaches the transport, as a `[continuing: <kind>] <prompt>` line in the terminal and a
 `{"type": "loop", "reason", "text"}` frame in the browser. The flags exist to control volume, and
 this is at most a handful of chunks per run. It is also the one chunk that explains why
-an answer came back thinner than the question deserved, so a run that suppressed it would be exactly
-the run you most want the explanation for. A page that finds the frame too loud can still collapse
-it.
+an answer came back thinner than the question deserved, so a run that suppressed it would be the run
+you most want the explanation for. A page that finds the frame too loud can still collapse it.
 
 ```bash
 pip install aimu[web]
@@ -304,7 +303,7 @@ python examples/personal-assistant/web_assistant.py --model ollama:qwen3:8b --re
 `close`), so the adapter carries no web-framework dependency and any app can reuse it. The Starlette
 *server* and HTML page stay app-side (a web server is app-layer judgment), so the example supplies
 those. An app extends `WebChannel` by subclassing it and adding frame types through the public
-`send_frame` seam, the same `Channel` seam a Telegram or Slack adapter would use.
+`send_frame` hook, the same `Channel` interface a Telegram or Slack adapter would use.
 
 ## See also
 

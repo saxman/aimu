@@ -12,7 +12,7 @@ subdirectory has its own README with run commands and a link to the relevant how
 | [web/](web/) | Streamlit and Gradio chat apps (showcase + full-featured). Needs `pip install aimu[web]`. | `streamlit run examples/web/streamlit_chatbot.py` |
 | [skills/](skills/) | Demo `SKILL.md` skills (`haiku-poet`, `unit-converter`) for `SkillAgent` discovery, exposed as `aimu.paths.skills`. | [08 - Agent Skills](../notebooks/08%20-%20Agent%20Skills.ipynb) |
 
-The text-refinement and image-refinement families are deliberately the **same task in two
+The text-refinement and image-refinement families are the **same task in two
 modalities**. Read them side by side to see that the diff between "who drives the loop"
 (code vs. agent vs. workflow) and "which search strategy" (greedy vs. hill-climbing vs. annealing)
 is independent of whether the artifact is a string or an image.

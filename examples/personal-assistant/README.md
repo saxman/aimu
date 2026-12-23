@@ -6,7 +6,7 @@ A reference single-user personal assistant in the style of
 It shows how the library composes into an always-on assistant without the library itself
 becoming an application.
 
-This is a deliberately **minimal teaching reference**. It wires a small, fixed set of built-in
+This is a **minimal teaching reference**. It wires a small, fixed set of built-in
 tools and leaves configurable surfaces (selectable tool groups, remote MCP servers, persistent
 memory) out of the example to keep it readable. AIMU still ships those capabilities; the how-to
 guides show how to add them: [built-in tools](../../docs/how-to/add-custom-tool.md),
@@ -97,8 +97,8 @@ in your working directory: skills under `skills/` and history in `history.json`.
 
 ## Security
 
-Authored skill scripts run as **real subprocesses with your user privileges, no sandbox**, exactly
-like OpenClaw and Hermes Agent. Running code is what makes a personal assistant useful, but it means a
+Authored skill scripts run as **real subprocesses with your user privileges, no sandbox**, as
+in OpenClaw and Hermes Agent. Running code is what makes a personal assistant useful, but it means a
 prompt-injected or mistaken model can run arbitrary code on your machine. Only run this with a model
 and inputs you trust. The daemon prints a notice to this effect on startup. AIMU has no containment
 story for untrusted code. `builtin.execute_python` isn't one either; it just stops accidents, not a

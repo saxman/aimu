@@ -59,7 +59,7 @@ The model sees one flat list and picks whichever it wants. There's no separate M
 
 ## Configuring tools, and per-run overrides
 
-The agent holds the *configured* set of tools (`Agent(client, tools=[...])`). Sometimes you want a different set for a single run without mutating that config: a quick lookup that should only see `search`, a run where tools should be off entirely. `Agent.run()` takes a `tools=` keyword for exactly this:
+The agent holds the *configured* set of tools (`Agent(client, tools=[...])`). Sometimes you want a different set for a single run without mutating that config: a quick lookup that should only see `search`, a run where tools should be off entirely. `Agent.run()` takes a `tools=` keyword for this:
 
 ```python
 agent = Agent(client, tools=[search, calculate])

@@ -41,7 +41,7 @@ flowchart TB
   TL -->|chat(tools=…), dispatch, repeat| B
 ```
 
-The three most load-bearing ideas (the single-turn client, the tool-loop engine, and the `Runner`
+The three core ideas (the single-turn client, the tool-loop engine, and the `Runner`
 interface) each get a section below.
 
 ## A tool-using turn: three layers
@@ -299,7 +299,7 @@ and streaming tools. Earlier versions had separate `AgentChunk` / `ChainChunk`; 
 A few subsystems are newer than the client/agent core and worth calling out:
 
 - **`aimu.sessions`** generalizes the single-conversation `ConversationManager` to many users/chats
-  in one process, keyed by `channel:sender`. It reuses the `reset()` + `restore()` per-turn seam so
+  in one process, keyed by `channel:sender`. It reuses the per-turn `reset()` + `restore()` cycle so
   agents never share a live `messages` list.
 - **`aimu.rag`** is deliberately *functions*, not a `Retriever`/`Splitter` class tree; the retriever
   interface already exists as `MemoryStore.search()`. RAG is a workflow you compose
@@ -313,7 +313,7 @@ cannot currently share an environment with `[hf]`), and piecewise installs degra
 
 ## See also
 
-- [Design principles](design-principles.md): what AIMU deliberately doesn't do, and why.
+- [Design principles](design-principles.md): what AIMU doesn't do, and why.
 - [Agents vs workflows](agents-vs-workflows.md): the taxonomy and when to pick which.
 - [Tool integration](tool-integration.md): the `@tool` and MCP routes, dispatch, and failure modes.
 - [StreamChunk model](streamchunk-model.md): why one chunk type.

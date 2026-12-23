@@ -6,7 +6,7 @@ AIMU exists to help you explore what generative AI models and systems can do and
 
 Every principle below is in service of that. Each one removes something that would otherwise stand between you and the model: a wrapper type, a hidden control flow, a silent fallback, a guessed capability. What's left is thin enough that when a model surprises you, you can trace the behaviour to the model.
 
-Building applications is how you find out, so AIMU is meant for building them. But when convenience and legibility conflict, legibility wins.
+Building applications is how you find out, so AIMU is meant for building them. But when convenience and transparency conflict, transparency wins.
 
 The six principles are ordered from foundation to consequence: read top to bottom and the API falls out.
 
@@ -14,7 +14,7 @@ The six principles are ordered from foundation to consequence: read top to botto
 
 The library is built from ordinary classes, functions, decorators, dataclasses, and type hints. Every file is readable top-to-bottom. There is no framework metalanguage to learn before you can build something. If a behaviour is hard to find by reading the source, that's a bug.
 
-This is the first thing that makes model behaviour legible: when a run does something unexpected, you can read the whole path from your call to the provider request and see whether the library shaped it. Nothing is dispatched through machinery you can't follow.
+This is the first thing that makes model behaviour visible: when a run does something unexpected, you can read the whole path from your call to the provider request and see whether the library shaped it. Nothing is dispatched through machinery you can't follow.
 
 *How this cashes out:* `@tool` is a decorator that calls `inspect.signature()`. The agent loop is a `for` loop in [agent.py](../reference/api/agents.md#aimu.agents.Agent) you can read in one screen. Workflows are concrete classes (`Chain`, `Router`, `Parallel`, `EvaluatorOptimizer`), not graph nodes. Composition happens by passing objects to constructors.
 
@@ -66,7 +66,7 @@ Each principle excludes certain patterns. **Plain Python** rules out operator-ov
 
 Before proposing a change, ask which principle it serves. A new feature that doesn't extend at least one of the six probably belongs in a wrapper. The small public surface makes external wrappers easy to write.
 
-Then ask the question the principles exist to serve: **does this make a model's real behaviour more legible, or does it hide it?** A change that makes the library more convenient while obscuring what the model actually did works against the reason AIMU exists.
+Then ask the question the principles exist to serve: **does this make a model's real behaviour more visible, or does it hide it?** A change that makes the library more convenient while obscuring what the model actually did works against the reason AIMU exists.
 
 The harder question is which principle a proposed change *violates*. If you can't tell, the principles aren't doing their job; open a discussion.
 

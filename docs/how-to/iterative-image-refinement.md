@@ -27,7 +27,7 @@ python examples/image-refinement/hotdog_img2img.py --initial-strength 0.85 --fin
 
 ## Three ways to run the same loop
 
-The same task is implemented three times on purpose; it's a concrete take on [agents vs workflows](../explanation/agents-vs-workflows.md):
+The same task is implemented three times as a concrete take on [agents vs workflows](../explanation/agents-vs-workflows.md):
 
 - **Code-directed** (`hotdog_loop.py`): you write the `for` loop. Flow is explicit and deterministic, the easiest to read, debug, and bound. Reach for this when the control flow is fixed and you want full visibility. Supports `--strategy greedy` (always accept) and `--strategy climbing` (keep best, revert on regression); the two differ only in their acceptance policy.
 - **Agent-directed** (`hotdog_agent.py`): you hand an [`Agent`](../reference/api/agents.md) three tools (`generate_hotdog_image`, `evaluate_hotness`, `summarize_description`) and let its tool-calling loop decide when to call what. Reach for this when you want the model to own the control flow, or as a stepping stone to more open-ended behaviour.
@@ -168,7 +168,7 @@ This is [prompt chaining](../explanation/agents-vs-workflows.md): step N's outpu
 
 ### Keeping it to one subject
 
-Diffusion models drift toward "more of a good thing." Two levers keep it to a single hotdog:
+Diffusion models drift toward "more of a good thing." These levers keep it to a single hotdog:
 
 - **Positive anchor**: every prompt is prefixed with `"a single hotdog, one sausage in one bun, solo, centered, close-up shot"`. Stating the subject and framing is the reliable lever for count.
 - **Negative prompt**: `"multiple, two, several, pile, platter, ..."` discourages plurality. It deliberately omits the word *hotdog* (a CLIP negative suppresses the *concept*, so "no hotdogs" removes the subject entirely).

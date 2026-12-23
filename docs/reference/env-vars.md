@@ -47,7 +47,7 @@ A cloud provider is never auto-selected and weights are never downloaded, so the
 AIMU_LANGUAGE_MODEL=ollama:qwen3.5:9b
 ```
 
-The value is the **full model string**, so the `@endpoint` and ad-hoc `;flags` forms work here exactly as they do in an explicit `model=` argument:
+The value is the **full model string**, so the `@endpoint` and ad-hoc `;flags` forms work here the same way they do in an explicit `model=` argument:
 
 ```ini
 AIMU_LANGUAGE_MODEL=ollama:qwen3.5:9b@http://gpu-box:11434
