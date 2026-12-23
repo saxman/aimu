@@ -3661,7 +3661,8 @@ cell-by-cell. For interactive execution, pick one:</p>
   <code>python notebooks/convert.py to-qmd &lt;stem&gt;</code> to sync it back (the helper defends against the
   string-source newline mangling noted below).</li>
 <li><strong>VS Code + Quarto extension.</strong> Runs <code>.qmd</code> cells in the Jupyter <em>Interactive Window</em> (a side
-  panel, not inline). A <code>.vscode/settings.json</code> pins the <code>.venv</code> interpreter; rebind
+  panel, not inline). <code>.vscode/settings.json</code> pins the <code>.venv</code> interpreter and
+  <code>.vscode/extensions.json</code> recommends the extensions this needs; rebind
   "Quarto: Run Cell" (<code>Ctrl+Shift+Enter</code>) to <code>Shift+Enter</code> (<code>when: editorLangId == 'quarto'</code>)
   for Jupyter muscle memory.</li>
 <li><strong>JupyterLab via jupytext</strong> (in the <code>[notebooks]</code> extra). Run <code>jupyter lab</code> and open a <code>.qmd</code>
