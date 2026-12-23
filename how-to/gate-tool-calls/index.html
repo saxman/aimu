@@ -3613,7 +3613,7 @@ MCP tools alike, including tools that expose no factory to configure.</p>
 </ul>
 <p>A reason is <em>not</em> a security boundary: it constrains the arguments the model chose, so what a tool
 does <em>after</em> dispatch is the tool's own business. Gate on what you can check here, and keep the
-tool's own limits in the tool — AIMU's own submit tools do exactly that, refusing to follow a
+tool's own limits in the tool. AIMU's own submit tools do exactly that, refusing to follow a
 <a href="../browse-and-submit-forms/#redirects-stop-at-the-host-boundary">cross-host redirect</a> precisely
 because no dispatch-time policy could see one.</p>
 <h3 id="checking-a-path">Checking a path<a class="headerlink" href="#checking-a-path" title="Permanent link">&para;</a></h3>
@@ -3641,7 +3641,7 @@ way the tool reads it, then resolve it, before comparing:</p>
 working directory, which is also what the tool uses. Write the rule as an allowlist like this
 one: a path that slips past normalization then fails the check.</p>
 <h2 id="use-it">Use it<a class="headerlink" href="#use-it" title="Permanent link">&para;</a></h2>
-<p>Approval is part of the agent's tool-loop, so it lives on the <code>Agent</code> — a constructor field and a
+<p>Approval is part of the agent's tool-loop, so it lives on the <code>Agent</code>: a constructor field and a
 per-run override, mirroring <code>deps=</code>. (Tools are only ever executed by an agent, so there is no
 bare-client approval path.)</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">client</span> <span class="o">=</span> <span class="n">aimu</span><span class="o">.</span><span class="n">client</span><span class="p">(</span><span class="s2">"ollama:qwen3:8b"</span><span class="p">)</span>
@@ -3666,7 +3666,7 @@ asking the user over a chat channel:</p>
 </span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="n">agent</span> <span class="o">=</span> <span class="n">aio</span><span class="o">.</span><span class="n">Agent</span><span class="p">(</span><span class="n">aio</span><span class="o">.</span><span class="n">client</span><span class="p">(</span><span class="s2">"ollama:qwen3:8b"</span><span class="p">),</span> <span class="n">tools</span><span class="o">=</span><span class="p">[</span><span class="n">my_tool</span><span class="p">],</span> <span class="n">tool_approval</span><span class="o">=</span><span class="n">confirm</span><span class="p">)</span>
 </span></code></pre></div>
 <p>A sync agent requires a sync policy; handing it a coroutine raises a clear error pointing at the
-<code>aimu.aio</code> surface. An async policy may return <code>Denied(reason)</code> too — the awaited result is the
+<code>aimu.aio</code> surface. An async policy may return <code>Denied(reason)</code> too; the awaited result is the
 verdict, so it works the same as on the sync surface.</p>
 <h2 id="worked-example">Worked example<a class="headerlink" href="#worked-example" title="Permanent link">&para;</a></h2>
 <p>The <a href="../build-personal-assistant/">personal-assistant example</a> gates its full-access

@@ -3503,10 +3503,10 @@
 
 
 <h1 id="vision-audio-input">Vision &amp; audio input<a class="headerlink" href="#vision-audio-input" title="Permanent link">&para;</a></h1>
-<p>In ~10 minutes you'll send images — and audio — to a capable model, from a single <code>chat()</code> call up
+<p>In ~10 minutes you'll send images (and audio) to a capable model, from a single <code>chat()</code> call up
 through agents and workflows.</p>
-<p>This is the last tutorial; it fills in the remaining <em>input modalities</em>. (For output modalities —
-generating images, speech, or music — see the how-to guides.)</p>
+<p>This is the last tutorial; it fills in the remaining <em>input modalities</em>. (For output modalities, i.e.
+generating images, speech, or music, see the how-to guides.)</p>
 <h2 id="setup">Setup<a class="headerlink" href="#setup" title="Permanent link">&para;</a></h2>
 <p>You need a vision-capable model. The fastest free option is <strong>Ollama with Gemma 4</strong>:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>ollama<span class="w"> </span>pull<span class="w"> </span>gemma4:e4b
@@ -3526,7 +3526,7 @@ generating images, speech, or music — see the how-to guides.)</p>
 <p>Multiple images? Just add to the list:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">client</span><span class="o">.</span><span class="n">chat</span><span class="p">(</span><span class="s2">"Compare these."</span><span class="p">,</span> <span class="n">images</span><span class="o">=</span><span class="p">[</span><span class="s2">"a.png"</span><span class="p">,</span> <span class="s2">"b.png"</span><span class="p">])</span>
 </span></code></pre></div>
-<p>For a one-shot "look once and answer" call that <em>doesn't</em> keep history, use <code>generate(images=...)</code> —
+<p>For a one-shot "look once and answer" call that <em>doesn't</em> keep history, use <code>generate(images=...)</code>,
 the stateless sibling of <code>chat()</code>:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">caption</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="s2">"Caption this image."</span><span class="p">,</span> <span class="n">images</span><span class="o">=</span><span class="p">[</span><span class="s2">"./cat.jpg"</span><span class="p">])</span>  <span class="c1"># client.messages stays empty</span>
 </span></code></pre></div>
@@ -3534,7 +3534,7 @@ the stateless sibling of <code>chat()</code>:</p>
 request time. See <a href="../../how-to/handle-vision/">how-to: handle vision</a> for the per-provider details.</p>
 <h2 id="2-send-audio">2. Send audio<a class="headerlink" href="#2-send-audio" title="Permanent link">&para;</a></h2>
 <p>Audio input mirrors images one-for-one. Pass <code>audio=[...]</code> to an <strong>audio-capable</strong> model (OpenAI
-GPT-4o / GPT-4.1, Google Gemini 2.x, or HuggingFace Gemma 4 — note the Ollama build of Gemma 4 is
+GPT-4o / GPT-4.1, Google Gemini 2.x, or HuggingFace Gemma 4; note the Ollama build of Gemma 4 is
 vision-only), with the same input forms (file path, bytes, <code>https://</code> URL, or a <code>data:audio/...</code>
 URL):</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">client</span> <span class="o">=</span> <span class="n">aimu</span><span class="o">.</span><span class="n">client</span><span class="p">(</span><span class="s2">"openai:gpt-4o"</span><span class="p">)</span>   <span class="c1"># an audio-capable model</span>
@@ -3556,7 +3556,7 @@ continuation turns are text-only:</p>
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">agent</span> <span class="o">=</span> <span class="n">Agent</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="s2">"You are a helpful image analyst."</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"vision-bot"</span><span class="p">)</span>
 </span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="nb">print</span><span class="p">(</span><span class="n">agent</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s2">"Describe the scene, then list any text you can read."</span><span class="p">,</span> <span class="n">images</span><span class="o">=</span><span class="p">[</span><span class="s2">"./photo.jpg"</span><span class="p">]))</span>
 </span></code></pre></div>
-<p>(Streaming works here too — the same <code>stream=True</code> iterator from the
+<p>(Streaming works here too, with the same <code>stream=True</code> iterator from the
 <a href="../04-streaming/">Streaming tutorial</a>.)</p>
 <h2 id="4-images-through-workflows">4. Images through workflows<a class="headerlink" href="#4-images-through-workflows" title="Permanent link">&para;</a></h2>
 <p><code>images=</code> is forwarded through every workflow's <code>run()</code>, to the turns where it makes sense:</p>
@@ -3604,7 +3604,7 @@ continuation turns are text-only:</p>
 <li>The full <code>StreamChunk</code> streaming API.</li>
 <li>Vision and audio input into chats, agents, and workflows.</li>
 </ul>
-<p>For specific tasks, browse the <a href="../../how-to/">how-to guides</a> — including
+<p>For specific tasks, browse the <a href="../../how-to/">how-to guides</a>, including
 <a href="../../how-to/generate-images/">generating images</a>, <a href="../../how-to/generate-speech/">speech</a>, and
 <a href="../../how-to/transcribe-audio/">transcription</a>. For the design intent behind any of this, see the
 <a href="../../explanation/">explanation pages</a>.</p>

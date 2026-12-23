@@ -3531,7 +3531,7 @@ inbox message drained at a round boundary, one or more requests to a provider. N
 visible in the return value. <code>aimu.events</code> is the
 telemetry channel that makes it visible: a sink is one callable that takes one event, and you
 attach it to a client, an agent, an orchestrator, or a workflow to see what happened.</p>
-<p>This is a different channel from <code>StreamChunk</code> (<code>stream=True</code>), which is content — what the model
+<p>This is a different channel from <code>StreamChunk</code> (<code>stream=True</code>), which is content: what the model
 produced, for display. Events are what the library did with it. Both can be active on the same run
 and neither replaces the other.</p>
 <h2 id="attach-log_events-and-watch-what-happened">Attach <code>log_events</code> and watch what happened<a class="headerlink" href="#attach-log_events-and-watch-what-happened" title="Permanent link">&para;</a></h2>
@@ -3556,7 +3556,7 @@ to a logger you already have:</p>
 </span></code></pre></div>
 <p>(<code>output_tokens</code>/<code>total_tokens</code>/<code>duration_s</code> depend on how much the model reasoned before answering
 and will differ on your machine; <code>input_tokens</code> for this exact one-message prompt won't.)</p>
-<p>That's a bare one-shot <code>aimu.chat()</code> call — no agent, no tool loop — and it's already observable.
+<p>That's a bare one-shot <code>aimu.chat()</code> call (no agent, no tool loop), and it's already observable.
 <code>events=</code> is accepted the same way by <code>aimu.client(events=...)</code>, and by <code>client.events = ...</code> at
 any point afterward.</p>
 <p>Point the same sink at an <code>Agent</code> and the tool loop reports itself too:</p>
@@ -3589,7 +3589,7 @@ any point afterward.</p>
 </span></code></pre></div>
 <p>(<code>duration_s</code> is a wall-clock timing and will differ on any other machine; the final answer text
 is generated and, while it reliably said <code>'The result of 12 + 30 is **42**.'</code> in most of ten fresh
-runs here, it varied in the rest — <code>input_tokens</code>, the tool <code>arguments</code>, and <code>result='42'</code> are the
+runs here, it varied in the rest. <code>input_tokens</code>, the tool <code>arguments</code>, and <code>result='42'</code> are the
 parts of this block that are fixed.)</p>
 <p>Every event of an agent's run also carries <code>run_id</code>, so two concurrent runs of the same agent
 (two spawns of one specialist) stay apart, and <code>parent_run_id</code>, the run that started it. AIMU's
@@ -3602,8 +3602,8 @@ the child arrives unparented. That is deliberate: a context variable would link 
 automatically, but it does not reach tools dispatched on a thread pool, so it would leave some
 children silently unparented, which is worse than visibly so.</p>
 <p>Every event carries <code>agent</code> and <code>iteration</code> (the same two fields <code>StreamChunk</code> carries), so one
-sink attached to a nested workflow — a <code>Chain</code> step, a <code>Router</code> handler, every worker in a
-<code>Parallel</code> — can still tell events apart by who emitted them. <code>Chain.from_client(...)</code>,
+sink attached to a nested workflow (a <code>Chain</code> step, a <code>Router</code> handler, every worker in a
+<code>Parallel</code>) can still tell events apart by who emitted them. <code>Chain.from_client(...)</code>,
 <code>Router.from_client(...)</code>, <code>Parallel.from_client(...)</code>, and
 <code>PlanExecuteEvaluator.from_client(...)</code> all take <code>events=</code> and forward it to every
 step/handler/worker they build, and so do <code>OrchestratorAgent.assemble(...)</code> and the three
@@ -3622,7 +3622,7 @@ that raises is caught and logged, and the run it's observing carries on (the sam
   <code>ToolCalled</code> / <code>ToolDenied</code> arrive concurrently and in nondeterministic order. Turn and run
   events are emitted from the calling thread and stay ordered.</li>
 <li><strong><code>ModelTurnFinished</code> fires even when the turn failed</strong>, with the exception on its <code>error</code>
-  field and <code>text</code>/<code>usage</code> unset — so a sink pairing <code>ModelTurnStarted</code> with it (durations, a
+  field and <code>text</code>/<code>usage</code> unset, so a sink pairing <code>ModelTurnStarted</code> with it (durations, a
   usage rollup, an OpenTelemetry span) still closes its span on a <code>ContextOverflowError</code> or a
   provider 4xx. It is <strong>not emitted at all</strong> on a <code>schema=</code> run: <code>chat()</code>
   / <code>generate()</code> return before <code>ModelTurnStarted</code> fires when <code>schema</code> is set, so there is no
@@ -3672,7 +3672,7 @@ out?</p>
 </span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="c1"># {'model': 'qwen3:8b', 'messages': [...], 'options': {'temperature': 0.6, 'top_p': 0.95,</span>
 </span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="c1">#  'top_k': 20}, 'tools': [], 'think': True, 'keep_alive': 60, 'format': None}</span>
 </span></code></pre></div>
-<p>No sink required — <code>last_request</code> is set on every request regardless of whether <code>events=</code> is
+<p>No sink required: <code>last_request</code> is set on every request regardless of whether <code>events=</code> is
 attached. The payload is unredacted: it contains whatever you put in the conversation, including
 tool arguments and any images/audio. If a sink ships events off the machine, do the filtering in
 that sink.</p>
@@ -3732,7 +3732,7 @@ installed. Swap <code>FakeTracer</code>/<code>FakeSpan</code> for <code>opentele
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>model.turn.finished {'agent': 'agent-089e80', 'usage': {'input_tokens': 25, ...}}
 </span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>agent.run.finished {'agent': 'agent-089e80', 'result': ...}
 </span></code></pre></div>
-<p>(<code>output_tokens</code>/<code>total_tokens</code> and the reply text vary by run — how much the model reasons and
+<p>(<code>output_tokens</code>/<code>total_tokens</code> and the reply text vary by run, since how much the model reasons and
 what it says are both sampled; <code>input_tokens</code> for this fixed prompt does not vary.)</p>
 <p>A real adapter would keep a stack of open spans (so <code>agent.run.finished</code> closes the span
 <code>agent.run</code> opened), and forward <code>event.iteration</code> as a span
@@ -3765,20 +3765,20 @@ message, so a denial log says <em>why</em> without reproducing the policy. See
 <a href="../gate-tool-calls/">gate tool calls</a> for the approval hook itself.</p>
 <h2 id="a-shared-client-under-concurrent-workers">A shared client under concurrent workers<a class="headerlink" href="#a-shared-client-under-concurrent-workers" title="Permanent link">&para;</a></h2>
 <p><code>events=</code> is delivered by installing the resolved sink as the active sink for the run's
-execution context <em>and</em> client — a scoped <code>contextvars.ContextVar</code> override, not a mutation
+execution context <em>and</em> client: a scoped <code>contextvars.ContextVar</code> override, not a mutation
 of <code>model_client.events</code> (unlike <code>tools=</code>, which does swap <code>model_client.tools</code>,
 since request-spec building has to read a plain attribute). <code>Parallel.from_client(...)</code> builds
 every worker <code>Agent</code> over <strong>one shared <code>model_client</code></strong>, and <code>Parallel.run()</code> does
-execute those workers concurrently — but each worker's own OS thread (or, on the async
+execute those workers concurrently, but each worker's own OS thread (or, on the async
 surface, <code>asyncio.Task</code>) gets its own independent copy of the ContextVar, so one worker's
 override cannot clobber another's, and the override only ever answers for the specific client
-(and whatever it delegates to or from — see <code>_client_family</code>) it was installed for. Concurrent
+(and whatever it delegates to or from; see <code>_client_family</code>) it was installed for. Concurrent
 workers on a shared client deliver every event, correctly attributed and in causal order; see
 <code>tests/test_workflow_parallel.py::test_parallel_from_client_shared_events_sink_survives_concurrent_workers</code>
 (async mirror in <code>tests/test_aio_workflow_parallel.py</code>), which replaced an earlier test that
 pinned this as a known gap.</p>
 <p><strong>A client that is not part of the run's family never receives its sink</strong>, on either surface
-and regardless of <code>concurrent_tool_calls</code> — for instance a fresh client a tool builds for
+and regardless of <code>concurrent_tool_calls</code>: for instance, a fresh client a tool builds for
 itself (the <code>make_subagent_tool</code> shape). Its own turns stay off the run's sink, and an
 explicit <code>events=</code> given to that client is delivered correctly (<code>_effective_sink</code> falls back
 to that client's own <code>self.events</code> once family membership fails; an earlier version of this
@@ -3803,7 +3803,7 @@ whole turn's cost would otherwise silently under-count every delegation.</p>
 the run's override was installed for (e.g. a tool that reuses <code>ctx.deps</code> holding that client).
 Sync dispatches a concurrent tool via a plain <code>ThreadPoolExecutor.submit()</code> (no context copy),
 so that thread's empty context makes the override invisible there even though the client
-matches — it falls back to that client's own <code>self.events</code>. Async dispatches via
+matches; it falls back to that client's own <code>self.events</code>. Async dispatches via
 <code>asyncio.TaskGroup.create_task</code>, which <em>always</em> copies the current context, so a reentrant
 call to the same client from inside a concurrently dispatched async tool <strong>does</strong> see the
 override there, attributed to the calling agent (the attribution wrapper stamps any event
@@ -3814,7 +3814,7 @@ crossed at all.</p>
 design: there is no execution-context boundary to isolate a plain attribute assignment by.</p>
 <p><strong>Abandoning a streamed run: close it.</strong> <code>run(stream=True, events=sink)</code> holds the scope open
 across the generator's yields, so the scope is torn down when the generator finishes <em>or is
-closed</em>. A consumer that stops early — a UI's stop button — should close it:</p>
+closed</em>. A consumer that stops early (a UI's stop button) should close it:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="n">stream</span> <span class="o">=</span> <span class="k">await</span> <span class="n">agent</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s2">"..."</span><span class="p">,</span> <span class="n">stream</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">events</span><span class="o">=</span><span class="n">sink</span><span class="p">)</span>
 </span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="k">async</span> <span class="k">for</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="n">stream</span><span class="p">:</span>
 </span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>    <span class="k">if</span> <span class="n">user_pressed_stop</span><span class="p">:</span>
@@ -3824,20 +3824,20 @@ closed</em>. A consumer that stops early — a UI's stop button — should close
 <p><code>aclose()</code> (sync: <code>stream.close()</code>, or just letting the generator go out of scope, which
 CPython finalizes immediately on the same thread) tears the scope down synchronously, right
 there. Merely <em>dropping</em> an async generator without closing it hands finalization to the event
-loop's asyncgen finalizer, which runs a few loop iterations later in a separate task — until it
+loop's asyncgen finalizer, which runs a few loop iterations later in a separate task. Until it
 does, the abandoned run's sink is still the active one, so a call issued in that window is
 reported to it. The window is bounded and self-healing (it is not the permanent leak a
 <code>Token</code>-based teardown produced), but <code>aclose()</code> removes it entirely.</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../manage-context/">Manage context</a> — <code>ContextCompacted</code> is the event this page didn't cover;
+<li><a href="../manage-context/">Manage context</a>: <code>ContextCompacted</code> is the event this page didn't cover;
   it fires when what an agent's <code>compaction=</code> leaves out of its requests changes.</li>
-<li><a href="../use-an-inbox/">Give a running agent an inbox</a> — the run behavior this page mentions but
+<li><a href="../use-an-inbox/">Give a running agent an inbox</a>: the run behavior this page mentions but
   doesn't cover: <code>Agent.run(inbox=...)</code> drains a source of user messages at each round boundary,
   so a host can message a run already in progress.</li>
-<li><a href="../compare-models/">Compare models</a> — <code>last_usage</code> and <code>extract_tool_calls</code> for after-the-fact
+<li><a href="../compare-models/">Compare models</a>: <code>last_usage</code> and <code>extract_tool_calls</code> for after-the-fact
   comparison across models.</li>
-<li><a href="../gate-tool-calls/">Gate tool calls</a> — the <code>tool_approval</code> hook that produces <code>ToolDenied</code>.</li>
+<li><a href="../gate-tool-calls/">Gate tool calls</a>: the <code>tool_approval</code> hook that produces <code>ToolDenied</code>.</li>
 </ul>
 
 

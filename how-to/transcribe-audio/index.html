@@ -3584,10 +3584,10 @@
 <h2 id="accepted-audio-forms">Accepted audio forms<a class="headerlink" href="#accepted-audio-forms" title="Permanent link">&para;</a></h2>
 <p>Each <code>audio</code> argument accepts the same forms as <code>audio=</code> on <code>chat()</code>:</p>
 <ul>
-<li><strong>File path</strong> as <code>str</code> or <code>pathlib.Path</code> -- read from disk</li>
-<li><strong>Raw <code>bytes</code></strong> -- WAV format assumed</li>
-<li><strong><code>https://</code> URL</strong> -- fetched eagerly</li>
-<li><strong><code>data:audio/...;base64,...</code> URL</strong> -- passed through</li>
+<li><strong>File path</strong> as <code>str</code> or <code>pathlib.Path</code>: read from disk</li>
+<li><strong>Raw <code>bytes</code></strong>: WAV format assumed</li>
+<li><strong><code>https://</code> URL</strong>: fetched eagerly</li>
+<li><strong><code>data:audio/...;base64,...</code> URL</strong>: passed through</li>
 </ul>
 <p>Supported format strings: <code>wav</code>, <code>mp3</code>, <code>ogg</code>, <code>flac</code>, <code>m4a</code>, <code>webm</code>.</p>
 <h2 id="structured-output-with-timestamps">Structured output with timestamps<a class="headerlink" href="#structured-output-with-timestamps" title="Permanent link">&para;</a></h2>
@@ -3677,7 +3677,7 @@ without an explicit argument.</p>
 <p>For a custom client: <code>make_transcription_tool(client)</code> returns a bound version.</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../handle-audio-input/">Handle audio input</a> -- <code>audio=</code> on text models for analysis/QA without dedicated transcription</li>
+<li><a href="../handle-audio-input/">Handle audio input</a>: <code>audio=</code> on text models for analysis/QA without dedicated transcription</li>
 <li>Notebook <a href="https://github.com/saxman/aimu/blob/main/notebooks/21-transcription.qmd">21 - Transcription</a></li>
 </ul>
 

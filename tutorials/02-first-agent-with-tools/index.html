@@ -3643,7 +3643,7 @@
 </span></code></pre></div>
 <p>This is OpenAI's message format; there's no proprietary wrapper.</p>
 <h2 id="5-stream-the-agent">5. Stream the agent<a class="headerlink" href="#5-stream-the-agent" title="Permanent link">&para;</a></h2>
-<p>Pass <code>stream=True</code> to watch the loop live — each <code>StreamChunk</code> carries the agent name, the loop
+<p>Pass <code>stream=True</code> to watch the loop live: each <code>StreamChunk</code> carries the agent name, the loop
 iteration, and <code>TOOL_CALLING</code> chunks as tools fire:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="k">for</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="n">agent</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s2">"count r's in strawberry and 2+2"</span><span class="p">,</span> <span class="n">stream</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>    <span class="k">if</span> <span class="n">chunk</span><span class="o">.</span><span class="n">is_tool_call</span><span class="p">():</span>

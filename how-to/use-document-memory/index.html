@@ -3706,7 +3706,7 @@ of a quietly truncated document.</p>
 document needs no read at all; and a document changed out-of-band after the read no longer
 matches, so the permission lapses. The tracking is per <code>make_document_tools(...)</code> call and
 in-process, so two agents over one store each answer for what they have read. A programmatic
-caller is unaffected -- <code>store.write()</code> has no such guard, because the caller holds the
+caller is unaffected: <code>store.write()</code> has no such guard, because the caller holds the
 document and the tools exist to keep a <em>model</em> from discarding text it has never seen.</p>
 <p><code>save_document</code> also refuses to replace a file that is in the folder but cannot be read (not UTF-8,
 over <code>max_file_bytes</code>, or one the process may not open), naming why: <code>read_document</code> cannot show it,
@@ -3715,7 +3715,7 @@ a path with nothing there, which <code>store.read</code> cannot, since it raises
 <h2 id="expose-as-mcp-tools">Expose as MCP tools<a class="headerlink" href="#expose-as-mcp-tools" title="Permanent link">&para;</a></h2>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nv">DOCUMENT_STORE_PATH</span><span class="o">=</span>./doc_store<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>aimu.memory.document_mcp
 </span></code></pre></div>
-<p>Registers <code>memory_list</code>, <code>memory_search</code>, <code>memory_read</code>, <code>memory_write</code>, <code>memory_edit</code>, <code>memory_delete</code> — AIMU's own names and parameters. They are <strong>not</strong> wire-compatible with Anthropic's memory tool (whose commands are <code>view</code> / <code>create</code> / <code>str_replace</code> / <code>insert</code> / <code>delete</code> / <code>rename</code>) or with its Managed Agents memory stores (id-addressed, and reached inside a session as a mounted filesystem). Unlike the in-process tools above, these raise rather than returning a message on a miss.</p>
+<p>Registers <code>memory_list</code>, <code>memory_search</code>, <code>memory_read</code>, <code>memory_write</code>, <code>memory_edit</code>, <code>memory_delete</code>. These are AIMU's own names and parameters. They are <strong>not</strong> wire-compatible with Anthropic's memory tool (whose commands are <code>view</code> / <code>create</code> / <code>str_replace</code> / <code>insert</code> / <code>delete</code> / <code>rename</code>) or with its Managed Agents memory stores (id-addressed, and reached inside a session as a mounted filesystem). Unlike the in-process tools above, these raise rather than returning a message on a miss.</p>
 <h2 id="when-to-pick-this-vs-semantic-memory">When to pick this vs semantic memory<a class="headerlink" href="#when-to-pick-this-vs-semantic-memory" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Use <strong><code>DocumentStore</code></strong> when you want named locations (<code>/preferences.md</code>, <code>/projects/x/spec.md</code>) and substring search. Best for agent scratchpads, configuration, and structured notes.</li>

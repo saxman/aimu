@@ -3585,8 +3585,8 @@
 agent needs to see a page's <strong>raw markup</strong>, discover its <strong>forms</strong>, and <strong>submit</strong> them (a site
 search, a login, a data entry). Two additions cover this:</p>
 <ul>
-<li><code>get_webpage_html(url)</code> — a stateless tool returning the page's raw HTML.</li>
-<li><code>make_web_tools()</code> — a factory returning <code>find_forms</code>, <code>submit_form</code>, and <code>submit_json</code>, which
+<li><code>get_webpage_html(url)</code>: a stateless tool returning the page's raw HTML.</li>
+<li><code>make_web_tools()</code>: a factory returning <code>find_forms</code>, <code>submit_form</code>, and <code>submit_json</code>, which
   share a <code>requests.Session</code> so cookies (and thus logins and CSRF tokens) persist across calls.</li>
 </ul>
 <div class="admonition note">
@@ -3619,7 +3619,7 @@ structure). Long pages are truncated to stay within the model's context window.<
 </span></code></pre></div>
 <ul>
 <li><strong><code>find_forms(url)</code></strong> fetches the page and lists each form's index, submission URL (resolved to an
-  absolute URL), HTTP method, and fields — including <code>type=hidden</code> fields, so <strong>CSRF tokens surface</strong>
+  absolute URL), HTTP method, and fields, including <code>type=hidden</code> fields, so <strong>CSRF tokens surface</strong>
   for the agent to echo back.</li>
 <li><strong><code>submit_form(url, method="POST", data=None)</code></strong> submits <code>data</code> to a URL. <code>method="POST"</code> sends it
   as a form body; <code>method="GET"</code> sends it as query parameters. It returns the response status, the
@@ -3636,7 +3636,7 @@ the <code>@tool</code> decorator advertises the parameter as a JSON Schema <code
 argument at dispatch. The body goes out JSON-encoded with the matching <code>Content-Type</code>.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">agent</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s2">"Create an item named 'widget' with tags ['a','b'] at https://api.example.com/items."</span><span class="p">)</span>
 </span></code></pre></div>
-<p><code>method</code> accepts <code>"POST"</code> (default), <code>"PUT"</code>, and <code>"PATCH"</code> — the verbs that carry a body. <code>GET</code> is
+<p><code>method</code> accepts <code>"POST"</code> (default), <code>"PUT"</code>, and <code>"PATCH"</code>: the verbs that carry a body. <code>GET</code> is
 <code>submit_form</code>'s job, and <code>DELETE</code> is deliberately absent. Anything else is refused before a request
 goes out, with a message the model can act on.</p>
 <p>One limit worth knowing: <code>payload</code> is a JSON <strong>object</strong>, so a top-level array (a bulk endpoint that
@@ -3674,7 +3674,7 @@ comes back as a report naming the target:</p>
 <p>The reason is specific: a 307 or 308 replays the request <strong>method and body</strong>, so following one
 off-host would re-send your whole payload to a host the model never named and no approval policy
 ever inspected. (<code>requests</code> does strip <code>Authorization</code> across hosts, so the credential is not the
-leak — the payload is.) Refusing the hop puts the new host back in front of the approval gate,
+leak; the payload is.) Refusing the hop puts the new host back in front of the approval gate,
 because reaching it now takes a fresh tool call that the policy sees.</p>
 <p>Same-host redirects are followed, which is what keeps the login flow above working in one call, with
 a 301/302/303 downgrading to a bodyless <code>GET</code> exactly as <code>requests</code> and browsers do. A chain is
@@ -3691,7 +3691,7 @@ precedence over the session's own). Pass <code>user_agent=None</code> to send no
 <code>User-Agent</code> in charge.</p>
 <h2 id="confirm-before-submitting">Confirm before submitting<a class="headerlink" href="#confirm-before-submitting" title="Permanent link">&para;</a></h2>
 <p><code>submit_form</code> and <code>submit_json</code> perform writes, to any URL the model names. To require confirmation
-before one runs, gate it with the <a href="../gate-tool-calls/">tool-approval hook</a> — the policy sees the tool
+before one runs, gate it with the <a href="../gate-tool-calls/">tool-approval hook</a>. The policy sees the tool
 name and the model's arguments, so you can approve reads and prompt on submits:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">confirm_submits</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">arguments</span><span class="p">):</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>    <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"submit_form"</span><span class="p">,</span> <span class="s2">"submit_json"</span><span class="p">):</span>

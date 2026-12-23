@@ -4903,7 +4903,7 @@ the connection.</p>
 </tbody>
 </table>
 <p><code>execute_python</code> runs code in a fresh subprocess (its own hard timeout, crash isolation,
-and no access to this process's environment variables -- but it does not confine the
+and no access to this process's environment variables, but it does not confine the
 filesystem or the network; see its docstring). <code>execute_python_in_process</code> is the
 explicit opt-in for trusted code where subprocess startup cost matters; it is not
 included in <code>builtin.compute</code> or <code>builtin.ALL_TOOLS</code>.</p>
@@ -5965,7 +5965,7 @@ rather than retrying with the same ambiguous string.</p>
 </div><h2 id="scoping-what-an-agent-gets">Scoping what an agent gets<a class="headerlink" href="#scoping-what-an-agent-gets" title="Permanent link">&para;</a></h2>
 <p><code>builtin.fs</code> carries writes as well as reads, so handing over a group should be a
 conscious choice. <code>select</code> narrows one, and <code>builtin.unscoped</code> names the tools that can reach any target
-the running account can — the group to deny when an agent should stay inside its own work.
+the running account can: the group to deny when an agent should stay inside its own work.
 There is no <code>SAFE_TOOLS</code> complement, deliberately: safety is a property of a deployment rather
 than of a tool, and a list named for it would promise what it cannot deliver.</p>
 

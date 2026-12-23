@@ -3654,7 +3654,7 @@ that path. <code>llama.cpp</code> has no mechanism at all on either axis.</p>
 </span></code></pre></div>
 <p>This stays a separate, Anthropic-specific parameter outside <code>thinking=</code>, since no other
 provider has an equivalent numeric knob to translate it to. On every other Anthropic
-model it is dropped with a warning naming <code>thinking=</code> as the replacement -- those models have no
+model it is dropped with a warning naming <code>thinking=</code> as the replacement, since those models have no
 budget parameter at all.</p>
 <h2 id="anthropic-effort-on-the-adaptive-models">Anthropic: effort on the adaptive models<a class="headerlink" href="#anthropic-effort-on-the-adaptive-models" title="Permanent link">&para;</a></h2>
 <p>Every Anthropic model except Haiku 4.5 uses the <code>ADAPTIVE</code> request shape and has no budget
@@ -3713,7 +3713,7 @@ explicit <code>{"type": "disabled"}</code> there instead. Two exceptions:</p>
   effort with <code>thinking="low"</code> instead.</li>
 </ul>
 <p>The adaptive models also reject <code>temperature</code>, <code>top_p</code>, and <code>top_k</code> outright, thinking or not, so
-those keys are dropped from every request to them -- including the <code>temperature</code> the Anthropic
+those keys are dropped from every request to them, including the <code>temperature</code> the Anthropic
 client's own defaults supply.</p>
 <h2 id="on-an-agent">On an agent<a class="headerlink" href="#on-an-agent" title="Permanent link">&para;</a></h2>
 <p><code>Agent</code> (sync and async) takes the same argument, as a standing field and as a per-run override:</p>
@@ -3751,7 +3751,7 @@ inside the tool, where you have no call site to pass it at:</p>
 </span></code></pre></div>
 <p>The key is read with <code>.get()</code>, so an explicit <code>False</code> survives. Note the asymmetry with
 <code>"model"</code>: an omitted <code>"model"</code> falls back to the model the factory was built with, while an
-omitted <code>"thinking"</code> leaves the spawned agent at <code>None</code> — the factory has no thinking tier to fall
+omitted <code>"thinking"</code> leaves the spawned agent at <code>None</code>: the factory has no thinking tier to fall
 back to. A caller wanting one default across every spec should write it into each one.</p>
 <p>A spec may also carry <code>"generate_kwargs"</code>, a dict assigned to the spawned client's
 <code>default_generate_kwargs</code>, so a roster can pair one specialist with a cold temperature and another

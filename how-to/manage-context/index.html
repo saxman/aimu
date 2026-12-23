@@ -3525,7 +3525,7 @@
 
 
 <h1 id="manage-context">Manage context<a class="headerlink" href="#manage-context" title="Permanent link">&para;</a></h1>
-<p>A conversation is <code>self.messages</code> — a plain <code>list[dict]</code>, OpenAI format — and it only grows.
+<p>A conversation is <code>self.messages</code> (a plain <code>list[dict]</code>, OpenAI format), and it only grows.
 Left alone, a long-running agent eventually produces a request that no longer fits the model's
 context window. <code>aimu.context</code> holds the tools for that: <code>count_tokens</code>, the estimate every budget
 is measured in, and <code>aimu.context.compaction</code>, which bundles the strategies (mask, trim, summarize)
@@ -3542,9 +3542,9 @@ the oldest message dropped is usually the task itself), see
 <a href="../../explanation/context-management/">Context management</a>.</p>
 <h2 id="count-tokens">Count tokens<a class="headerlink" href="#count-tokens" title="Permanent link">&para;</a></h2>
 <p><code>count_tokens</code> estimates a message list's size. The default counter is <code>len(text) // 4</code> over each
-message JSON-serialized (AIMU's own inert bookkeeping keys — <code>timestamp</code>, <code>thinking</code>,
-<code>provenance</code> — stripped first, since a provider never sees those but the structural overhead of
-<code>role</code>/<code>tool_calls</code>/JSON punctuation does ride along in the real request):</p>
+message JSON-serialized, after stripping AIMU's own inert bookkeeping keys (<code>timestamp</code>, <code>thinking</code>,
+and <code>provenance</code>). A provider never sees those, but the structural overhead of
+<code>role</code>/<code>tool_calls</code>/JSON punctuation does ride along in the real request:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">aimu</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">messages</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"role"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="s2">"hello there"</span><span class="p">}]</span>
@@ -3559,7 +3559,7 @@ following a real call (see <a href="../compare-models/#3-what-did-each-one-cost"
 </span></code></pre></div>
 <h2 id="trim-to-a-budget">Trim to a budget<a class="headerlink" href="#trim-to-a-budget" title="Permanent link">&para;</a></h2>
 <p><code>compaction.trim_messages</code> drops the oldest messages until the conversation fits <code>max_tokens</code> (per
-<code>count_tokens</code>), and returns a new list — the input is never mutated. Dropping leaves no trace, so
+<code>count_tokens</code>), and returns a new list; the input is never mutated. Dropping leaves no trace, so
 as a compaction it is the backstop behind masking (next section):</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">messages</span> <span class="o">=</span> <span class="p">[</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>    <span class="p">{</span><span class="s2">"role"</span><span class="p">:</span> <span class="s2">"system"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="s2">"You are a assistant."</span><span class="p">},</span>
@@ -3596,7 +3596,7 @@ the last 2 messages, which is likely mid-turn; pass more if you want whole excha
 <code>tool</code> message from the <code>assistant</code> message carrying the <code>tool_calls</code> it's answering. Every
 provider rejects that shape, and it's exactly what a naive <code>messages[-n:]</code> slice produces.
 <code>trim_messages</code> treats an <code>assistant</code>-with-<code>tool_calls</code> message and every <code>tool</code> message
-answering it as one indivisible unit — dropped together, kept together, never split. On a real
+answering it as one indivisible unit: dropped together, kept together, never split. On a real
 two-turn tool-using conversation:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="p">[</span><span class="n">m</span><span class="p">[</span><span class="s2">"role"</span><span class="p">]</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">client</span><span class="o">.</span><span class="n">messages</span><span class="p">]</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="c1"># ['system', 'user', 'assistant', 'tool', 'assistant', 'user', 'assistant', 'tool', 'assistant']</span>
@@ -3790,10 +3790,10 @@ The event's <code>before_tokens</code>/<code>after_tokens</code> are AIMU's own 
 sent; a callable that counts with a real tokenizer or a word count will disagree with these numbers.</p>
 <p><strong>If the compaction callable raises, the run raises.</strong> A compaction that can't be trusted to run
 should stop the turn, not be silently skipped while the caller believes their context is being
-managed — the same "failures are apparent" rule as everywhere else in AIMU.</p>
+managed. This is the same "failures are apparent" rule as everywhere else in AIMU.</p>
 <h2 id="when-its-already-too-late-contextoverflowerror">When it's already too late: <code>ContextOverflowError</code><a class="headerlink" href="#when-its-already-too-late-contextoverflowerror" title="Permanent link">&para;</a></h2>
 <p>Compaction is preventive. <code>ContextOverflowError</code> (<code>from aimu.models import ContextOverflowError</code>)
-is what a request that <em>already</em> doesn't fit raises — the input-side counterpart of
+is what a request that <em>already</em> doesn't fit raises, the input-side counterpart of
 <code>TruncatedTurnError</code> (<code>aimu.agents</code>), which reports an <em>output</em> that ran out of room instead.</p>
 <p>Coverage differs by backend, because the failure itself looks different per backend:</p>
 <table>
@@ -3823,7 +3823,7 @@ is what a request that <em>already</em> doesn't fit raises — the input-side co
 </tbody>
 </table>
 <p>A local OpenAI-compat server that doesn't set <code>context_length_exceeded</code> on its 400 isn't caught
-here — its own error propagates unchanged, so the failure still surfaces. On a
+here; its own error propagates unchanged, so the failure still surfaces. On a
 provider where <code>__cause__</code> exists (every networked backend), the original SDK exception is
 chained; the in-process pre-flight path has no such error to chain and <code>__cause__</code> is <code>None</code> by
 design.</p>
@@ -3845,11 +3845,11 @@ larger one.</p>
 <ul>
 <li><a href="../../explanation/context-management/">Context management</a>: the <em>why</em>, including what each
   strategy costs the model and why compacting at the budget compacts every turn.</li>
-<li><a href="../observe-a-run/">Observe a run</a> — <code>ContextCompacted</code> and every other event <code>compaction=</code> and
+<li><a href="../observe-a-run/">Observe a run</a>: <code>ContextCompacted</code> and every other event <code>compaction=</code> and
   the rest of a run can emit.</li>
-<li><a href="../set-context-length/">Set the context length</a> — the other side of the same problem: making the
+<li><a href="../set-context-length/">Set the context length</a>: the other side of the same problem: making the
   window itself bigger.</li>
-<li><a href="../cancel-a-run/">Cancel a run</a> — resuming from partial state, the async-only sibling concern to
+<li><a href="../cancel-a-run/">Cancel a run</a>: resuming from partial state, the async-only sibling concern to
   compacting state that's already there.</li>
 </ul>
 

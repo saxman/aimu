@@ -3681,7 +3681,7 @@ once and every provider, modality, agent, and workflow behaves the same way:</p>
 </table>
 <p>There is no <code>Message</code> class, no <code>Runnable</code> protocol, no graph DSL. Conversation state is a plain
 <code>list[dict]</code> in OpenAI format. Everything below is a consequence of keeping these interfaces small
-and composable — see <a href="../design-principles/">Design principles</a>.</p>
+and composable. See <a href="../design-principles/">Design principles</a>.</p>
 <p>The library is meant to fit in your head. You can follow any request from your call site to
 the provider payload, so when a run does something unexpected you can tell whether the model did it
 or the library did.</p>
@@ -3700,24 +3700,24 @@ lives in an internal engine between the <code>Runner</code> and the client, neve
   E --&gt; AG
   AG --&gt;|composes per run| TL
   TL --&gt;|chat(tools=…), dispatch, repeat| B</code></pre>
-<p>The three most load-bearing ideas — the single-turn client, the tool-loop engine, and the <code>Runner</code>
-interface — each get a section below.</p>
+<p>The three most load-bearing ideas (the single-turn client, the tool-loop engine, and the <code>Runner</code>
+interface) each get a section below.</p>
 <h2 id="a-tool-using-turn-three-layers">A tool-using turn: three layers<a class="headerlink" href="#a-tool-using-turn-three-layers" title="Permanent link">&para;</a></h2>
 <p>Tool calling is split into three layers with one responsibility each. This is the part most worth
 understanding, because it is where the "the client is a pure adapter" principle pays off.</p>
 <ol>
-<li><strong>Model client — a pure provider adapter.</strong> <code>chat()</code> is a <strong>single model turn</strong>: it advertises
+<li><strong>Model client: a pure provider adapter.</strong> <code>chat()</code> is a <strong>single model turn</strong>: it advertises
    the <code>tools=</code> it was handed, issues one request, and when the model asks for a tool it calls
    <code>self._record_tool_calls(...)</code> to <em>parse and store</em> the call on the assistant message. It does
    <strong>not</strong> execute tools and keeps <strong>no</strong> persistent tool registry, approval policy, or deps.</li>
-<li><strong>Tool-loop engine — the internal middle layer</strong> (<code>_ToolLoop</code> / <code>_AsyncToolLoop</code>, in
+<li><strong>Tool-loop engine: the internal middle layer</strong> (<code>_ToolLoop</code> / <code>_AsyncToolLoop</code>, in
    <code>aimu.agents._tool_loop</code> / <code>aimu.aio._tool_loop</code>). It owns the <em>iterative tool-calling logic</em>:
    dispatch the pending calls (one by-name lookup), enforce the approval policy, inject
    <code>ToolContext(deps)</code>, coerce arguments, run them (concurrently when <code>concurrent_tool_calls</code>),
-   append the <code>role:"tool"</code> results, and call the client again — repeating until a turn makes no
+   append the <code>role:"tool"</code> results, and call the client again, repeating until a turn makes no
    tool calls (bounded by <code>max_rounds</code>), then the optional <code>final_answer_prompt</code> wrap-up. It is
    <strong>not</strong> public API; the ladder stays <code>chat()</code> → <code>Agent</code> → workflows.</li>
-<li><strong><code>Agent</code> — autonomy and composition.</strong> It holds the tool configuration (<code>tools</code>, <code>deps</code>,
+<li><strong><code>Agent</code>: autonomy and composition.</strong> It holds the tool configuration (<code>tools</code>, <code>deps</code>,
    <code>tool_approval</code>, <code>concurrent_tool_calls</code>) plus per-run <code>run(tools=/deps=/tool_approval=)</code>
    overrides, composes a <code>_ToolLoop</code> per run (<code>_make_tool_loop</code>), and adds identity, the <code>Runner</code>
    interface, <code>restore()</code>, and the <code>schema=</code> short-circuit.</li>
@@ -3757,12 +3757,12 @@ runs it. To <em>execute</em> tools you need an <code>Agent</code> (or <code>agen
 </span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">generate</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">images</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">audio</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="o">...</span>
 </span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">reset</span><span class="p">(</span><span class="n">system_message</span><span class="o">=</span><span class="s2">"__keep__"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </span></code></pre></div>
-<p><code>chat()</code> and <code>generate()</code> are <strong>concrete</strong> on the base — they apply the <code>include=</code> stream filter and
+<p><code>chat()</code> and <code>generate()</code> are <strong>concrete</strong> on the base: they apply the <code>include=</code> stream filter and
 the <code>schema=</code> structured-output path, then delegate to abstract <code>_chat()</code> / <code>_generate()</code> which each
 provider implements. A cross-cutting feature (streaming filters, structured output, vision/audio
-input normalization) lands in one place and works everywhere. The I/O-free helpers — the
+input normalization) lands in one place and works everywhere. The I/O-free helpers (the
 <code>system_message</code> lifecycle, <code>reset()</code>, tool-spec collection, tool-call recording
-(<code>_record_tool_calls</code>), and structured-request resolution (<code>_structured_request</code>) — live in the
+(<code>_record_tool_calls</code>), and structured-request resolution (<code>_structured_request</code>) live in the
 shared <code>_ChatStateMixin</code> (<a href="../../reference/api/models/"><code>_internal/chat_state.py</code></a>), inherited by
 both the sync and async bases.</p>
 <p>Providers that need a different wire format (Anthropic blocks, Ollama image fields, HF PIL images)
@@ -3782,7 +3782,7 @@ fails the request. See
 provider registry, instantiates the matching concrete client, and delegates every method to it,
 keeping your code provider-agnostic. Provider classes (<code>OllamaClient</code>, <code>AnthropicClient</code>, …) remain
 importable but are not the recommended surface.</p>
-<p>Each provider lists its models as a <code>Model</code> enum whose members carry a <code>ModelSpec</code> — a frozen
+<p>Each provider lists its models as a <code>Model</code> enum whose members carry a <code>ModelSpec</code>, a frozen
 dataclass of the id string plus capability flags (<code>tools</code>, <code>thinking</code>, <code>vision</code>, <code>audio</code>,
 <code>structured_output</code>, optional <code>generation_kwargs</code>). Equality/hash use the id only, so a spec can
 hold a dict and still be an enum value. Members expose <code>.value</code> (the id), <code>.spec</code>, mirrored
@@ -3847,7 +3847,7 @@ built on the shared <code>_base/</code> spec/enum types and the <code>_internal/
   TR["Transcription&lt;br/&gt;TranscriptionClient"] --&gt; S
   EM["Embedding&lt;br/&gt;EmbeddingClient"] --&gt; S
   S["&lt;b&gt;Shared machinery&lt;/b&gt;&lt;br/&gt;_internal/factory · _base/*Spec + *Model enum · StreamChunk"]</code></pre>
-<p>The non-text base ABCs do <strong>not</strong> subclass <code>BaseModelClient</code> — the contracts are disjoint. <code>chat()</code>,
+<p>The non-text base ABCs do <strong>not</strong> subclass <code>BaseModelClient</code>; the contracts are disjoint. <code>chat()</code>,
 <code>messages</code>, <code>system_message</code>, <code>tools</code>, and the chat <code>StreamChunk</code> phases are meaningless for
 stateless text-to-image or text-to-vector. Forcing the modalities into one class would bleed
 irrelevant fields into every user's code. What they share is <em>shape</em>: the same
@@ -3878,7 +3878,7 @@ cloud API or a local GPU.</p>
   revise), <code>PlanExecuteEvaluator</code> (plan→execute-with-tools→score→replan).</li>
 </ul>
 <p>All concretes are exported from <code>aimu.agents</code>. This is the <em>Building Effective Agents</em> taxonomy made
-concrete — see <a href="../agents-vs-workflows/">Agents vs workflows</a>.</p>
+concrete. See <a href="../agents-vs-workflows/">Agents vs workflows</a>.</p>
 <h2 id="composition-seams">Composition seams<a class="headerlink" href="#composition-seams" title="Permanent link">&para;</a></h2>
 <p>Because everything speaks a uniform interface, the pieces substitute for one another through a
 handful of adapters. This is where "composability through uniform interfaces" cashes out:</p>
@@ -3943,7 +3943,7 @@ whole <em>agents</em>. Both are optional adapters at the boundary; see
 </ul>
 <h2 id="two-surfaces-one-shape-sync-and-async">Two surfaces, one shape (sync and async)<a class="headerlink" href="#two-surfaces-one-shape-sync-and-async" title="Permanent link">&para;</a></h2>
 <p>Everything above is the <strong>sync</strong> surface. AIMU ships an opt-in <strong>async</strong> surface under <code>aimu.aio</code>
-that mirrors it one-for-one — same class names, same <code>Runner</code> decision tree, same <code>StreamChunk</code>.</p>
+that mirrors it one-for-one: same class names, same <code>Runner</code> decision tree, same <code>StreamChunk</code>.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>aimu.{chat, client, Agent, Chain, …}        # sync (default)
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>aimu.aio.{chat, client, Agent, Chain, …}    # async (opt-in)
 </span></code></pre></div>
@@ -3956,7 +3956,7 @@ structured, usage, image/audio I/O), the <code>_AgentLoopMixin</code>, <code>_Fa
 <code>last_turn_called_tools</code>. What is <strong>duplicated by necessity</strong> is only the <code>await</code> points: the
 <code>_chat</code>/<code>_generate</code> bodies, the <code>_ToolLoop</code> vs <code>_AsyncToolLoop</code> loop drivers and dispatch, the
 concurrency primitive (<code>asyncio.TaskGroup</code> vs <code>ThreadPoolExecutor</code>), and the streaming return type
-(<code>AsyncIterator[StreamChunk]</code> vs <code>Iterator[StreamChunk]</code> — a deliberate asymmetry).</p>
+(<code>AsyncIterator[StreamChunk]</code> vs <code>Iterator[StreamChunk]</code>, a deliberate asymmetry).</p>
 <p>The async surface also carries a few <strong>async-only</strong> primitives for always-on assistants: the
 <code>Channel</code> transport (<code>CLIChannel</code>, <code>WebChannel</code>), the <code>Scheduler</code> for proactive triggers,
 <code>RunHandle</code> for cooperative run cancellation, and <code>SubagentObserver</code> for watching a spawned
@@ -3965,7 +3965,7 @@ sync twin would have nothing to feed. Everything else keeps full parity, classes
 alike. See <a href="../async-design/">Async design</a>.</p>
 <h2 id="streaming-one-chunk-type-everywhere">Streaming: one chunk type everywhere<a class="headerlink" href="#streaming-one-chunk-type-everywhere" title="Permanent link">&para;</a></h2>
 <p><code>StreamChunk(phase, content, agent=None, iteration=0)</code> is the single chunk type yielded by every
-streaming path — <code>client.chat()</code>, <code>Agent.run()</code>, every workflow <code>run()</code>, image/audio generation,
+streaming path: <code>client.chat()</code>, <code>Agent.run()</code>, every workflow <code>run()</code>, image/audio generation,
 and streaming tools. Earlier versions had separate <code>AgentChunk</code> / <code>ChainChunk</code>; both collapsed into
 <code>StreamChunk</code>. The <code>agent</code> and <code>iteration</code> fields are populated by agents/workflows and default to
 <code>None</code> / <code>0</code> for plain chats. See <a href="../streamchunk-model/">StreamChunk model</a> and the
@@ -4009,7 +4009,7 @@ and streaming tools. Earlier versions had separate <code>AgentChunk</code> / <co
 </tr>
 <tr>
 <td><code>aimu.rag</code></td>
-<td><code>ingest</code> / <code>retrieve</code> / <code>format_context</code> / <code>split_text</code> / <code>rerank</code> — plain functions over <code>MemoryStore</code></td>
+<td><code>ingest</code> / <code>retrieve</code> / <code>format_context</code> / <code>split_text</code> / <code>rerank</code>: plain functions over <code>MemoryStore</code></td>
 </tr>
 <tr>
 <td><code>aimu.sessions</code></td>
@@ -4034,7 +4034,7 @@ and streaming tools. Earlier versions had separate <code>AgentChunk</code> / <co
 <li><strong><code>aimu.sessions</code></strong> generalizes the single-conversation <code>ConversationManager</code> to many users/chats
   in one process, keyed by <code>channel:sender</code>. It reuses the <code>reset()</code> + <code>restore()</code> per-turn seam so
   agents never share a live <code>messages</code> list.</li>
-<li><strong><code>aimu.rag</code></strong> is deliberately <em>functions</em>, not a <code>Retriever</code>/<code>Splitter</code> class tree — the retriever
+<li><strong><code>aimu.rag</code></strong> is deliberately <em>functions</em>, not a <code>Retriever</code>/<code>Splitter</code> class tree; the retriever
   interface already exists as <code>MemoryStore.search()</code>. RAG is a workflow you compose
   (<code>ingest</code> → <code>retrieve</code> → <code>format_context</code> → <code>chat</code>).</li>
 <li><strong><code>aimu.skills</code></strong> discovers <code>SKILL.md</code> files and can <em>author</em> new skills (and runnable scripts) at

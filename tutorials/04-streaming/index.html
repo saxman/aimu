@@ -3525,7 +3525,7 @@
 
 
 <h1 id="streaming">Streaming<a class="headerlink" href="#streaming" title="Permanent link">&para;</a></h1>
-<p>In ~10 minutes you'll learn the full streaming API — one <code>StreamChunk</code> type that flows through plain
+<p>In ~10 minutes you'll learn the full streaming API: one <code>StreamChunk</code> type that flows through plain
 chats, agents, and workflows alike.</p>
 <p>If you've done the first three tutorials you've seen <code>stream=True</code> in passing; this is the one place
 that teaches it end-to-end.</p>
@@ -3599,7 +3599,7 @@ call type.</p>
 <p><code>include=</code> accepts string names (<code>"thinking"</code>, <code>"tool_calling"</code>, <code>"generating"</code>, <code>"done"</code>) or
 <code>StreamingContentType</code> members. It defaults to all phases.</p>
 <h2 id="4-stream-through-an-agent">4. Stream through an agent<a class="headerlink" href="#4-stream-through-an-agent" title="Permanent link">&para;</a></h2>
-<p>The same chunk type flows through an <code>Agent</code> — now the <code>agent</code> and <code>iteration</code> fields carry context,
+<p>The same chunk type flows through an <code>Agent</code>. Now the <code>agent</code> and <code>iteration</code> fields carry context,
 and you'll see <code>TOOL_CALLING</code> chunks as the loop dispatches tools:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.agents</span><span class="w"> </span><span class="kn">import</span> <span class="n">Agent</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">builtin</span>
@@ -3641,7 +3641,7 @@ group output by round:</p>
 <p>You now know the whole streaming surface: <code>stream=True</code>, the <code>StreamChunk</code> fields and helpers, the
 <code>include=</code> filter, and how the same chunks flow through agents and workflows.</p>
 <ul>
-<li><strong><a href="../05-vision-and-audio/">Vision &amp; audio input</a></strong>: the last tutorial — send images and audio to a
+<li><strong><a href="../05-vision-and-audio/">Vision &amp; audio input</a></strong>: the last tutorial. Send images and audio to a
   model.</li>
 <li><strong><a href="../../how-to/stream-output/">How-to: stream output</a></strong>: task-focused streaming recipes.</li>
 <li><strong><a href="../../explanation/streamchunk-model/">Explanation: StreamChunk model</a></strong>: why there's one chunk
