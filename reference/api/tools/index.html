@@ -4908,7 +4908,7 @@ filesystem or the network; see its docstring). <code>execute_python_in_process</
 explicit opt-in for trusted code where subprocess startup cost matters; it is not
 included in <code>builtin.compute</code> or <code>builtin.ALL_TOOLS</code>.</p>
 <p><code>run_command</code> runs a command line through <code>/bin/sh -c</code> (<code>COMSPEC /c</code> on Windows), sharing
-<code>execute_python</code>'s subprocess supervisor rather than a separate implementation:</p>
+<code>execute_python</code>'s subprocess supervisor:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">run_command</span><span class="p">(</span><span class="n">command</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span>
 </span></code></pre></div>
 <p><code>timeout</code> is seconds, clamped to 600. It returns the exit code plus stdout and stderr labelled
@@ -4917,7 +4917,7 @@ with the answer on stdout and <code>git diff --exit-code</code> exits 1 to mean 
 <code>execute_python</code>, there is no memory cap: a 512 MB address-space limit breaks compilers and test
 suites, and imposing one on a shell child needs <code>preexec_fn</code>, which is neither portable nor safe
 alongside threads.</p>
-<p><strong>Not a security boundary.</strong> This is isolation, not containment, one step sharper than
+<p><strong>Not a security boundary.</strong> It isolates the child without containing it, one step sharper than
 <code>execute_python</code>: the command reaches credentials sitting in files (a <code>.env</code>, <code>~/.aws/credentials</code>)
 as the calling user, and process signalling is unconfined, so <code>kill -9</code> against the host process is
 one command away. Gate it with <code>tool_approval</code> for untrusted callers and reach for a container when
@@ -5963,8 +5963,8 @@ rather than retrying with the same ambiguous string.</p>
     </div>
 
 </div><h2 id="scoping-what-an-agent-gets">Scoping what an agent gets<a class="headerlink" href="#scoping-what-an-agent-gets" title="Permanent link">&para;</a></h2>
-<p><code>builtin.fs</code> carries writes as well as reads, so handing over a group is a decision, not a
-default. <code>select</code> narrows one, and <code>builtin.unscoped</code> names the tools that can reach any target
+<p><code>builtin.fs</code> carries writes as well as reads, so handing over a group should be a
+conscious choice. <code>select</code> narrows one, and <code>builtin.unscoped</code> names the tools that can reach any target
 the running account can — the group to deny when an agent should stay inside its own work.
 There is no <code>SAFE_TOOLS</code> complement, deliberately: safety is a property of a deployment rather
 than of a tool, and a list named for it would promise what it cannot deliver.</p>
@@ -6014,7 +6014,7 @@ rules to learn, and <code>exclude=builtin.fs</code> already says what <code>fs.*
 
 </div><h2 id="tool-factories">Tool factories<a class="headerlink" href="#tool-factories" title="Permanent link">&para;</a></h2>
 <p>Bind a tool to a specific resource (a memory store, a knowledge base) or policy (a command's
-environment allowlist) instead of a process-wide singleton.</p>
+environment allowlist).</p>
 
 
 <div class="doc doc-object doc-function">

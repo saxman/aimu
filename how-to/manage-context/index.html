@@ -3551,7 +3551,7 @@ message JSON-serialized (AIMU's own inert bookkeeping keys — <code>timestamp</
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">aimu</span><span class="o">.</span><span class="n">count_tokens</span><span class="p">(</span><span class="n">messages</span><span class="p">)</span>
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="c1"># 10</span>
 </span></code></pre></div>
-<p><strong>This is an estimate, not a measurement</strong> — typically wrong by 20-30% for any specific model's
+<p><strong>This is an estimate</strong>, typically wrong by 20-30% for any specific model's
 real tokenizer. The only exact count AIMU can report is after the fact, via <code>client.last_usage</code>
 following a real call (see <a href="../compare-models/#3-what-did-each-one-cost">compare models</a>). Pass
 <code>counter=</code> with a real tokenizer when accuracy matters more than a zero-dependency default:</p>
@@ -3560,7 +3560,7 @@ following a real call (see <a href="../compare-models/#3-what-did-each-one-cost"
 <h2 id="trim-to-a-budget">Trim to a budget<a class="headerlink" href="#trim-to-a-budget" title="Permanent link">&para;</a></h2>
 <p><code>compaction.trim_messages</code> drops the oldest messages until the conversation fits <code>max_tokens</code> (per
 <code>count_tokens</code>), and returns a new list — the input is never mutated. Dropping leaves no trace, so
-as a compaction it is the backstop behind masking (next section), not the first resort:</p>
+as a compaction it is the backstop behind masking (next section):</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">messages</span> <span class="o">=</span> <span class="p">[</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>    <span class="p">{</span><span class="s2">"role"</span><span class="p">:</span> <span class="s2">"system"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="s2">"You are a assistant."</span><span class="p">},</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="p">]</span>
@@ -3588,7 +3588,7 @@ them oldest-first and stops the moment the conversation fits <code>max_tokens</c
 counts are floors, not targets. Here all nine have to go to get under the 80-token budget. Pass
 <code>keep_first=0</code> and <code>user 0</code> becomes droppable too, which leaves room for <code>assistant 4</code> to stay
 instead: <code>['system', 'assistant', 'user', 'assistant']</code>.</p>
-<p><code>keep_first</code> and <code>keep_last</code> count <strong>messages</strong>, not exchanges. A plain back-and-forth is 2
+<p><code>keep_first</code> and <code>keep_last</code> count <strong>messages</strong>. A plain back-and-forth is 2
 messages per exchange, but an agentic turn can be 5+ (user, assistant-with-tool_calls, one or more
 tool results, final assistant answer). <code>keep_last=2</code> on a tool-using conversation protects only
 the last 2 messages, which is likely mid-turn; pass more if you want whole exchanges kept.</p>
@@ -3609,7 +3609,7 @@ two-turn tool-using conversation:</p>
 answering it: the <code>assistant</code> carrying <code>tool_calls</code> and its <code>tool</code> result go together. The later
 tool-call group (index 6-7 in the original list) survived intact even though only its final
 <code>assistant</code> reply was inside the protected tail: the boundary was pushed outward to the group's
-edge rather than splitting it. <code>keep_first</code> follows the same rule, so a first message that opens a
+edge. <code>keep_first</code> follows the same rule, so a first message that opens a
 tool-call group keeps its whole group.</p>
 <h2 id="mask-instead-of-dropping">Mask instead of dropping<a class="headerlink" href="#mask-instead-of-dropping" title="Permanent link">&para;</a></h2>
 <p><code>compaction.mask_messages</code> keeps every message where it is and replaces old content with a short
@@ -3660,8 +3660,7 @@ candidate has been masked and the list still does not fit, <code>mask_messages</
 follow it with a trim.</p>
 <h2 id="summarize-instead-of-dropping">Summarize instead of dropping<a class="headerlink" href="#summarize-instead-of-dropping" title="Permanent link">&para;</a></h2>
 <p><code>trim_messages</code> discards the oldest turns outright. <code>summarize_messages</code> replaces them with one
-LLM-generated summary instead, so the conversation keeps <em>some</em> memory of what came before rather
-than none:</p>
+LLM-generated summary instead, so the conversation keeps <em>some</em> memory of what came before:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">client</span> <span class="o">=</span> <span class="n">aimu</span><span class="o">.</span><span class="n">client</span><span class="p">(</span><span class="s2">"ollama:qwen3:8b"</span><span class="p">)</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="n">messages</span> <span class="o">=</span> <span class="p">[</span>
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>    <span class="p">{</span><span class="s2">"role"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="s2">"Help me plan a weekend in Lisbon."</span><span class="p">},</span>
@@ -3694,8 +3693,8 @@ a continuation will need, and the task is what decides that. Before this, the su
 only the middle, and a run listed "the location" as an open question because "Lisbon" was only
 in the task. Expect the summary to restate the task briefly anyway: models tend to, despite the
 label. <code>keep_first=0</code> summarizes from the first message with no background block.</p>
-<p><code>client</code> is anything with a <code>generate(prompt: str) -&gt; str</code> method — a plain <code>BaseModelClient</code>, or
-<code>agent.as_model_client()</code> — passed in rather than constructed internally, so this function stays
+<p><code>client</code> is anything with a <code>generate(prompt: str) -&gt; str</code> method (a plain <code>BaseModelClient</code>, or
+<code>agent.as_model_client()</code>), passed in by the caller, so this function stays
 free of any provider dependency. It applies the same group-protection invariant as
 <code>trim_messages</code> when carving out the kept first and last messages, and the same "system messages
 always survive" rule. When nothing lies between the kept first and last messages, no
@@ -3750,7 +3749,7 @@ received.</p>
 </tbody>
 </table>
 <p>Options are the function's own keyword arguments, checked when the compaction is made, so a
-misspelled one raises then rather than on the first request.</p>
+misspelled one raises then, before any request is sent.</p>
 <p><strong>Mask first, trim as the backstop.</strong> Masking keeps the record of what happened but cannot bound
 growth on its own, since the notes still cost tokens; a trim bounds it but leaves no trace. Chained,
 the trim only ever drops messages masking has already reduced to notes:</p>
@@ -3788,8 +3787,7 @@ request that leaves out exactly what the previous one did says nothing; the agen
 across runs. A request that sends something the previous one left out reports it in the event's
 <code>restored</code> list, at <code>INFO</code>. A compaction that returns the conversation unchanged announces nothing.
 The event's <code>before_tokens</code>/<code>after_tokens</code> are AIMU's own estimate of the history and of what was
-sent, not a measurement of whatever the callable itself counted; a callable using a real tokenizer
-or a word count will disagree with these numbers.</p>
+sent; a callable that counts with a real tokenizer or a word count will disagree with these numbers.</p>
 <p><strong>If the compaction callable raises, the run raises.</strong> A compaction that can't be trusted to run
 should stop the turn, not be silently skipped while the caller believes their context is being
 managed — the same "failures are apparent" rule as everywhere else in AIMU.</p>
@@ -3841,8 +3839,8 @@ itself instead, assign the trimmed list back
 (<code>agent.model_client.messages = aimu.trim_messages(...)</code>), a permanent edit you made and that
 nothing needs to announce.</p>
 <p>Raising the model's own context window (<code>generate_kwargs={"context_length": N}</code> on Ollama; see
-<a href="../set-context-length/">set the context length</a>) is the other lever, when the model actually
-supports a larger one.</p>
+<a href="../set-context-length/">set the context length</a>) is the other lever, when the model supports a
+larger one.</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../explanation/context-management/">Context management</a>: the <em>why</em>, including what each
@@ -3850,7 +3848,7 @@ supports a larger one.</p>
 <li><a href="../observe-a-run/">Observe a run</a> — <code>ContextCompacted</code> and every other event <code>compaction=</code> and
   the rest of a run can emit.</li>
 <li><a href="../set-context-length/">Set the context length</a> — the other side of the same problem: making the
-  window itself bigger instead of making the conversation smaller.</li>
+  window itself bigger.</li>
 <li><a href="../cancel-a-run/">Cancel a run</a> — resuming from partial state, the async-only sibling concern to
   compacting state that's already there.</li>
 </ul>

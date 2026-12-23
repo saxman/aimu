@@ -3671,7 +3671,7 @@
 </span></code></pre></div>
 <p>The same <code>@aimu.tool</code> function can be used on either surface: the sync surface rejects async tools with a clear error, and the async surface accepts both.</p>
 <h2 id="parallel-the-headline-win">Parallel: the headline win<a class="headerlink" href="#parallel-the-headline-win" title="Permanent link">&para;</a></h2>
-<p><code>aio.Parallel</code> uses <code>asyncio.TaskGroup</code> instead of a thread pool. You get coroutine concurrency, structured cancellation, and <code>ExceptionGroup</code> aggregation when multiple workers fail.</p>
+<p><code>aio.Parallel</code> uses <code>asyncio.TaskGroup</code>. You get coroutine concurrency, structured cancellation, and <code>ExceptionGroup</code> aggregation when multiple workers fail.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu</span><span class="w"> </span><span class="kn">import</span> <span class="n">aio</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">parallel</span> <span class="o">=</span> <span class="n">aio</span><span class="o">.</span><span class="n">Parallel</span><span class="o">.</span><span class="n">from_client</span><span class="p">(</span>
@@ -3717,7 +3717,7 @@
 </span></code></pre></div>
 <p>State (<code>messages</code>, <code>system_message</code>, <code>tools</code>) is shared with the wrapped sync client. There's conceptually one client; the async wrapper just adds an awaitable interface.</p>
 <p>Calling <code>aio.client(HuggingFaceModel.X)</code> directly raises a <code>ValueError</code> pointing you at the pattern above.</p>
-<p><strong>Note:</strong> for in-process providers, "async" only buys event-loop integration (your handler doesn't block on inference). It does <em>not</em> unlock coroutine-level concurrency; the GIL and CUDA stream serialize execution anyway. If you need batch throughput from one HF model, use <code>model.generate(input_ids=batched)</code> directly, not concurrent <code>await</code> calls.</p>
+<p><strong>Note:</strong> for in-process providers, "async" only buys event-loop integration (your handler doesn't block on inference). It does <em>not</em> unlock coroutine-level concurrency; the GIL and CUDA stream serialize execution anyway. If you need batch throughput from one HF model, use <code>model.generate(input_ids=batched)</code> directly.</p>
 <h2 id="mixing-with-sync-code">Mixing with sync code<a class="headerlink" href="#mixing-with-sync-code" title="Permanent link">&para;</a></h2>
 <p>The two surfaces don't share class instances: <code>client.messages</code> isn't concurrency-safe, so a single client can't be used both ways simultaneously. If you have a sync handler that needs to spawn async work:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
@@ -3742,7 +3742,7 @@
 <ul>
 <li><strong>You're writing a notebook or a CLI script.</strong> Stick with the sync surface; it's one less concept.</li>
 <li><strong>You don't have a running event loop.</strong> Wrapping with <code>asyncio.run</code> is fine for one-shots, but if every call needs a wrap, you're not gaining anything over sync.</li>
-<li><strong>You're using HuggingFace / LlamaCpp and want concurrency.</strong> The async wrappers exist for event-loop integration, not parallelism; in-process inference is GIL-bound regardless of paradigm.</li>
+<li><strong>You're using HuggingFace / LlamaCpp and want concurrency.</strong> The async wrappers exist for event-loop integration; in-process inference is GIL-bound regardless of paradigm.</li>
 </ul>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>

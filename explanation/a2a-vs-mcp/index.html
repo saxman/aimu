@@ -3500,7 +3500,7 @@
 <ul>
 <li><strong>Streaming is approximate.</strong> The map from A2A SSE status/artifact events to AIMU <code>StreamChunk</code> phases is lossy; the bundled server emits a single final message rather than incremental task-status updates.</li>
 <li><strong><code>RemoteAgent.messages</code></strong> is best-effort: it records the local <code>(user, assistant)</code> exchange, not the remote agent's internal transcript, which A2A keeps opaque by design.</li>
-<li><strong>SDK version pin.</strong> AIMU pins <code>a2a-sdk</code> to the <code>0.3.x</code> line, whose pydantic-native API matches the broader A2A ecosystem and reference samples. The <code>1.x</code> line is a protobuf/gRPC transport rework with a still-churning surface; migrating to it is a tracked follow-up, not a blocker for interop today.</li>
+<li><strong>SDK version pin.</strong> AIMU pins <code>a2a-sdk</code> to the <code>0.3.x</code> line, whose pydantic-native API matches the broader A2A ecosystem and reference samples. The <code>1.x</code> line is a protobuf/gRPC transport rework with a still-churning surface; migrating to it is a tracked follow-up, and interop works today without it.</li>
 </ul>
 
 

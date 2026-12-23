@@ -3581,8 +3581,8 @@ invocation. Return <code>False</code> to block the call: the tool does not run, 
 <h2 id="say-why-you-refused">Say why you refused<a class="headerlink" href="#say-why-you-refused" title="Permanent link">&para;</a></h2>
 <p>A bare <code>False</code> tells the model only that <em>something</em> was disallowed. It does not say what, so its
 most likely next move is the identical call, and it burns iterations discovering nothing. Return
-<code>Denied(reason)</code> instead and the reason reaches the model in the tool message, which is what lets it
-correct the argument rather than repeat it:</p>
+<code>Denied(reason)</code> instead and the reason reaches the model in the tool message, which lets it
+correct the argument:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">urlparse</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="kn">import</span><span class="w"> </span><span class="nn">aimu</span>
@@ -3599,7 +3599,7 @@ correct the argument rather than repeat it:</p>
 </span></code></pre></div>
 <p>The model then sees <code>Tool 'submit_json' was not approved: 'evil.example' is not allowed; permitted
 hosts are ['api.example.com', 'docs.example.com']</code>.</p>
-<p>This is the shape to reach for when you want an <strong>argument-scoped</strong> rule rather than a per-tool one.
+<p>This is the shape to reach for when a rule depends on the <strong>arguments</strong>, beyond the tool name.
 Because the gate runs at dispatch, it covers every tool uniformly: built-ins, <code>@tool</code> functions, and
 MCP tools alike, including tools that expose no factory to configure.</p>
 <p>Three properties worth knowing:</p>
@@ -3639,7 +3639,7 @@ way the tool reads it, then resolve it, before comparing:</p>
 </span></code></pre></div>
 <p><code>resolve()</code> follows symlinks and collapses <code>..</code>. A relative path resolves against the process's
 working directory, which is also what the tool uses. Write the rule as an allowlist like this
-one: a path that slips past normalization then fails the check instead of passing it.</p>
+one: a path that slips past normalization then fails the check.</p>
 <h2 id="use-it">Use it<a class="headerlink" href="#use-it" title="Permanent link">&para;</a></h2>
 <p>Approval is part of the agent's tool-loop, so it lives on the <code>Agent</code> — a constructor field and a
 per-run override, mirroring <code>deps=</code>. (Tools are only ever executed by an agent, so there is no

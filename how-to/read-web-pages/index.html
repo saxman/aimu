@@ -3560,13 +3560,13 @@ what the question needs:</p>
 <li><strong>The first passage matched on the word "out" alone.</strong> The default ranker is BM25, which scores
   shared words and knows nothing about meaning. It ignores common English words ("the", "is",
   "of"; the list is <code>aimu.rag.bm25.STOPWORDS</code>), so a passage sharing only those with the question
-  is never shown, but any other shared word counts. Passages appear in page order, not score order,
-  so the strong match here is the second one.</li>
+  is never shown, but any other shared word counts. Passages appear in page order, so the strong
+  match here is the second one.</li>
 <li><strong>The outline and offsets say what was left out.</strong> The <em>Zones</em> section did not come back, and the
   outline shows where it is and how long it is.</li>
 <li><strong>The handle names this copy of the page.</strong> It is a digest of the URL and the text, so fetching
-  the same page again returns the same handle, and a page that changed in between gets a new one
-  rather than overwriting the copy an earlier answer came from.</li>
+  the same page again returns the same handle, and a page that changed in between gets a new one,
+  leaving the copy an earlier answer came from intact.</li>
 </ul>
 <p>Without a <code>question</code>, or when no passage shares a word with it (common words aside), <code>fetch_page</code> returns the opening of the
 page instead (6,000 characters by default) and says which of the two happened.</p>

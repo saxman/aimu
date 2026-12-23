@@ -3557,7 +3557,7 @@ and construction kwargs. A second instance for the same model reuses the loaded 
 separate cache entries and load weights independently.</p>
 <h2 id="checkpointing-long-running-experiments">Checkpointing long-running experiments<a class="headerlink" href="#checkpointing-long-running-experiments" title="Permanent link">&para;</a></h2>
 <p>For long agent runs (many iterations, hours of processing), save the live message state
-periodically so a failed run can resume rather than restart from zero.</p>
+periodically so a failed run can resume where it left off.</p>
 <h3 id="saving-state">Saving state<a class="headerlink" href="#saving-state" title="Permanent link">&para;</a></h3>
 <p>The live partial state during or after a failed run is on <code>agent.model_client.messages</code>
 (the live list), <strong>not</strong> <code>agent.messages</code> (the post-run snapshot, updated only on

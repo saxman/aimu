@@ -3601,7 +3601,7 @@ the next request.</p>
 <h2 id="what-gets-logged">What gets logged<a class="headerlink" href="#what-gets-logged" title="Permanent link">&para;</a></h2>
 <p>A WARNING is logged when a pull actually starts downloading, naming the model, the server, and the
 size of the layer. Ollama has no way to ask "is there an update?" before pulling, so the warning
-comes when bytes start moving, not before. Progress follows at INFO, and a completion line gives the
+comes only once bytes start moving. Progress follows at INFO, and a completion line gives the
 total downloaded. A model that was already up to date logs only at DEBUG.</p>
 <h2 id="when-a-model-is-not-installed">When a model is not installed<a class="headerlink" href="#when-a-model-is-not-installed" title="Permanent link">&para;</a></h2>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">client</span> <span class="o">=</span> <span class="n">aimu</span><span class="o">.</span><span class="n">client</span><span class="p">(</span><span class="s2">"ollama:qwen3:8b"</span><span class="p">)</span>

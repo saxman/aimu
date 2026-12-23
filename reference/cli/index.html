@@ -3550,7 +3550,7 @@
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">remote</span> <span class="o">=</span> <span class="n">RemoteAgent</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="s2">"http://localhost:9000"</span><span class="p">)</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="nb">print</span><span class="p">(</span><span class="n">remote</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s2">"Summarise the latest on small language models."</span><span class="p">))</span>
 </span></code></pre></div>
-<p>To serve an arbitrary <code>Runner</code> (a workflow, a custom agent) rather than a plain <code>Agent</code>, call <code>aimu.agents.serve_a2a(runner, port=9000)</code> from your own script instead of this CLI.</p>
+<p>This CLI serves only a plain <code>Agent</code>. To serve an arbitrary <code>Runner</code> (a workflow, a custom agent), call <code>aimu.agents.serve_a2a(runner, port=9000)</code> from your own script.</p>
 <h2 id="semantic-memory-server">Semantic memory server<a class="headerlink" href="#semantic-memory-server" title="Permanent link">&para;</a></h2>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nv">MEMORY_STORE_PATH</span><span class="o">=</span>./.aimu/memory<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>aimu.memory.mcp
 </span></code></pre></div>

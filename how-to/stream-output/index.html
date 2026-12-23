@@ -3728,7 +3728,7 @@
 </span></code></pre></div>
 <p>For chains, <code>chunk.iteration</code> is the chain step (0 for step 0, 1 for step 1, …).</p>
 <h2 id="streaming-from-the-async-surface">Streaming from the async surface<a class="headerlink" href="#streaming-from-the-async-surface" title="Permanent link">&para;</a></h2>
-<p>Every async surface call that returns a stream produces an <code>AsyncIterator[StreamChunk]</code> instead of an <code>Iterator[StreamChunk]</code>. The chunk type is identical; only the consumption protocol differs. Use <code>async for</code>:</p>
+<p>Every async surface call that returns a stream produces an <code>AsyncIterator[StreamChunk]</code>. The chunk type is identical; only the consumption protocol differs. Use <code>async for</code>:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu</span><span class="w"> </span><span class="kn">import</span> <span class="n">aio</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
@@ -3739,7 +3739,7 @@
 </span></code></pre></div>
 <p><code>include=</code> works identically. The same applies to <code>await aio.Agent.run(stream=True)</code> and every async workflow's <code>run(stream=True)</code>. See <a href="../use-async/">how-to: use async</a> for the full async surface walkthrough.</p>
 <h2 id="trace-a-run">Trace a run<a class="headerlink" href="#trace-a-run" title="Permanent link">&para;</a></h2>
-<p>Two helpers turn a run into something you can read or inspect, instead of re-implementing the phase-dispatch loop or reconstructing tool calls by hand.</p>
+<p>Two helpers turn a run into something you can read or inspect, with no phase-dispatch loop or tool-call reconstruction to write by hand.</p>
 <h3 id="pretty_print-render-a-stream-to-the-console"><code>pretty_print</code>: render a stream to the console<a class="headerlink" href="#pretty_print-render-a-stream-to-the-console" title="Permanent link">&para;</a></h3>
 <p><code>pretty_print(stream)</code> consumes any <code>StreamChunk</code> iterator (<code>client.chat(stream=True)</code>, <code>Agent.run(stream=True)</code>, or any workflow run) and writes a readable transcript: tool calls flagged, generated text streamed inline, reasoning optional. It returns the concatenated <code>GENERATING</code> text, so you get the final answer as well as the printed transcript.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">aimu</span>
@@ -3784,14 +3784,14 @@
 </span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">call</span><span class="p">[</span><span class="s2">"iteration"</span><span class="p">],</span> <span class="n">call</span><span class="p">[</span><span class="s2">"tool"</span><span class="p">],</span> <span class="n">call</span><span class="p">[</span><span class="s2">"arguments"</span><span class="p">],</span> <span class="s2">"-&gt;"</span><span class="p">,</span> <span class="n">call</span><span class="p">[</span><span class="s2">"result"</span><span class="p">])</span>
 </span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="c1"># 1 letter_counter {'word': 'strawberry', 'letter': 'r'} -&gt; 3</span>
 </span></code></pre></div>
-<p><code>iteration</code> increments once per assistant turn that contains tool calls, so you can see how many rounds the agent took. <code>arguments</code> is the parsed argument dict (it handles models that emit <code>parameters</code> instead of <code>arguments</code>); <code>result</code> is the matching tool-role content, or <code>""</code> if none.</p>
+<p><code>iteration</code> increments once per assistant turn that contains tool calls, so you can see how many rounds the agent took. <code>arguments</code> is the parsed argument dict (it also handles models that emit the key as <code>parameters</code>); <code>result</code> is the matching tool-role content, or <code>""</code> if none.</p>
 <h3 id="tell-agent-loop-turns-from-user-input">Tell agent-loop turns from user input<a class="headerlink" href="#tell-agent-loop-turns-from-user-input" title="Permanent link">&para;</a></h3>
 <p>The agent continues a tool-using run by calling <code>chat()</code> with no user message (a turn on the current messages), so it injects <strong>no</strong> synthetic user turn between successful tool rounds. Two narrower cases do inject a user turn: the opt-in <code>final_answer_prompt</code> at the iteration cap, and the <code>continuation_prompt</code> recovery nudge when a turn comes back degenerate (no content, no tool calls). A replayed history can't tell either from real input unless it's marked, so AIMU tags them with an inert <code>provenance</code> key (<code>message.get(aimu.PROVENANCE_KEY)</code> is <code>PROVENANCE_FINAL_ANSWER</code>, <code>PROVENANCE_CONTINUATION</code> for the recovery nudge, or <code>PROVENANCE_PROACTIVE</code> for scheduler pushes; genuine input is untagged). See <a href="../persist-conversations/#distinguish-agent-loop-turns-from-user-input">Persist conversations</a> for the display pattern.</p>
 <h2 id="streaming-structured-output">Streaming structured output<a class="headerlink" href="#streaming-structured-output" title="Permanent link">&para;</a></h2>
 <p><code>stream=True</code> combines with <code>schema=</code>: thinking / generation chunks stream live, then a terminal
 <code>DONE</code> chunk carries <code>{"result": &lt;validated object&gt;}</code> (also on <code>client.last_structured</code>). See
 <a href="../use-structured-output/#streaming-structured-output">Get structured output</a> for the full contract
-and the Anthropic caveat (it streams the JSON, not thinking).</p>
+and the Anthropic caveat (it usually streams the JSON without thinking).</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../explanation/streamchunk-model/">Explanation: StreamChunk model</a>: one chunk type for all contexts</li>

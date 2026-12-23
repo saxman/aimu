@@ -3631,7 +3631,7 @@ next. A login flow works end to end: <code>find_forms</code> scrapes the login f
 <code>submit_form(url, method="GET")</code> reads a page behind the login using that cookie.</p>
 <h2 id="call-a-json-api">Call a JSON API<a class="headerlink" href="#call-a-json-api" title="Permanent link">&para;</a></h2>
 <p><code>submit_json(url, payload, method="POST")</code> is the JSON counterpart to <code>submit_form</code>. The model
-supplies <code>payload</code> as a <strong>structured object</strong>, not a string of JSON, so it never hand-serializes:
+supplies <code>payload</code> as a <strong>structured object</strong>, so it never hand-serializes JSON:
 the <code>@tool</code> decorator advertises the parameter as a JSON Schema <code>object</code> and validates the model's
 argument at dispatch. The body goes out JSON-encoded with the matching <code>Content-Type</code>.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">agent</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s2">"Create an item named 'widget' with tags ['a','b'] at https://api.example.com/items."</span><span class="p">)</span>
@@ -3665,7 +3665,7 @@ arbitrary-target write is a confused-deputy risk. The control for that is the
 with a reason.</p>
 <h3 id="redirects-stop-at-the-host-boundary">Redirects stop at the host boundary<a class="headerlink" href="#redirects-stop-at-the-host-boundary" title="Permanent link">&para;</a></h3>
 <p>Both submit tools follow a redirect only while it stays on the <strong>same host</strong>. A cross-host redirect
-is reported instead of followed, naming the target:</p>
+comes back as a report naming the target:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>Status: 307
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>URL: http://site.example/start
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>Not followed: this redirects to http://other.example/sink on a different host. Nothing was sent
@@ -3678,7 +3678,7 @@ leak — the payload is.) Refusing the hop puts the new host back in front of th
 because reaching it now takes a fresh tool call that the policy sees.</p>
 <p>Same-host redirects are followed, which is what keeps the login flow above working in one call, with
 a 301/302/303 downgrading to a bodyless <code>GET</code> exactly as <code>requests</code> and browsers do. A chain is
-capped at five hops, and hitting the cap is reported rather than followed further. The read tools are
+capped at five hops, and hitting the cap ends the chain with a report. The read tools are
 unaffected: a redirected <code>GET</code> carries no body and no credential, so <code>requests</code>' own handling stays
 in charge there.</p>
 <h3 id="control-the-session">Control the session<a class="headerlink" href="#control-the-session" title="Permanent link">&para;</a></h3>

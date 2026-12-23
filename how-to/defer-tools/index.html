@@ -3551,8 +3551,7 @@ loads a model costs nothing until an agent asks for it. On <code>aimu.aio</code>
 <p>If <code>build</code> raises, or returns something other than a list of named tool callables, the load fails
 cleanly: <code>load_tools</code> returns <code>Could not load '&lt;name&gt;': &lt;error&gt;</code>, the failure is logged at WARNING, and the
 group stays loadable, so a later load retries the build. On <code>aimu.aio</code>, a caller cancelled while a build is
-running stops waiting, but the build keeps going, and the next load of that group joins it instead of
-starting a second one.</p>
+running stops waiting, but the build keeps going, and the next load of that group joins the running build.</p>
 <h2 id="restore-loads-without-a-model-call">Restore loads without a model call<a class="headerlink" href="#restore-loads-without-a-model-call" title="Permanent link">&para;</a></h2>
 <p>A host rebuilding an agent for a resumed conversation can replay its loads directly:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">previously_loaded</span><span class="p">:</span>

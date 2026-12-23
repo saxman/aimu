@@ -3569,8 +3569,8 @@
 
 
 <h1 id="get-structured-output">Get structured output<a class="headerlink" href="#get-structured-output" title="Permanent link">&para;</a></h1>
-<p>Pass <code>schema=</code> to <code>chat()</code> or <code>generate()</code> to get a validated, typed object back instead of
-a string. <code>schema</code> may be a <strong>dataclass</strong> (dependency-free) or a <strong>Pydantic v2 model</strong>.</p>
+<p>Pass <code>schema=</code> to <code>chat()</code> or <code>generate()</code> to get a validated, typed object back. <code>schema</code>
+may be a <strong>dataclass</strong> (dependency-free) or a <strong>Pydantic v2 model</strong>.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">aimu</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
@@ -3593,8 +3593,8 @@ a string. <code>schema</code> may be a <strong>dataclass</strong> (dependency-fr
   parsed.</li>
 </ul>
 <p>Either way you get a validated instance or a <code>ValueError</code> (parsing failed). The choice is
-based on the model's static capability, not on catching a runtime error, so a genuine
-provider failure surfaces rather than silently downgrading.</p>
+based on the model's static capability, so a provider failure surfaces rather than silently
+downgrading.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">aimu</span><span class="o">.</span><span class="n">client</span><span class="p">(</span><span class="s2">"openai:gpt-4.1"</span><span class="p">)</span><span class="o">.</span><span class="n">supports_structured_output</span>      <span class="c1"># True  (native)</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">aimu</span><span class="o">.</span><span class="n">client</span><span class="p">(</span><span class="s2">"ollama:qwen3.5:9b"</span><span class="p">)</span><span class="o">.</span><span class="n">supports_structured_output</span>   <span class="c1"># True  (Ollama format=)</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">aimu</span><span class="o">.</span><span class="n">client</span><span class="p">(</span><span class="s2">"hf:Qwen/Qwen3-8B"</span><span class="p">)</span><span class="o">.</span><span class="n">supports_structured_output</span>    <span class="c1"># False (prompt-and-parse)</span>
@@ -3647,7 +3647,7 @@ show thinking / generation live, and the validated object is delivered two ways:
 </span></code></pre></div>
 <p>An <code>include=</code> filter still applies to the thinking/generation phases, but the terminal result chunk
 is <strong>always</strong> emitted so the payload is never filtered away.</p>
-<p><strong>Anthropic usually streams the JSON, not thinking.</strong> On most of its catalog the structured mode
+<p><strong>Anthropic usually streams the JSON without thinking.</strong> On most of its catalog the structured mode
 is a forced tool, which the API forbids alongside extended thinking, so the stream yields the answer
 JSON as it is built (GENERATING chunks) with no THINKING, and a <code>thinking=</code> level is warned about and
 dropped. The models on native JSON outputs (Fable 5.1/5.2, Opus 5.5, Sonnet 5.5) keep thinking,

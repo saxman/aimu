@@ -3633,8 +3633,8 @@ file into the directory, and it shows up on the next call, with no restart and n
 <li><strong>UTF-8 text and PDFs.</strong> A PDF is converted to Markdown when read (one <code>## Page N</code> heading per page), so
   it can be read and searched like any document, but it is read-only: <code>write</code> and <code>edit</code> on a <code>.pdf</code> path
   raise <code>ValueError</code>. Any other non-text file, and a PDF with no text layer (scanned) or a password, is
-  skipped and logged at <code>WARNING</code> naming the file, so a document that will never appear says so instead of
-  vanishing. <code>store.unreadable()</code> returns <code>{path: reason}</code> for each, and <code>list_documents</code> shows the agent the
+  skipped and logged at <code>WARNING</code> naming the file, so you can see why a document never appears.
+  <code>store.unreadable()</code> returns <code>{path: reason}</code> for each, and <code>list_documents</code> shows the agent the
   same. For a non-text file, convert it to text (or Markdown) first; a scanned PDF needs OCR.</li>
 <li><strong>Dot-files and dot-directories are ignored</strong>, silently: <code>.DS_Store</code>, <code>.git/</code>, <code>.gitkeep</code> are
   not documents anyone placed there.</li>
@@ -3696,7 +3696,7 @@ match unique. If you do mean the first of several, say so where it can be seen:<
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">agent</span><span class="o">.</span><span class="n">tools</span> <span class="o">+=</span> <span class="n">make_document_tools</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
 </span></code></pre></div>
 <p>Because these tool names are distinct from <code>make_memory_tools</code>' (<code>store_memory</code> etc.), one agent can carry both: a <code>SemanticMemoryStore</code> for facts and a <code>DocumentStore</code> for documents. These are the in-process counterpart to the <code>aimu.memory.document_mcp</code> server below.</p>
-<p><strong>Reach for <code>edit_document</code> rather than <code>save_document</code> to change part of a document.</strong>
+<p><strong>To change part of a document, use <code>edit_document</code>.</strong>
 <code>read_document</code> returns a <em>window</em> of a long document and <code>save_document</code> replaces the whole
 thing, so the read-modify-save round-trip would delete everything outside the window. It is
 refused: <code>save_document</code> will not replace a document whose current text it has not shown the

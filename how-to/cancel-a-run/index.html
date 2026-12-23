@@ -3499,14 +3499,14 @@ the loop), so an in-flight model request or tool round is interrupted cleanly. <
 </span></code></pre></div>
 <h2 id="wiring-stop-into-an-app">Wiring <code>/stop</code> into an app<a class="headerlink" href="#wiring-stop-into-an-app" title="Permanent link">&para;</a></h2>
 <p>To cancel a turn <em>while it is running</em>, the app must keep reading input concurrently with the turn,
-so run each turn as a background <code>RunHandle</code> rather than awaiting it inline. The
+so run each turn as a background <code>RunHandle</code>. The
 <a href="../build-personal-assistant/">personal-assistant example</a> does exactly this: its serve loop starts
 each turn as a <code>RunHandle</code>, and a <code>/stop</code> message cancels the current one (which then reports
 "(stopped)" and persists its partial state, while the daemon keeps serving).</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../build-personal-assistant/">Build a personal assistant</a>: the <code>/stop</code> demo in context</li>
-<li><a href="../use-an-inbox/">Give a running agent an inbox</a>: redirect a run instead of stopping it</li>
+<li><a href="../use-an-inbox/">Give a running agent an inbox</a>: redirect a run while it keeps its context</li>
 <li><a href="../use-async/">Use async (<code>aio</code>)</a>: the async surface this lives on</li>
 </ul>
 

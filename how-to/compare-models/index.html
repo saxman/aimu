@@ -3554,8 +3554,8 @@ dataset.</p>
 <p>Everything here works because a provider swap is a string change, so any difference you observe comes
 from the models.</p>
 <h2 id="1-what-does-this-model-claim-it-can-do">1. What does this model claim it can do?<a class="headerlink" href="#1-what-does-this-model-claim-it-can-do" title="Permanent link">&para;</a></h2>
-<p>Capabilities are declared on the model spec, not discovered at runtime, so you can read them before
-spending a token. Any client exposes the enum member it was built from:</p>
+<p>Capabilities are declared on the model spec, so you can read them before spending a token. Any
+client exposes the enum member it was built from:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">aimu</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">client</span> <span class="o">=</span> <span class="n">aimu</span><span class="o">.</span><span class="n">client</span><span class="p">(</span><span class="s2">"ollama:qwen3.5:9b"</span><span class="p">)</span>
@@ -3576,12 +3576,12 @@ you're deciding <em>which</em> model to try:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">aimu</span><span class="o">.</span><span class="n">resolve_model_enum</span><span class="p">(</span><span class="s2">"QWEN_3_8B"</span><span class="p">)</span>                 <span class="c1"># searches every installed provider</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">aimu</span><span class="o">.</span><span class="n">resolve_model_enum</span><span class="p">(</span><span class="s2">"anthropic:claude-sonnet-4-6"</span><span class="p">)</span>
 </span></code></pre></div>
-<p>When a bare name ships under several providers, AIMU picks one that's available locally and says so
-at <code>WARNING</code> level rather than choosing silently. Pin the provider with a full
-<code>"provider:model_id"</code> string when the choice matters, which for a comparison it usually does.</p>
-<p>A claim AIMU doesn't ship a spec for raises rather than running with guessed capabilities. That is
-deliberate: a wrong guess about tool support or a context window shows up as a confusing failure
-three layers down. See <a href="../add-new-model/">add a new model</a> to register one, or the
+<p>When a bare name ships under several providers, AIMU picks one that's available locally and logs the
+choice at <code>WARNING</code> level. Pin the provider with a full <code>"provider:model_id"</code> string when the choice
+matters, which for a comparison it usually does.</p>
+<p>A claim AIMU doesn't ship a spec for raises. AIMU never guesses capabilities, because a wrong guess
+about tool support or a context window shows up as a confusing failure three layers down. See
+<a href="../add-new-model/">add a new model</a> to register one, or the
 <a href="../../reference/model-matrix/">model matrix</a> for the full table.</p>
 <p>To see what you can run right now without downloading anything:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">aimu</span><span class="o">.</span><span class="n">available_text_models</span><span class="p">()</span>   <span class="c1"># running Ollama, then the HF cache, then reachable local servers</span>
@@ -3617,12 +3617,12 @@ didn't report them (in-process HuggingFace and llama.cpp never do). It's a plain
 </span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="c1"># {"input_tokens": 18, "output_tokens": 61, "total_tokens": 79}</span>
 </span></code></pre></div>
 <p>Streaming populates it too, but only once the stream is fully consumed; reading it mid-stream gives
-<code>None</code>. AIMU reports tokens and not dollars, deliberately: a price table would be stale within
-weeks, and the token counts are the part that doesn't change.</p>
+<code>None</code>. AIMU deliberately reports tokens only: a price table would be stale within weeks, and the
+token counts are the part that doesn't change.</p>
 <h2 id="4-what-did-each-one-actually-do">4. What did each one actually do?<a class="headerlink" href="#4-what-did-each-one-actually-do" title="Permanent link">&para;</a></h2>
 <p>An answer string hides the interesting part. Two ways to see the work.</p>
-<p><strong>Watch it happen.</strong> A streamed run is labelled by phase, so reasoning, tool calls, and output are
-separable rather than concatenated:</p>
+<p><strong>Watch it happen.</strong> A streamed run is labelled by phase, so reasoning, tool calls, and output
+stay separable:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">for</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="n">client</span><span class="o">.</span><span class="n">chat</span><span class="p">(</span><span class="s2">"How many r's in strawberry?"</span><span class="p">,</span> <span class="n">stream</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">chunk</span><span class="o">.</span><span class="n">phase</span><span class="o">.</span><span class="n">value</span><span class="si">}</span><span class="s2">] </span><span class="si">{</span><span class="n">chunk</span><span class="o">.</span><span class="n">content</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </span></code></pre></div>
@@ -3647,9 +3647,9 @@ answer. This is where you see which is which.</p>
 </span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>    <span class="n">reply</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">chat</span><span class="p">(</span><span class="n">TASK</span><span class="p">,</span> <span class="n">thinking</span><span class="o">=</span><span class="n">effort</span><span class="p">)</span>
 </span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">effort</span><span class="p">,</span> <span class="n">client</span><span class="o">.</span><span class="n">last_usage</span><span class="p">[</span><span class="s2">"output_tokens"</span><span class="p">],</span> <span class="n">reply</span><span class="p">)</span>
 </span></code></pre></div>
-<p>A model that can't honour the request warns and answers anyway rather than raising, so this loop
-survives being pointed at a different model. Which models can be steered is the ◆ column
-in the <a href="../../reference/model-matrix/">model matrix</a>; the mechanics are in
+<p>A model that can't honour the request warns and answers anyway, so this loop survives being pointed
+at a different model. Which models can be steered is the ◆ column in the
+<a href="../../reference/model-matrix/">model matrix</a>; the mechanics are in
 <a href="../control-thinking/">control thinking effort</a>.</p>
 <h2 id="6-scale-it-to-a-dataset">6. Scale it to a dataset<a class="headerlink" href="#6-scale-it-to-a-dataset" title="Permanent link">&para;</a></h2>
 <p>One prompt tells you an anecdote. <code>Benchmark</code> runs the same prompt across many clients over a
@@ -3689,10 +3689,9 @@ runs per row.</p>
 </span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>    <span class="s2">"agentic"</span><span class="p">:</span> <span class="n">agent</span><span class="o">.</span><span class="n">as_model_client</span><span class="p">(),</span>
 </span><span id="__span-11-5"><a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="p">})</span>
 </span></code></pre></div>
-<p>That is the comparison worth running: it tells you whether the scaffolding
-you built around it earned its keep. See <a href="../benchmark-models/">benchmark models</a> for the harness in
-detail and <a href="../integrate-deepeval/">integrate DeepEval</a> for metric-based scoring instead of a
-free-text judge.</p>
+<p>That is the comparison worth running: it tells you whether the scaffolding you built around it
+earned its keep. See <a href="../benchmark-models/">benchmark models</a> for the harness in detail and
+<a href="../integrate-deepeval/">integrate DeepEval</a> for metric-based scoring.</p>
 <h2 id="when-a-model-isnt-reachable">When a model isn't reachable<a class="headerlink" href="#when-a-model-isnt-reachable" title="Permanent link">&para;</a></h2>
 <p>Comparison runs hit dead servers and missing keys. AIMU raises rather than falling back silently, so
 a model that didn't answer is never mistaken for a model that answered badly:</p>

@@ -3655,7 +3655,7 @@
 <h3 id="text-aimu_language_model">Text: <code>AIMU_LANGUAGE_MODEL</code><a class="headerlink" href="#text-aimu_language_model" title="Permanent link">&para;</a></h3>
 <p>Resolution order is env var → local discovery → error:</p>
 <ol>
-<li><code>AIMU_LANGUAGE_MODEL</code>, if set. It is validated immediately with <code>resolve_model()</code>, so a typo'd id raises at resolution time rather than at the first request.</li>
+<li><code>AIMU_LANGUAGE_MODEL</code>, if set. It is validated immediately with <code>resolve_model()</code>, so a typo'd id raises at resolution time, before any request is made.</li>
 <li>Otherwise the first <em>already-available</em> local model: a running Ollama server → the local HuggingFace cache → a reachable local OpenAI-compatible server, preferring a tool-capable one. The pick is logged at <code>WARNING</code>, so an implicit default is never silent.</li>
 <li>Otherwise <code>ValueError</code>, naming the installed text providers.</li>
 </ol>
@@ -3679,7 +3679,7 @@
 <li><code>AIMU_TRANSCRIPTION_MODEL</code>: <code>"openai:&lt;model_id&gt;"</code> or <code>"hf:&lt;repo_id&gt;"</code>.</li>
 <li><code>AIMU_EMBEDDING_MODEL</code>: <code>"openai:&lt;model_id&gt;"</code> (needs <code>OPENAI_API_KEY</code>), <code>"ollama:&lt;model_id&gt;"</code>, or <code>"hf:&lt;repo_id&gt;"</code> (the <code>[hf]</code> extra).</li>
 </ul>
-<p>The built-in tools construct their client lazily on first call from these same variables. To bind a specific client to one agent instead of using the process-wide singleton, build the tool yourself with <code>make_image_tool(client)</code> / <code>make_audio_tool(client)</code> / <code>make_speech_tool(client)</code>.</p>
+<p>The built-in tools construct a process-wide client lazily on first call from these same variables. To bind a specific client to one agent, build the tool yourself with <code>make_image_tool(client)</code> / <code>make_audio_tool(client)</code> / <code>make_speech_tool(client)</code>.</p>
 <h2 id="mcp-server-storage-paths">MCP server storage paths<a class="headerlink" href="#mcp-server-storage-paths" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

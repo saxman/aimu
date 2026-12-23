@@ -3598,8 +3598,8 @@ next turn, by which point the run has finished doing the wrong thing.</p>
 <p><code>Inbox</code> is the third option. The agent loop asks for pending messages at each round boundary and
 sends whatever it gets as that round's user message, on a model call it was going to make anyway.
 The run is redirected rather than restarted.</p>
-<p>This is the complement to <a href="../cancel-a-run/">cancelling a run</a>, not a replacement for it:
-cancelling throws the turn away, an inbox keeps the context and changes where it is pointed.</p>
+<p>This complements <a href="../cancel-a-run/">cancelling a run</a>: cancelling throws the turn away, an inbox
+keeps the context and changes where it is pointed.</p>
 <h2 id="the-protocol">The protocol<a class="headerlink" href="#the-protocol" title="Permanent link">&para;</a></h2>
 <p><code>aimu.agents.inbox.Inbox</code> is a <code>Protocol</code> with one method:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Protocol</span>
@@ -3651,8 +3651,8 @@ class to inherit.</p>
 </span></code></pre></div>
 <p>Identical on the async surface (<code>aio.Agent(inbox=...)</code> / <code>await agent.run(..., inbox=...)</code>), and
 <code>SkillAgent</code> takes it on both.</p>
-<p>One case it does <strong>not</strong> cover: <code>run(schema=...)</code> makes a single structured-output turn instead of
-running the tool loop, so there is no round boundary to drain at and the inbox is unused.</p>
+<p>One case it does <strong>not</strong> cover: <code>run(schema=...)</code> makes a single structured-output turn, so there
+is no round boundary to drain at and the inbox is unused.</p>
 <h2 id="where-a-message-lands">Where a message lands<a class="headerlink" href="#where-a-message-lands" title="Permanent link">&para;</a></h2>
 <p>The loop checks for a pending message at each of the three round-boundary branches, and what the
 message does differs by branch:</p>
@@ -3670,7 +3670,7 @@ message does differs by branch:</p>
 </tr>
 <tr>
 <td>After a degenerate turn (no content, no tool calls)</td>
-<td><strong>Replaces</strong> the built-in continuation nudge, rather than running alongside it</td>
+<td><strong>Replaces</strong> the built-in continuation nudge</td>
 </tr>
 <tr>
 <td>After what would have been the final turn</td>
@@ -3695,9 +3695,9 @@ the message:</p>
 <li><code>aimu.pretty_print</code> and <code>CLIChannel</code> print a <code>[message] &lt;text&gt;</code> line, ungated by the
   <code>show_thinking</code> / <code>show_tools</code> flags (it is one line per delivered round, and it is what explains
   a run changing direction).</li>
-<li><code>WebChannel</code> emits a frame of its own, <code>{"type": "inbox", "text": str}</code>, rather than a third
-  <code>reason</code> on its <code>loop</code> frame. <code>loop</code> means the loop injected the round, and conflating the two
-  would attribute the user's words to the assistant.</li>
+<li><code>WebChannel</code> emits a frame of its own, <code>{"type": "inbox", "text": str}</code>. Its <code>loop</code> frame means
+  the loop injected the round, so adding a third <code>reason</code> to that frame would attribute the user's
+  words to the assistant.</li>
 </ul>
 <p>In the stored transcript, a delivered message is an ordinary <code>{"role": "user"}</code> entry carrying <strong>no
 provenance tag</strong>, unlike the loop's own <code>PROVENANCE_CONTINUATION</code> / <code>PROVENANCE_FINAL_ANSWER</code>
@@ -3706,7 +3706,7 @@ through a different channel; they are not a prompt the loop composed for itself.
 <h2 id="the-round-budget">The round budget<a class="headerlink" href="#the-round-budget" title="Permanent link">&para;</a></h2>
 <p><code>max_iterations</code> bounds <em>autonomous</em> iteration: how far the loop may run with no human in it. A
 delivered message puts a human back in the loop, so it resets the budget. The cap is measured from
-the round the last message landed in, not from the raw round count.</p>
+the round the last message landed in.</p>
 <p>Without the reset, a long-running delegate would spend its whole messageable window on the rounds
 before you said anything, and a late message could still be cut off by the forced wrap-up moments
 later. A run that is never messaged has its cap unaffected.</p>
@@ -3718,17 +3718,15 @@ human message. Past the cap the loop logs once:</p>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>A drain returning already-delivered messages instead of the unread slice does this.
 </span></code></pre></div>
 <p>The count is the run's <code>max_iterations</code> (10 by default), since the allowance is one extension per
-permitted round. Past that point the loop stops extending while still <em>delivering</em> the message, so
-a host that genuinely messages this often gets a turn that ends sooner rather than one that drops
-input. If you see that warning, your drain is not advancing its cursor.</p>
+permitted round. Past that point the loop stops extending while still <em>delivering</em> the message, so a
+host that messages this often gets a turn that ends sooner, and no input is dropped. If you see that
+warning, your drain is not advancing its cursor.</p>
 <h2 id="one-reader-per-run-and-the-name-it-is-opened-under">One reader per run, and the name it is opened under<a class="headerlink" href="#one-reader-per-run-and-the-name-it-is-opened-under" title="Permanent link">&para;</a></h2>
-<p><code>reader()</code> is called per run rather than once per <code>Inbox</code>, and the reason for that
-constrains what a host can key on. Under sequential tool dispatch, a spawned sub-agent's loop
-executes in the <em>same</em> asyncio task as the agent that spawned it, so a reader keyed by task would
-let two runs consume each other's messages. Two runs of the same agent type would collide on a name
-for the same reason.</p>
-<p>The run's name is passed to <code>reader(agent)</code> so a host can route a message to one run instead of
-broadcasting to every drain:</p>
+<p><code>reader()</code> is called once per run, and the reason for that constrains what a host can key on. Under
+sequential tool dispatch, a spawned sub-agent's loop executes in the <em>same</em> asyncio task as the
+agent that spawned it, so a reader keyed by task would let two runs consume each other's messages.
+Two runs of the same agent type would collide on a name for the same reason.</p>
+<p>The run's name is passed to <code>reader(agent)</code> so a host can route a message to a single run:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">RoutedInbox</span><span class="p">:</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_per_agent</span> <span class="o">=</span> <span class="p">{}</span>      <span class="c1"># agent name -&gt; list of pending messages</span>
@@ -3755,23 +3753,23 @@ should not end a run that is otherwise working:</p>
 <ul>
 <li><code>reader()</code> raises.</li>
 <li>The drain raises.</li>
-<li>The drain returns the wrong shape. A bare <code>str</code> is <strong>refused rather than iterated</strong>: <code>str</code> is
-  iterable, so an unchecked drain would accept <code>"stop"</code> and deliver it as four one-character
-  messages, which is worse than a raise for looking like it worked.</li>
+<li>The drain returns the wrong shape. A bare <code>str</code> is <strong>refused</strong>: <code>str</code> is iterable, so an unchecked
+  drain would accept <code>"stop"</code> and deliver it as four one-character messages, which is worse than a
+  raise for looking like it worked.</li>
 <li>The drain never advances its cursor (the budget cap above).</li>
 </ul>
-<p>One shape is refused instead, and refused <em>before</em> the run starts rather than ending one in
-progress: a <code>reader</code> the loop cannot call. <code>isinstance</code> cannot catch it first, because a
-<code>runtime_checkable</code> Protocol only checks that the method exists. So the loop's constructor rehearses
-the real call and raises <code>TypeError</code> naming the class, the signature it found, and the fix:</p>
+<p>One shape is refused outright, <em>before</em> the run starts: a <code>reader</code> the loop cannot call.
+<code>isinstance</code> cannot catch it first, because a <code>runtime_checkable</code> Protocol only checks that the
+method exists. So the loop's constructor rehearses the real call and raises <code>TypeError</code> naming the
+class, the signature it found, and the fix:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>...QueueInbox.reader() cannot be called the way an agent's loop calls it: reader(agent),
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>passing the name of the run opening the reader as one positional argument. Widen the signature
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>in the class body, `def reader(self, agent=None)`, ...
 </span></code></pre></div>
-<p>This one is an error rather than a log line because an inbox that never delivers is
-indistinguishable from a user who never typed: it was the one failure here a host could not
-discover. It fails open on a reader whose signature cannot be read (a <code>functools.partial</code> over a
-C-implemented function), since an unreadable signature is no evidence of a wrong one.</p>
+<p>This one raises because an inbox that never delivers is indistinguishable from a user who never
+typed: it was the one failure here a host could not discover. It fails open on a reader whose
+signature cannot be read (a <code>functools.partial</code> over a C-implemented function), since an unreadable
+signature is no evidence of a wrong one.</p>
 <h2 id="one-mailbox-for-a-roster-of-sub-agents">One mailbox for a roster of sub-agents<a class="headerlink" href="#one-mailbox-for-a-roster-of-sub-agents" title="Permanent link">&para;</a></h2>
 <p>An <code>Inbox</code> reaches spawned sub-agents through the factory's <code>inbox=</code> argument, which every spawned
 agent reads. A spec has no <code>inbox</code> key: an inbox is a hook into the worker's loop, so a per-type one
@@ -3823,7 +3821,7 @@ have the whole language of your own application available.</p>
 <ul>
 <li>Notebook <a href="https://github.com/saxman/aimu/blob/main/notebooks/29-agent-inbox.qmd">29 - An Agent's Inbox</a>:
   the runnable version of this page, including a threaded host and the async twin</li>
-<li><a href="../cancel-a-run/">Cancel a run</a>: stop a run instead of redirecting it</li>
+<li><a href="../cancel-a-run/">Cancel a run</a>: stop a run outright</li>
 <li><a href="../spawn-subagents/">Spawn sub-agents</a>: the factory <code>inbox=</code> and <code>build_agent</code> among the rest of a spawn roster</li>
 <li><a href="../../reference/stream-phases/">Stream phases</a>: <code>INBOX</code> next to the other phases, and how it
   differs from <code>CONTINUING</code></li>

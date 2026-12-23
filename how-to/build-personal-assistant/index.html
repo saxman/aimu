@@ -3585,7 +3585,7 @@ ships three async-first primitives for exactly the pieces that go beyond a singl
 </tr>
 </tbody>
 </table>
-<p>These are <strong>library primitives</strong>, not an app. A complete single-user daemon that wires them
+<p>These are <strong>library primitives</strong>; a complete single-user daemon that wires them
 together lives in <a href="https://github.com/saxman/aimu/tree/main/examples/personal-assistant"><code>examples/personal-assistant/</code></a>.
 Model-agnostic LLMs, multi-agent routing, voice I/O, and persistent memory already exist
 elsewhere in AIMU, so they are not duplicated here.</p>
@@ -3670,10 +3670,10 @@ a second tool:</p>
 </span></code></pre></div>
 <p><code>update_skill(name, *, description=None, body=None, skills_dir)</code> writes only the fields you pass and
 puts every other key in the file back as it was, including the spec's optional <code>license</code>,
-<code>compatibility</code>, and <code>allowed-tools</code>. That is why it exists rather than <code>write_skill(overwrite=True)</code>,
-which emits <code>name</code>, <code>description</code>, and <code>metadata</code> and drops the rest. It cannot rename a skill (the
+<code>compatibility</code>, and <code>allowed-tools</code>. That is why it exists: <code>write_skill(overwrite=True)</code>
+emits <code>name</code>, <code>description</code>, and <code>metadata</code> and drops the rest. It cannot rename a skill (the
 name is its directory, its catalogue entry, and the prefix of every <code>{skill}__{stem}</code> script tool)
-and takes no <code>metadata</code>, which is the host's provenance record rather than the model's.</p>
+and takes no <code>metadata</code>, since that is the host's provenance record.</p>
 <p>Which half of a revision the model sees right away differs, and the tool's reply says so: a new
 <strong>body</strong> applies at the next <code>activate_skill</code>, which reads it from disk, while a new <strong>description</strong>
 reaches the skill catalogue in a fresh conversation, since the catalogue is injected into a system
@@ -3688,13 +3688,13 @@ procedure as code</strong> and run it as a tool, the self-improving pattern Herm
 <li><strong><code>.sh</code> runs via <code>bash</code>. <code>.py</code> runs on the current Python</strong>, unless it declares
   <a href="https://peps.python.org/pep-0723/">PEP 723</a> dependencies in a <code># /// script</code> block, in which case it
   runs through <code>uv run --script</code> so those dependencies resolve into an isolated environment. That is how
-  a skill carries its own requirements instead of adding them to your host's.</li>
+  a skill carries its own requirements, kept apart from your host's.</li>
 <li><strong>stdin is closed</strong>, so a script that prompts gets <code>EOFError</code> at once rather than blocking until the
   timeout. Take input through flags, or through <code>SkillAgent(..., script_env={...})</code> when the host needs
   to pass context the script cannot discover for itself (where to write output, which account to send
   from). The agent merges that mapping over the inherited environment (so <code>PATH</code> survives) at both
   places it builds the skills server, first run and <code>reload_skills()</code>. A host that builds that server
-  itself, rather than through an agent, passes the same mapping as <code>build_skills_server(manager, env=...)</code>.</li>
+  itself passes the same mapping as <code>build_skills_server(manager, env=...)</code>.</li>
 <li><strong>The 30-second budget is synchronous</strong>, so a long job blocks the event loop on the async path.</li>
 </ul>
 <p><code>make_skill_script_tool(agent, manager, skills_dir)</code> returns an async <code>add_skill_script</code> tool. After
@@ -3805,17 +3805,17 @@ that ends <code>receive()</code>, stops the scheduler, and tears down cleanly.</
 <p>Because the server owns the scheduler via <code>assistant.run()</code>, proactive messages reach the browser
 unprompted, the property a request/response UI (Streamlit/Gradio) can't provide without polling.</p>
 <p>The agent's stream carries <code>THINKING</code> and <code>TOOL_CALLING</code> chunks alongside <code>GENERATING</code>, so both
-channels relay the model's reasoning and tool calls, not just the final answer. <code>CLIChannel</code> takes
+channels relay the model's reasoning and tool calls along with the final answer. <code>CLIChannel</code> takes
 <code>stream_thinking</code> / <code>stream_tools</code> flags, both on by default, and writes those chunks as labelled
 lines; <code>WebChannel</code> (same flags) emits <code>thinking</code> / <code>tool</code> frames the page renders as distinct
-blocks. The flags decide what reaches the transport, not how a front end draws it: a page is free
+blocks. The flags decide only what reaches the transport; a page is still free
 to collapse or hide a frame it received. Set either to <code>False</code> to drop that content upstream of the
 channel entirely.</p>
-<p>One phase is deliberately outside that arrangement. A <code>CONTINUING</code> chunk (a round the loop injected
-rather than the model: a nudge after an empty turn, or the forced tools-disabled wrap-up at the round
+<p>One phase is deliberately outside that arrangement. A <code>CONTINUING</code> chunk (a round the loop itself
+injected: a nudge after an empty turn, or the forced tools-disabled wrap-up at the round
 cap) always reaches the transport, as a <code>[continuing: &lt;kind&gt;] &lt;prompt&gt;</code> line in the terminal and a
 <code>{"type": "loop", "reason", "text"}</code> frame in the browser. The flags exist to control volume, and
-this is at most a handful of chunks per run; more to the point, it is the one chunk that explains why
+this is at most a handful of chunks per run. It is also the one chunk that explains why
 an answer came back thinner than the question deserved, so a run that suppressed it would be exactly
 the run you most want the explanation for. A page that finds the frame too loud can still collapse
 it.</p>
@@ -3832,8 +3832,7 @@ those. An app extends <code>WebChannel</code> by subclassing it and adding frame
 <ul>
 <li><a href="../use-skills/">Use skills</a>: the <code>SkillAgent</code> and <code>SKILL.md</code> format the authoring tool writes to</li>
 <li><a href="../use-an-inbox/">Give a running agent an inbox</a>: a serve loop that already reads input
-  concurrently with a turn is the host an <code>Inbox</code> wants, so a message typed mid-turn can redirect
-  it instead of waiting for it</li>
+  concurrently with a turn is the host an <code>Inbox</code> wants, so a message typed mid-turn can redirect it</li>
 <li><a href="../use-async/">Use async (<code>aio</code>)</a>: the async surface these primitives live on</li>
 <li><a href="../persist-conversations/">Persist conversations</a>: <code>ConversationManager</code></li>
 <li>Add capabilities the example leaves out: <a href="../use-mcp-tools/">use MCP tools</a>, <a href="../use-semantic-memory/">semantic memory</a>, <a href="../use-document-memory/">document memory</a></li>

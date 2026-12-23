@@ -3508,7 +3508,7 @@
 <li><code>Δ &lt; 0</code> (less epic): accept with probability <code>exp(Δ / T)</code>. A falling temperature (<code>--initial-temp</code>, <code>--cooling-rate</code>) explores freely early, then cools into greedy behaviour. <code>--seed</code> makes the acceptance decisions reproducible.</li>
 </ul>
 <p>The same cooling schedule also drives the <strong>proposer's</strong> sampling temperature: the judge generates refinement directions at a high LLM temperature while hot (diverse) and a low one once cooled (conservative), via <code>_proposer_temperature</code>. Only proposals are annealed; the <strong>judge that assigns the score stays cold</strong>, since the score is the optimisation objective and must stay stable.</p>
-<p>The same caveats as the hotdog version apply: the coarse integer judge makes <code>Δ</code> almost always <code>0</code> or <code>±1</code> (blunting fine temperature control), and runs are short, so the practical win over the climber is local-optimum escape, not asymptotic convergence.</p>
+<p>The same caveats as the hotdog version apply: the coarse integer judge makes <code>Δ</code> almost always <code>0</code> or <code>±1</code> (blunting fine temperature control), and runs are short, so the practical win over the climber is local-optimum escape.</p>
 
 
 

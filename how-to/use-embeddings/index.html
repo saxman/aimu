@@ -3657,8 +3657,8 @@ every vector it returns has that width, stored at a fraction of the size:</p>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">client</span><span class="o">.</span><span class="n">dimensions</span>                 <span class="c1"># 256</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="nb">len</span><span class="p">(</span><span class="n">client</span><span class="o">.</span><span class="n">embed</span><span class="p">(</span><span class="s2">"hello"</span><span class="p">))</span>        <span class="c1"># 256</span>
 </span></code></pre></div>
-<p>The width is set once per client, not per call, so a corpus and its queries cannot end up
-with different widths. Only widths the model was trained for are accepted; anything else
+<p>The width is set once per client, so a corpus and its queries cannot end up with
+different widths. Only widths the model was trained for are accepted; anything else
 raises <code>ValueError</code> at construction, naming the ones that are. <code>client.spec.matryoshka_dimensions</code>
 lists them: <code>(768, 512, 256, 128)</code> for EmbeddingGemma 2, and any width up to native for OpenAI's
 text-embedding-3 models. A model whose spec declares none cannot be truncated through AIMU.</p>

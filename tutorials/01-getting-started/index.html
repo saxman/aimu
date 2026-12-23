@@ -3582,7 +3582,7 @@
 <p><code>client.chat()</code> accumulates history in <code>client.messages</code>. The system message is set at construction time and locks once the first chat is sent. Call <code>client.reset()</code> if you need to start over.</p>
 <p>For UIs and progress visibility, every call takes <code>stream=True</code> to yield tokens as they arrive — that gets its own <a href="../04-streaming/">Streaming tutorial</a>.</p>
 <h2 id="4-swap-providers">4. Swap providers<a class="headerlink" href="#4-swap-providers" title="Permanent link">&para;</a></h2>
-<p>The whole point of <code>ModelClient</code> is provider-agnostic code. Switch by changing the model string:</p>
+<p><code>ModelClient</code> exists so your code stays provider-agnostic. Switch by changing the model string:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1"># Local Ollama</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">aimu</span><span class="o">.</span><span class="n">chat</span><span class="p">(</span><span class="s2">"hi"</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="s2">"ollama:qwen3.5:9b"</span><span class="p">)</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>

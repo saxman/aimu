@@ -3782,7 +3782,7 @@
 <p>Notes:</p>
 <ul>
 <li><code>@&lt;endpoint&gt;</code> is accepted by the local providers (<code>ollama</code>, <code>llamaserver</code>, <code>lmstudio</code>, <code>vllm</code>, <code>hf-openai</code>, <code>sglang</code>, <code>ollama-openai</code>, <code>omlx</code>) and the generic <code>openai-compat</code> prefix. Passing it to a cloud or in-process provider raises <code>ValueError</code>.</li>
-<li><strong>Ad-hoc ids are narrower than endpoints.</strong> The native <code>ollama</code> provider accepts an endpoint but stays catalog-only: its ids are registry tags whose capabilities AIMU knows, so <code>ollama:some-unknown-tag</code> raises rather than becoming an ad-hoc model. The ad-hoc form is for providers whose ids are user-chosen (a GGUF filename, an oMLX directory name, an LM Studio loaded-model key).</li>
+<li><strong>Ad-hoc ids are narrower than endpoints.</strong> The native <code>ollama</code> provider accepts an endpoint but stays catalog-only: its ids are registry tags whose capabilities AIMU knows, so <code>ollama:some-unknown-tag</code> raises. The ad-hoc form is for providers whose ids are user-chosen (a GGUF filename, an oMLX directory name, an LM Studio loaded-model key).</li>
 <li>The generic <code>openai-compat</code> prefix always requires <code>@&lt;base_url&gt;</code> (it has no default) and always takes an ad-hoc id.</li>
 <li>Flags apply only to ad-hoc ids, and an omitted flag defaults to <code>False</code>, so declare <code>;tools</code> (etc.) for the capabilities your model actually has. Passing flags with a catalog id raises <code>ValueError</code> — the catalog already declares its capabilities.</li>
 <li>No authentication is added; the endpoint is assumed unauthenticated (<code>api_key</code> is unset).</li>
@@ -3820,7 +3820,7 @@
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">AIMU_LANGUAGE_MODEL</span><span class="o">=</span><span class="s2">"ollama:qwen3.5:9b@http://gpu-box:11434"</span>
 </span></code></pre></div>
 <p>That pins the client only. Discovery stays endpoint-blind, so export <code>OLLAMA_HOST=http://gpu-box:11434</code> alongside it when <code>available_text_models()</code> should see the remote server's models as well.</p>
-<p>To inspect or choose among what's available instead of taking the auto-pick:</p>
+<p>To inspect what's available, or choose from it yourself:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="n">aimu</span><span class="o">.</span><span class="n">available_text_models</span><span class="p">()</span>            <span class="c1"># list[Model]: locally loadable models, provider-priority order</span>
 </span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="n">aimu</span><span class="o">.</span><span class="n">resolve_default_text_model</span><span class="p">()</span>       <span class="c1"># the single auto-pick, as the full string (endpoint included)</span>
 </span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="n">aimu</span><span class="o">.</span><span class="n">resolve_default_text_model_enum</span><span class="p">()</span>  <span class="c1"># the same pick as an enum member (no endpoint, no flags)</span>
@@ -3922,7 +3922,7 @@ llama.cpp Metal backend. Three providers reach MLX-optimized weights:</p>
 <p><strong><code>hf</code> and <code>llamacpp</code> are not MLX paths.</strong> <code>HuggingFaceClient</code> is torch/<code>transformers</code> and
 <code>LlamaCppClient</code> is GGML/GGUF; neither can load MLX's quantized safetensors layout. <code>mlx-community</code>
 models are hosted on the HuggingFace Hub but only mlx-lm/mlx-vlm can execute them, so AIMU reaches
-MLX through servers rather than an in-process client.</p>
+MLX only through servers.</p>
 <p>oMLX ids are <strong><code>--model-dir</code> subdirectory names</strong>, so the catalog can only ever be a convention.
 For any other layout, declare the model ad hoc — flags default to <code>False</code>, so spell them out:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="n">aimu</span><span class="o">.</span><span class="n">client</span><span class="p">(</span><span class="s2">"omlx:my-own-conversion-4bit;tools,thinking,vision"</span><span class="p">)</span>
@@ -3984,7 +3984,7 @@ when you run more than one of them.</p>
 </span></code></pre></div>
 <p>Notes:</p>
 <ul>
-<li><strong>What triggers failover.</strong> By default any <code>Exception</code>. Narrow it with <code>retry_on=</code> (e.g. <code>FallbackClient([...], retry_on=(TimeoutError, ConnectionError))</code>) so permanent errors surface immediately instead of being masked.</li>
+<li><strong>What triggers failover.</strong> By default any <code>Exception</code>. Narrow it with <code>retry_on=</code> (e.g. <code>FallbackClient([...], retry_on=(TimeoutError, ConnectionError))</code>) so permanent errors surface immediately.</li>
 <li><strong>Capabilities</strong> (<code>is_thinking_model</code>, <code>model</code>, etc.) reflect the <strong>first</strong> client, so use capability-compatible clients in one set.</li>
 <li><strong>Streaming</strong> fails over only before the first chunk is emitted; an error mid-stream propagates rather than replaying.</li>
 <li><strong>Async:</strong> <code>aio.AsyncFallbackClient</code> is the one-for-one async twin.</li>

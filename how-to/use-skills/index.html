@@ -3645,7 +3645,7 @@
 <tr>
 <td><code>allowed-tools</code></td>
 <td>no</td>
-<td>a space-separated string, exposed as <code>AgentSkill.allowed_tools</code>. Experimental in the spec; AIMU carries it and acts on it nowhere, since which tools an agent may run is your policy rather than the library's</td>
+<td>a space-separated string, exposed as <code>AgentSkill.allowed_tools</code>. Experimental in the spec; AIMU carries it and acts on it nowhere, since which tools an agent may run is your policy to set</td>
 </tr>
 </tbody>
 </table>
@@ -3680,7 +3680,7 @@
 </span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>    ├── extract_pages.py     # → pdf_processing__extract_pages tool
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    └── merge-all.sh         # → pdf_processing__merge_all tool
 </span></code></pre></div>
-<p>Slugifying is what keeps the tool name a valid identifier: a spec-valid skill name is <code>[a-z0-9-]</code> and a script stem allows either separator, and hyphens are not legal in an identifier, so both halves fold to <code>[a-z0-9_]</code> and the <code>__</code> stays the only separator. (A name like <code>My Skill</code> no longer reaches this stage at all: spec validation rejects it on discovery.) Use <a href="../../reference/api/skills/"><code>aimu.skills.script_tool_name</code></a> rather than formatting the name yourself.</p>
+<p>Slugifying is what keeps the tool name a valid identifier: a spec-valid skill name is <code>[a-z0-9-]</code> and a script stem allows either separator, and hyphens are not legal in an identifier, so both halves fold to <code>[a-z0-9_]</code> and the <code>__</code> stays the only separator. (A name like <code>My Skill</code> no longer reaches this stage at all: spec validation rejects it on discovery.) To get a script's tool name in your own code, call <a href="../../reference/api/skills/"><code>aimu.skills.script_tool_name</code></a>.</p>
 <p>Names collapse, so two scripts in one skill can collide: <code>merge.py</code> / <code>merge.sh</code> (same stem) and <code>merge-all.py</code> / <code>merge_all.py</code> (same slug) each register once, the first sorted path winning. Give each script a distinct slug.</p>
 <p>Scripts run via <code>subprocess</code>; their stdout becomes the tool result. The catalogue lists script tool names inline, so the model can call them directly without first invoking <code>activate_skill</code>.</p>
 <h3 id="self-contained-scripts">Self-contained scripts<a class="headerlink" href="#self-contained-scripts" title="Permanent link">&para;</a></h3>
@@ -3693,10 +3693,10 @@
 </span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="kn">from</span><span class="w"> </span><span class="nn">bs4</span><span class="w"> </span><span class="kn">import</span> <span class="n">BeautifulSoup</span>
 </span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="o">...</span>
 </span></code></pre></div>
-<p>A script with no inline block runs on the same interpreter as AIMU, so a skill relying on packages already installed in your environment keeps working. Inline dependencies need <code>uv</code> on <code>PATH</code>; without it the tool result names uv rather than surfacing an import error.</p>
+<p>A script with no inline block runs on the same interpreter as AIMU, so a skill relying on packages already installed in your environment keeps working. Inline dependencies need <code>uv</code> on <code>PATH</code>; without it, the tool result reports that uv is missing.</p>
 <h3 id="two-constraints-worth-designing-around">Two constraints worth designing around<a class="headerlink" href="#two-constraints-worth-designing-around" title="Permanent link">&para;</a></h3>
 <p><strong>Scripts run non-interactively.</strong> stdin is closed, so a script that prompts gets <code>EOFError</code> immediately rather than hanging. Take input through flags or environment variables, and make <code>--help</code> describe the interface: that output is how a model learns to call the script. The host supplies that environment with <code>SkillAgent(..., script_env={...})</code>, which is merged over the inherited environment for every script the agent runs (or <code>build_skills_server(manager, env=...)</code> when you build the server yourself).</p>
-<p><strong>Scripts have a 30-second budget</strong> and run synchronously, so a long job blocks the event loop on the async path. Keep script work short, and put anything model-driven or long-running in a tool rather than a script.</p>
+<p><strong>Scripts have a 30-second budget</strong> and run synchronously, so a long job blocks the event loop on the async path. Keep script work short, and put anything model-driven or long-running in a tool.</p>
 <h2 id="use-a-skillmanager-directly">Use a SkillManager directly<a class="headerlink" href="#use-a-skillmanager-directly" title="Permanent link">&para;</a></h2>
 <p>For inspection or programmatic use:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.skills</span><span class="w"> </span><span class="kn">import</span> <span class="n">SkillManager</span>

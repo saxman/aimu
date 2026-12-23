@@ -3569,9 +3569,9 @@
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="n">chunk</span><span class="o">.</span><span class="n">is_speech_progress</span><span class="p">()</span>  <span class="c1"># True for SPEECH_GENERATING</span>
 </span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="n">chunk</span><span class="o">.</span><span class="n">is_done</span><span class="p">()</span>             <span class="c1"># True for DONE</span>
 </span></code></pre></div>
-<p>These avoid sprinkling phase comparisons through your code. Each is named for its phase and not for
-one of the kinds that phase can carry, which is why <code>is_continuing()</code> is also true of the forced
-wrap-up, a round that tells the model to <em>stop</em> calling tools.</p>
+<p>These avoid sprinkling phase comparisons through your code. Each is named for its phase as a
+whole, covering every kind that phase can carry, which is why <code>is_continuing()</code> is also true of the
+forced wrap-up, a round that tells the model to <em>stop</em> calling tools.</p>
 <h2 id="typical-sequences">Typical sequences<a class="headerlink" href="#typical-sequences" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3615,14 +3615,14 @@ wrap-up, a round that tells the model to <em>stop</em> calling tools.</p>
 <p><code>TOOL_REQUESTED</code> exists because <code>TOOL_CALLING</code> arrives only once a call returns: a tool that takes a
 minute would otherwise leave a streamed caller showing nothing for that minute. A round's calls are all
 announced first, before approval, so a refused call has an announcement too (its <code>TOOL_CALLING</code>
-carries the refusal). Pair the two by <code>id</code>, not by position: with <code>concurrent_tool_calls=True</code> the
+carries the refusal). Pair the two by <code>id</code>: with <code>concurrent_tool_calls=True</code> the
 results arrive together after every call has run.</p>
-<p><code>chunk.iteration</code> tells you the round number moved, not who moved it: a tool round, a nudge after an
-empty turn, and the forced wrap-up all advance it identically. <code>CONTINUING</code> is what separates the
-last two from the first (see <a href="../../explanation/streamchunk-model/#why-continuing-needs-its-own-phase">why it needs its own
+<p><code>chunk.iteration</code> tells you the round number moved. It does not say who moved it: a tool round, a
+nudge after an empty turn, and the forced wrap-up all advance it identically. <code>CONTINUING</code> is what
+separates the last two from the first (see <a href="../../explanation/streamchunk-model/#why-continuing-needs-its-own-phase">why it needs its own
 phase</a>). <code>INBOX</code> is a
 third case <code>iteration</code> alone cannot tell apart from a tool round: the words are a host's, delivered
-between rounds a run was already going to make, not the loop's own and not the model's.</p>
+between rounds a run was already going to make.</p>
 <h2 id="async-surface">Async surface<a class="headerlink" href="#async-surface" title="Permanent link">&para;</a></h2>
 <p><code>aimu.aio</code> yields the same <code>StreamChunk</code> type; <code>phase</code>, <code>content</code>, <code>agent</code>, <code>iteration</code> are unchanged. The consumption protocol differs: <code>Iterator[StreamChunk]</code> on the sync surface vs <code>AsyncIterator[StreamChunk]</code> on the async surface. Phase semantics and filtering are identical on both. See <a href="../../how-to/use-async/">how-to: use async</a>.</p>
 <h2 id="filtering">Filtering<a class="headerlink" href="#filtering" title="Permanent link">&para;</a></h2>
@@ -3637,7 +3637,7 @@ both chunks come from the agent loop above the client, and <code>Agent.run</code
 them on <code>chunk.phase</code> in your own loop if you do not want them.</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../../explanation/streamchunk-model/">Explanation: StreamChunk model</a>: why one chunk type instead of three</li>
+<li><a href="../../explanation/streamchunk-model/">Explanation: StreamChunk model</a>: why there is a single chunk type</li>
 <li><a href="../../how-to/stream-output/">How-to: stream output</a>: practical patterns</li>
 <li><a href="../../how-to/generate-images/">How-to: generate images</a>: <code>IMAGE_GENERATING</code> chunks</li>
 <li><a href="../../how-to/generate-audio/">How-to: generate audio</a>: <code>AUDIO_GENERATING</code> chunks</li>

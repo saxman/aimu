@@ -3782,8 +3782,8 @@ this order, so a lower tier only supplies what no higher tier set:</p>
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">client</span><span class="o">.</span><span class="n">chat</span><span class="p">(</span><span class="s2">"summarise this"</span><span class="p">)</span>                                    <span class="c1"># temperature 0.2</span>
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="n">client</span><span class="o">.</span><span class="n">chat</span><span class="p">(</span><span class="s2">"now be creative"</span><span class="p">,</span> <span class="n">generate_kwargs</span><span class="o">=</span><span class="p">{</span><span class="s2">"temperature"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">})</span>  <span class="c1"># 1.0, just this call</span>
 </span></code></pre></div>
-<p>It starts empty on every provider, and it is an <em>input</em>, not a report: reading it back shows what
-you set, not the effective request. Assign a whole dict or mutate it in place; both work, and both
+<p>It starts empty on every provider, and it is an <em>input</em>: reading it back shows what you set, not
+the effective request. Assign a whole dict or mutate it in place; both work, and both
 propagate through the <code>ModelClient</code> wrapper that <code>aimu.client()</code> returns, through
 <code>agent.as_model_client()</code>, and down a <code>FallbackClient</code>'s chain.</p>
 <p>Tier 1 sits <em>below</em> the model card on purpose: AIMU's generic <code>temperature=0.1</code> must not override
@@ -3793,7 +3793,7 @@ override you where an API demands it (see the notes below).</p>
 <p class="admonition-title">Context length per provider</p>
 <p>The portable <a href="../../how-to/set-context-length/"><code>context_length</code></a> key is renamed on the one
 backend that sizes the window per request and dropped with a warning on the rest, so a client
-default survives a provider swap instead of putting an unknown parameter on the wire.</p>
+default survives a provider swap: no backend receives a parameter it does not know.</p>
 <table>
 <thead>
 <tr>
@@ -3836,8 +3836,7 @@ default survives a provider swap instead of putting an unknown parameter on the 
 </tbody>
 </table>
 <p>A client declares which case it is in as its <code>GENERATE_KWARG_SUPPORT["context_length"]</code> entry,
-alongside its verdict for the other seven portable keys (below); the warning fires once per
-client rather than once per call.</p>
+alongside its verdict for the other seven portable keys (below); the warning fires once per client.</p>
 </div>
 <div class="admonition note">
 <p class="admonition-title">Generation parameters per provider</p>
@@ -3934,8 +3933,8 @@ extensions vLLM and SGLang document, and the two servers that leave the row (<co
 and <code>LlamaServerOpenAIClient</code>, below) were each checked against their own backend's reference.
 LM Studio, oMLX, and HF Transformers Serve inherit the row unconfirmed. The cell most in doubt is
 <code>repetition_penalty</code> on an llama.cpp-engine server: LM Studio runs llama.cpp, and llama-server
-wants <code>repeat_penalty</code>, so LM Studio plausibly does too. Treat that one as untested rather than
-settled, and confirm it against the server's reference before relying on it.</p>
+wants <code>repeat_penalty</code>, so LM Studio plausibly does too. Treat that one as untested, and
+confirm it against the server's reference before relying on it.</p>
 <p>Six entries are worth the detail:</p>
 <ul>
 <li><strong>Ollama's <code>min_p</code>.</strong> The <code>ollama</code> SDK types <code>options</code> as a pydantic <code>Options</code> model with no
@@ -3956,8 +3955,8 @@ settled, and confirm it against the server's reference before relying on it.</p>
 <li><strong>The cloud endpoints' <code>top_k</code>.</strong> The OpenAI parameter set has none, and Google's
   OpenAI-compatibility reference documents no top-level <code>top_k</code> and no place for it under
   <code>extra_body</code> either, so it is declared unsupported on both: a parameter the endpoint rejects
-  fails the whole request, where a dropped one only stops applying. <strong>On Gemini that is an open
-  question, not a settled impossibility.</strong> The same reference does document
+  fails the whole request, where a dropped one only stops applying. <strong>On Gemini that is still
+  an open question.</strong> The same reference does document
   <code>extra_body={"generation_config": ...}</code>, and the native Gemini API carries <code>topK</code> inside
   <code>generationConfig</code>, so that route may well work; it could be neither confirmed nor disproved
   without a live key. Revisit the Gemini cell with one in hand.</li>
@@ -4012,10 +4011,9 @@ differently, and two of them cannot express it at all today:</p>
 </tr>
 </tbody>
 </table>
-<p><code>chat_template_kwargs</code> is a Qwen and vLLM <em>template</em> convention rather than part of the
-OpenAI API, so the two cloud subclasses opt out of it via
-<code>_SUPPORTS_CHAT_TEMPLATE_KWARGS = False</code> and warn instead of sending a field their endpoint
-would not honour. Gemini is a deferred case rather than an impossible one: Google's endpoint
+<p><code>chat_template_kwargs</code> is a Qwen and vLLM <em>template</em> convention that the OpenAI API does not
+define, so the two cloud subclasses opt out of it via <code>_SUPPORTS_CHAT_TEMPLATE_KWARGS = False</code>
+and warn; their endpoints would not honour the field. Gemini is a deferred case: Google's endpoint
 does accept <code>reasoning_effort</code>, but its vocabulary (<code>minimal/low/medium/high/none</code>) excludes
 the <code>xhigh</code> that AIMU's shared Qwen mapping sends for <code>high</code>, so a correct Gemini mapping
 needs its own effort vocabulary.</p>

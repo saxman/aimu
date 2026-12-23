@@ -3850,7 +3850,7 @@ built on the shared <code>_base/</code> spec/enum types and the <code>_internal/
 <p>The non-text base ABCs do <strong>not</strong> subclass <code>BaseModelClient</code> — the contracts are disjoint. <code>chat()</code>,
 <code>messages</code>, <code>system_message</code>, <code>tools</code>, and the chat <code>StreamChunk</code> phases are meaningless for
 stateless text-to-image or text-to-vector. Forcing the modalities into one class would bleed
-irrelevant fields into every user's code. What they share is <em>shape</em>, not implementation: the same
+irrelevant fields into every user's code. What they share is <em>shape</em>: the same
 factory-plus-concretes pattern, the same <code>provider:id</code> string format, and the same per-provider
 extras (<code>[hf]</code> covers HF across modalities; <code>[google]</code> is image-only since text-side Gemini uses the
 OpenAI-compat endpoint).</p>
@@ -3867,7 +3867,7 @@ cloud API or a local GPU.</p>
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">as_tool</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">:</span> <span class="o">...</span>   <span class="c1"># concrete</span>
 </span></code></pre></div>
 <p>There is a single <code>Runner</code> ABC. The autonomous-vs-code-controlled split survives as a
-<em>categorisation of concrete classes</em>, not a type hierarchy:</p>
+<em>categorisation of concrete classes</em>:</p>
 <ul>
 <li><strong>Autonomous</strong> (the LLM directs flow): <code>Agent</code> loops until the model stops calling tools;
   <code>SkillAgent</code> adds filesystem-discovered skills; <code>OrchestratorAgent</code> wraps worker runners as tools
@@ -3925,10 +3925,10 @@ handful of adapters. This is where "composability through uniform interfaces" ca
 </tbody>
 </table>
 <p><code>RemoteAgent</code> is the agent-level analog of <code>MCPClient</code>: MCP shares <em>tools</em> over the wire, A2A shares
-whole <em>agents</em>. Both are optional adapters at the boundary, not core abstractions — see
+whole <em>agents</em>. Both are optional adapters at the boundary; see
 <a href="../a2a-vs-mcp/">A2A vs MCP</a>.</p>
 <h2 id="resilience-and-structured-output">Resilience and structured output<a class="headerlink" href="#resilience-and-structured-output" title="Permanent link">&para;</a></h2>
-<p>Two features compose <em>over</em> <code>BaseModelClient</code> rather than adding class trees:</p>
+<p>Two features compose <em>over</em> <code>BaseModelClient</code>:</p>
 <ul>
 <li><strong><code>FallbackClient</code></strong> wraps an ordered list of clients and fails over on error, preserving
   conversation state across the switch; when all fail it raises <code>FallbackExhaustedError</code> (with
@@ -3947,7 +3947,7 @@ that mirrors it one-for-one — same class names, same <code>Runner</code> decis
 <div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>aimu.{chat, client, Agent, Chain, …}        # sync (default)
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>aimu.aio.{chat, client, Agent, Chain, …}    # async (opt-in)
 </span></code></pre></div>
-<p>The two surfaces <strong>share</strong> the state mechanics and pure logic rather than duplicating them:
+<p>The two surfaces <strong>share</strong> the state mechanics and pure logic:
 <code>_ChatStateMixin</code>, the <code>_base/*</code> spec/enum types, the <code>_internal/*</code> helpers (streaming, JSON,
 structured, usage, image/audio I/O), the <code>_AgentLoopMixin</code>, <code>_FallbackStateMixin</code>, the tool-loop's
 <code>async</code>-free construction and helpers (<code>_BaseToolLoop</code>, subclassed by both <code>_ToolLoop</code> and
@@ -4036,7 +4036,7 @@ and streaming tools. Earlier versions had separate <code>AgentChunk</code> / <co
   agents never share a live <code>messages</code> list.</li>
 <li><strong><code>aimu.rag</code></strong> is deliberately <em>functions</em>, not a <code>Retriever</code>/<code>Splitter</code> class tree — the retriever
   interface already exists as <code>MemoryStore.search()</code>. RAG is a workflow you compose
-  (<code>ingest</code> → <code>retrieve</code> → <code>format_context</code> → <code>chat</code>), not a new abstraction.</li>
+  (<code>ingest</code> → <code>retrieve</code> → <code>format_context</code> → <code>chat</code>).</li>
 <li><strong><code>aimu.skills</code></strong> discovers <code>SKILL.md</code> files and can <em>author</em> new skills (and runnable scripts) at
   run time; <code>SkillAgent</code> surfaces them through its tool list mid-run.</li>
 </ul>

@@ -3579,13 +3579,13 @@ ceiling). A level string turns reasoning on <strong>and</strong> requests that s
 <h2 id="swapping-models-validate-the-argument-never-the-model">Swapping models: validate the argument, never the model<a class="headerlink" href="#swapping-models-validate-the-argument-never-the-model" title="Permanent link">&para;</a></h2>
 <p>One rule governs resolution: <strong>validate the argument, never the model</strong>.</p>
 <ul>
-<li>An <strong>invalid value</strong> raises <code>ValueError</code> immediately, before any request is built. <code>thinking="xhigh"</code> raises rather than being silently accepted, because it is a plausible typo (Qwen's own effort ceiling is spelled exactly that way), and paying for full-effort reasoning while believing you had asked for something more modest is the wrong failure mode to allow silently.</li>
+<li>An <strong>invalid value</strong> raises <code>ValueError</code> immediately, before any request is built. <code>thinking="xhigh"</code> raises because it is a plausible typo (Qwen's own effort ceiling is spelled exactly that way), and silently paying for full-effort reasoning while believing you had asked for something more modest is the wrong failure mode.</li>
 <li>An <strong>unsupported request against a specific model</strong> logs a warning (deduplicated per client instance, so an agent loop does not repeat it every round) and the call proceeds anyway. This is what the <code>gemma4:12b</code> call above does: that model has no effort-level control, so <code>thinking="high"</code> still turns reasoning <strong>on</strong>, with a warning that the level itself was ignored.</li>
 </ul>
 <p>The asymmetry is deliberate: this rule is what lets one call site serve a mixed fleet of models
 without a model-specific branch. <code>thinking=False</code> on a model that has no reasoning to disable is
-the one case that is silent rather than warned, because the statement is already true.</p>
-<p><code>thinking=False</code> is a no-op (warned, not applied) against <strong>every</strong> Gemini model: Google's API
+the one case that stays silent: the statement is already true.</p>
+<p><code>thinking=False</code> is a no-op that logs a warning against <strong>every</strong> Gemini model: Google's API
 will not let Gemini 3 or Gemini 4 models disable reasoning at all, so each declares
 <code>thinking_optional=False</code>. The call proceeds at the model's default reasoning effort. If you need to confirm what
 actually happened, check <code>client.last_usage</code> after the call; the reasoning tokens are billed even
@@ -3652,14 +3652,14 @@ that path. <code>llama.cpp</code> has no mechanism at all on either axis.</p>
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    <span class="n">generate_kwargs</span><span class="o">=</span><span class="p">{</span><span class="s2">"thinking_budget_tokens"</span><span class="p">:</span> <span class="mi">4000</span><span class="p">},</span>
 </span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="p">)</span>
 </span></code></pre></div>
-<p>This stays a separate, Anthropic-specific parameter rather than folding into <code>thinking=</code>, since
-no other provider has an equivalent numeric knob to translate it to. On every other Anthropic
+<p>This stays a separate, Anthropic-specific parameter outside <code>thinking=</code>, since no other
+provider has an equivalent numeric knob to translate it to. On every other Anthropic
 model it is dropped with a warning naming <code>thinking=</code> as the replacement -- those models have no
 budget parameter at all.</p>
 <h2 id="anthropic-effort-on-the-adaptive-models">Anthropic: effort on the adaptive models<a class="headerlink" href="#anthropic-effort-on-the-adaptive-models" title="Permanent link">&para;</a></h2>
 <p>Every Anthropic model except Haiku 4.5 uses the <code>ADAPTIVE</code> request shape and has no budget
 parameter at all, so <code>thinking_budget_tokens</code> is dropped there. A <code>thinking=</code> level travels as
-<code>output_config.effort</code> instead:</p>
+<code>output_config.effort</code>:</p>
 <table>
 <thead>
 <tr>
@@ -3695,7 +3695,7 @@ you want it, which also works for any effort value on any model:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">client</span><span class="o">.</span><span class="n">chat</span><span class="p">(</span><span class="s2">"..."</span><span class="p">,</span> <span class="n">generate_kwargs</span><span class="o">=</span><span class="p">{</span><span class="s2">"output_config"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"effort"</span><span class="p">:</span> <span class="s2">"max"</span><span class="p">}})</span>
 </span></code></pre></div>
 <p>A value you pass this way outranks one derived from <code>thinking=</code>, and is merged into any
-<code>output_config</code> already present rather than replacing it. One combination is refused by the API:
+<code>output_config</code> already present. One combination is refused by the API:
 Opus 5 and Haiku 5.5 reject disabled thinking above <code>high</code> effort, so <code>thinking=False</code> alongside an
 explicit <code>xhigh</code>/<code>max</code> lowers the effort to <code>high</code> and warns, rather than quietly re-enabling the
 reasoning you turned off.</p>
@@ -3706,7 +3706,7 @@ explicit <code>{"type": "disabled"}</code> there instead. Two exceptions:</p>
 <ul>
 <li><code>CLAUDE_SONNET_5_5</code> rejects <code>disabled</code>. Its lowest setting is <code>{"type": "between_tools"}</code>,
   which skips up-front thinking but can still think between tool calls. <code>thinking=False</code> sends
-  that and warns once that reasoning is reduced, not off. It shares the <code>high</code> effort ceiling above.</li>
+  that and warns once that reasoning is only reduced. It shares the <code>high</code> effort ceiling above.</li>
 <li><code>CLAUDE_FABLE_5_2</code>, <code>CLAUDE_FABLE_5_1</code>, <code>CLAUDE_FABLE_5</code>, and <code>CLAUDE_OPUS_5_5</code> cannot be
   turned off at all (they declare <code>thinking_optional=False</code>). <code>thinking=False</code> warns and the call
   proceeds with reasoning on, as it does for any model that cannot honour the request. Lower the
@@ -3725,14 +3725,13 @@ client's own defaults supply.</p>
 </span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="n">agent</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s2">"Audit this quarter's numbers."</span><span class="p">)</span>            <span class="c1"># high, from the field</span>
 </span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="n">agent</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s2">"What is the file called again?"</span><span class="p">,</span> <span class="n">thinking</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>   <span class="c1"># off, for this run only</span>
 </span></code></pre></div>
-<p><code>None</code> means "use the field", so <code>thinking=False</code> on a run is a real override rather than an
-absent one. The effective value is applied to <strong>every</strong> model turn the run makes, not just the
-first: each tool round, the continuation nudge, and the forced tools-disabled wrap-up all carry
-it, so effort is uniform across a run instead of decaying after the opening turn. It reaches
-the <code>schema=</code> structured-output turn too.</p>
-<p>Because the agent forwards the <em>argument</em> rather than a pre-resolved request, validation and the
-warn-once behavior stay where the model is known: the model client's own <code>chat()</code>. An agent whose
-model has no effort control warns once for the whole run, not once per round.</p>
+<p><code>None</code> means "use the field", so <code>thinking=False</code> on a run is a real override. The effective
+value is applied to <strong>every</strong> model turn the run makes: each tool round, the continuation nudge,
+and the forced tools-disabled wrap-up all carry it, so effort stays uniform across the whole
+run. It reaches the <code>schema=</code> structured-output turn too.</p>
+<p>Because the agent forwards the <em>argument</em> unresolved, validation and the warn-once behavior stay
+where the model is known: the model client's own <code>chat()</code>. An agent whose model has no effort
+control warns once for the whole run.</p>
 <p>The workflow classes (<code>Chain</code>, <code>Router</code>, <code>Parallel</code>, ...) take no <code>thinking=</code> argument, for the
 same reason they take no <code>tools=</code>: they compose sub-runners and have no single model turn to
 apply it to. Configure it on the <code>Agent</code>s they wrap, or on the client itself.</p>
@@ -3740,7 +3739,7 @@ apply it to. Configure it on the <code>Agent</code>s they wrap, or on the client
 <p><code>make_subagent_tool()</code> / <code>make_async_subagent_tool()</code> in typed mode read a <code>"thinking"</code> key from
 each <code>agent_types</code> spec, alongside <code>"system_message"</code>, <code>"tools"</code>, and <code>"model"</code>, and set it as the
 spawned agent's field. This is the only route to a sub-agent's effort, since the spawn happens
-inside the tool rather than at a call site you control:</p>
+inside the tool, where you have no call site to pass it at:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">spawn</span> <span class="o">=</span> <span class="n">make_subagent_tool</span><span class="p">(</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>    <span class="s2">"ollama:qwen3.8:27b"</span><span class="p">,</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>    <span class="n">agent_types</span><span class="o">=</span><span class="p">{</span>
@@ -3750,17 +3749,15 @@ inside the tool rather than at a call site you control:</p>
 </span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>    <span class="p">},</span>
 </span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="p">)</span>
 </span></code></pre></div>
-<p>The key is read with <code>.get()</code>, so <code>False</code> is carried rather than swallowed. Note the asymmetry
-with <code>"model"</code>: an omitted <code>"model"</code> falls back to the model the factory was built with, while an
+<p>The key is read with <code>.get()</code>, so an explicit <code>False</code> survives. Note the asymmetry with
+<code>"model"</code>: an omitted <code>"model"</code> falls back to the model the factory was built with, while an
 omitted <code>"thinking"</code> leaves the spawned agent at <code>None</code> — the factory has no thinking tier to fall
-back to. A caller wanting one default across every spec should write the resolved value into each
-spec rather than expecting inheritance.</p>
+back to. A caller wanting one default across every spec should write it into each one.</p>
 <p>A spec may also carry <code>"generate_kwargs"</code>, a dict assigned to the spawned client's
 <code>default_generate_kwargs</code>, so a roster can pair one specialist with a cold temperature and another
 with a long context window. The same asymmetry with <code>"model"</code> applies here too: an omitted
-<code>"generate_kwargs"</code> leaves the spawned client's defaults empty rather than inheriting anything,
-since this tier sits <em>above</em> the model card in the precedence chain and a filled-in default would
-shadow a card's own tuned profile.</p>
+<code>"generate_kwargs"</code> leaves the spawned client's defaults empty, since this tier sits <em>above</em> the
+model card in the precedence chain and a filled-in default would shadow a card's own tuned profile.</p>
 <p>A spec's keys are a closed set (<code>system_message</code>, <code>tools</code>, <code>model</code>, <code>thinking</code>, <code>generate_kwargs</code>,
 <code>max_iterations</code>; the set is <code>aimu.tools.builtin.SUBAGENT_SPEC_KEYS</code>), and an
 unrecognized one raises when the factory is called:</p>
@@ -3771,7 +3768,7 @@ unrecognized one raises when the factory is called:</p>
 </span></code></pre></div>
 <p>This matters most for exactly the value this page is about. A misspelled effort key would otherwise
 leave the spawned agent reasoning at its default, silently, while the caller believed it had asked
-for something else — the same failure mode <code>thinking="xhigh"</code> raises for rather than accepting.</p>
+for something else: the same failure mode that makes <code>thinking="xhigh"</code> raise.</p>
 <p>One precedence note for <code>agent.as_model_client()</code>: a <code>thinking=</code> passed to that view's <code>chat()</code>
 is overridden by the agent's own <code>thinking</code> field, because the field is applied on the inner
 turns the view drives. Set the field to <code>None</code> if the view's callers should decide.</p>

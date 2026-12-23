@@ -3509,8 +3509,8 @@ is in place:</p>
 </span></code></pre></div>
 <h2 id="where-each-provider-takes-it">Where each provider takes it<a class="headerlink" href="#where-each-provider-takes-it" title="Permanent link">&para;</a></h2>
 <p>Only Ollama's native API accepts a context length per request. Everywhere else the window is sized
-out of band, so AIMU drops the key and logs a warning naming where to set it instead — rather than
-raising, so moving a working client default to another provider never breaks the call.</p>
+out of band, so AIMU drops the key and logs a warning naming where to set it. It does not raise,
+so moving a working client default to another provider never breaks the call.</p>
 <table>
 <thead>
 <tr>
@@ -3557,8 +3557,7 @@ raising, so moving a working client default to another provider never breaks the
 </tr>
 </tbody>
 </table>
-<p>The warning fires once per client, not once per call, so an agent loop does not repeat it every
-round.</p>
+<p>The warning fires once per client, so an agent loop does not repeat it every round.</p>
 <h2 id="raising-it-to-fix-a-failing-request">Raising it to fix a failing request<a class="headerlink" href="#raising-it-to-fix-a-failing-request" title="Permanent link">&para;</a></h2>
 <p>A request that no longer fits raises
 <a href="../../reference/provider-matrix/"><code>ContextOverflowError</code></a> on Ollama: the window is too small for
@@ -3583,7 +3582,7 @@ the provider said nothing, which is not the same as "finished normally".</p>
 </span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>    <span class="n">agent</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">task</span><span class="p">)</span>
 </span></code></pre></div>
 <p>A larger window costs memory for the KV cache, and on a local backend an over-large value fails at
-load rather than degrading, so raise it deliberately rather than setting the maximum by default.</p>
+load rather than degrading, so raise it deliberately; don't set the maximum by default.</p>
 <h2 id="adding-it-to-a-new-provider">Adding it to a new provider<a class="headerlink" href="#adding-it-to-a-new-provider" title="Permanent link">&para;</a></h2>
 <p>A client declares what it does with the key as one entry in <code>GENERATE_KWARG_SUPPORT</code>, the table the
 shared merge reads for every portable generation parameter (see
