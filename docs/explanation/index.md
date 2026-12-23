@@ -2,7 +2,7 @@
 
 Understanding-oriented documentation. The *why*: what AIMU is for, how its parts fit together, and what tradeoffs the design makes (and refuses to make).
 
-The short version: AIMU exists so you can find out what generative AI models and systems are actually capable of, and every design decision below is an attempt to keep the library from getting in the way of that.
+The short version: AIMU exists to help you explore what generative AI models and systems can do, and every design decision below is an attempt to keep the library from getting in the way of that.
 
 Read these when you want to know *why* the API looks the way it does, not just how to use it.
 

@@ -1,7 +1,7 @@
 [project]
 name = "aimu"
 version = "0.48.0"
-description = "AI Modeling Utilities: A comprehensive generative AI framework that makes it easy to understand what AI models and systems are capable of, and to learn how they work while you use them."
+description = "AI Model Utilities: A generative AI framework for exploring what AI models and systems can do and how they work."
 readme = "README.md"
 requires-python = ">=3.14"
 license = {file = "LICENSE"}

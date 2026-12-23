@@ -2,7 +2,7 @@
 
 ## Why AIMU exists
 
-AIMU exists so you can find out what generative AI models and systems are actually capable of, and understand how they work while you do it.
+AIMU exists to help you explore what generative AI models and systems can do and how they work.
 
 Every principle below is in service of that. Each one removes something that would otherwise stand between you and the model: a wrapper type, a hidden control flow, a silent fallback, a guessed capability. What's left is thin enough that when a model surprises you, the surprise is the model's and not the library's.
 

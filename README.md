@@ -3,7 +3,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/aimu-horizontal-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/aimu-horizontal-light.png">
-  <img alt="AIMU" src="docs/assets/aimu-horizontal-light.png" width="480">
+  <img alt="AIMU" src="docs/assets/aimu-horizontal-light.png" width="445">
 </picture>
 
 **Explore what generative AI can do, local or in the cloud.**
@@ -14,7 +14,7 @@
 
 </div>
 
-AIMU is a comprehensive generative AI framework that makes it easy to understand what AI models and systems are capable of, and to learn how they work while you use them. It gives you a single provider-agnostic interface to [local and cloud models](https://saxman.github.io/aimu/reference/model-matrix/) across text, images, audio, and speech, autonomous agents and code-controlled workflows, and small composable utilities for tools, memory, prompt tuning, evaluations, and benchmarking. All of it in plain Python you can read, so nothing a model does is hidden behind the library.
+AIMU is a generative AI framework for exploring what AI models and systems can do and how they work. It gives you a single provider-agnostic interface to [local and cloud models](https://saxman.github.io/aimu/reference/model-matrix/) across text, images, audio, and speech, autonomous agents and code-controlled workflows, and small composable utilities for tools, memory, prompt tuning, evaluations, and benchmarking. All of it is plain Python that you can read and step through.
 
 Whether you need vision input, autonomous tool use, image generation, audio generation, or text-to-speech, the call is one line:
 ```python

@@ -1,13 +1,13 @@
 <div align="center" markdown>
 
-![AIMU](assets/aimu-horizontal-light.svg#only-light){ width="400" }
-![AIMU](assets/aimu-horizontal-dark.svg#only-dark){ width="400" }
+![AIMU](assets/aimu-horizontal-light.svg#only-light){ width="371" }
+![AIMU](assets/aimu-horizontal-dark.svg#only-dark){ width="371" }
 
 </div>
 
 # AIMU
 
-**AI Modeling Utilities**: a Python library for finding out what generative AI models and systems are actually capable of, and understanding how they work while you do it.
+**AI Model Utilities**: a Python library for exploring what generative AI models and systems can do and how they work.
 
 AIMU gives you one provider-agnostic interface to [local and cloud models](reference/model-matrix.md) across text, images, audio, and speech, so trying a task on a different model is a string change and the difference you observe is the models' and not your harness's. Language models are the primary building block, with the same interface extending to image generation, audio generation, and text-to-speech. Agents and code-controlled workflows are separated but interchangeable, tool integration is structural rather than a plugin, semantic and document memory drop in, and a prompt-tuning loop optimises prompts against labelled data without ML machinery.
 
