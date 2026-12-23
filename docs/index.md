@@ -64,7 +64,7 @@ path to seeing what a model can do.
 
 -   :material-lightbulb: **[Explanation](explanation/index.md)**
 
-    The *why*. Architecture, design principles, the agent/workflow taxonomy, and what AIMU deliberately doesn't do.
+    The *why*. Architecture, design principles, the agent/workflow taxonomy, and what AIMU doesn't do, and why.
 
 </div>
 

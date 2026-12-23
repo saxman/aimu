@@ -255,7 +255,7 @@ Deferred, it would arrive from inside the child's loop as
 failure the parent model is asked to recover from, and a programmer error reported to a model has
 the wrong reader.
 
-## What deliberately does not cross this seam
+## What the inbox does not carry
 
 The drain returns `list[str]`, and an `INBOX` chunk carries `{"text": str}`. No sender, no address,
 no selector, no group, no roster, no receipt. Who a message came from, who may send one, and whether

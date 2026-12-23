@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**Why the project exists:** AIMU exists so people can find out what generative AI models and systems are actually capable of, and understand how they work while they do it. Building real applications is how you find out, so AIMU is a real library rather than a teaching toy. But when convenience and legibility conflict, legibility wins. Weigh proposed changes accordingly (see "Design Principles" below).
+**Why the project exists:** AIMU exists to help people explore what generative AI models and systems can do and how they work. Building applications is how you find out, so AIMU is meant for building them. But when convenience and transparency conflict, transparency wins. Weigh proposed changes accordingly (see "Design Principles" below).
 
 AIMU (AI Model Utilities) is a Python library for building AI-powered applications, with language models as the primary building block. It provides a unified, provider-agnostic interface across modalities -- text generation, image generation, and audio generation -- spanning local backends (Ollama, HuggingFace, llama-cpp-python, any OpenAI-compatible server, and MLX on Apple Silicon via oMLX / LM Studio / Ollama 0.19+) and cloud providers (OpenAI, Anthropic, Google Gemini). MCP tool integration and typed streaming output (thinking, tool calling, generation phases) are built into the base model client, not layered on top.
 
@@ -40,7 +40,21 @@ These six principles drive every architectural decision in AIMU. Each one exists
 5. **Direct paths for common tasks.** Common operations have one obvious, ergonomic entry point: `aimu.chat()`, `Chain.from_client(...)`, `Agent(client, "system msg", tools=[...])`, `include=["generating"]`, `builtin.web`. The library does not offer parallel, equally-recommended ways to do the same job. If a second path exists, it's a power-user escape hatch (e.g. `Agent.from_config()`), not a documented alternative.
 6. **Failures are apparent.** Errors raise at the layer where the cause is actionable, with messages that name the problem. `ToolSignatureError` at decoration time. `ToolArgumentError` at tool dispatch (surfaced to the model as a tool result). `SkillLoadError` on discovery. `MCPConnectionError` on construction. `ModelConnectionError` when an inference server is unreachable. `ModelNotInstalledError` when it is reachable but lacks the model. `ModelDeprecatedError` when code names a model its provider deprecated or retired. Silent fallbacks are bugs; chained exceptions preserve the original cause via `raise ... from exc`.
 
-When reviewing a proposed change, ask which principle it serves and which (if any) it violates. Then ask the question the six exist to serve: **does this make a model's real behavior more legible, or does it hide it?** A change that makes the library more convenient while obscuring what the model actually did works against the reason AIMU exists, however well it scores on the other six. The small public surface is itself a feature; keep it small.
+When reviewing a proposed change, ask which principle it serves and which (if any) it violates. Then ask the question the six exist to serve: **does this make a model's real behavior more visible, or does it hide it?** A change that makes the library more convenient while obscuring what the model actually did works against the reason AIMU exists, however well it scores on the other six. The small public surface is itself a feature; keep it small.
+
+## Writing docs
+
+These rules apply to everything a reader sees: `README.md`, `docs/`, example READMEs, and docstrings. The docs were cleaned of AI-drafting habits once; do not reintroduce them.
+
+- **No em dashes, and no spaced `--` as a dash.** Recast with a comma, colon, semicolon, parentheses, or a new sentence.
+- **Contrasts only when they prevent a misreading.** Do not write "X rather than Y", "X instead of Y", or "X, not Y" out of habit. Keep one when a reader would otherwise assume the wrong alternative (a default, raise vs. silently continue, a security caveat); otherwise state the positive claim.
+- **No emphasis words.** Avoid "actually", "genuinely", "really", "truly", "simply", "plainly", "exactly", and "precisely" for emphasis. Keep "actually" for intended vs. actual ("the payload the provider actually received") and "exactly" for literal exactness ("exactly one fallback").
+- **No reflexive justification.** Use "deliberately", "by design", or "on purpose" only where the behavior would otherwise look like a bug.
+- **No metaphorical "honest", and no "real" as emphasis** ("a real library"). Literal uses (real tokens vs. an estimate) are fine.
+- **Do not announce a list with its count** ("Three things to know:"); start the list. If a count is needed, it must match the list.
+- **Avoid the pet metaphors** "seam", "load-bearing", and "legible". Say interface, extension point, hook, essential, or visible.
+- **No dramatic closers** that restate the point ("and that is the whole point", "so nothing is hidden").
+- **Keep second person** ("you") in user-facing docs.
 
 ## Development Commands
 

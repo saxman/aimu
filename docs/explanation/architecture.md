@@ -210,7 +210,7 @@ There is a single `Runner` ABC. The autonomous-vs-code-controlled split survives
 All concretes are exported from `aimu.agents`. This is the *Building Effective Agents* taxonomy made
 concrete. See [Agents vs workflows](agents-vs-workflows.md).
 
-## Composition seams
+## Composition adapters
 
 Because everything speaks a uniform interface, the pieces substitute for one another through a
 handful of adapters. This is where "composability through uniform interfaces" cashes out:

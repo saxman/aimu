@@ -133,7 +133,7 @@ Because a compaction never rewrites the history, the question is no longer whose
 
 AIMU does not make this choice for you. `compaction=` defaults to `None` on every agent, so an agent that does not opt in sends its whole history on every request.
 
-## What AIMU deliberately doesn't do
+## What AIMU doesn't do, and why
 
 - **No hidden context policy.** A compaction does run inside the request path, and that would make the most consequential edit to what the model sees the hardest one to observe if it were invisible. It is not: it is a function you wrote and passed, what it left out is announced when that changes, and the request it produced is on `client.last_request`. AIMU adds the timing (every request of the run, including the forced wrap-up), the announcement, and the `get_message` tool that a note points the model to, and nothing else.
 - **No default compaction.** Automatically choosing what a model forgets would change its behavior in ways that show up only as "the model got worse".
