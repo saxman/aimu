@@ -54,7 +54,7 @@ agent = aio.Agent(aio.client(...), tools=await mcp.as_tools())
 
 ### OAuth with a configured provider
 
-The `"oauth"` string runs FastMCP's interactive OAuth flow with in-memory token storage (re-auth every process). For persistent tokens, a custom client name/scopes, or a custom redirect handler, pass a configured FastMCP `OAuth` object (or any `httpx.Auth` provider) as `auth=` instead of the string. It is forwarded straight to the underlying `fastmcp.Client`:
+The `"oauth"` string runs FastMCP's interactive OAuth flow with in-memory token storage (re-auth every process). For persistent tokens, a custom client name/scopes, or a custom redirect handler, pass a configured FastMCP `OAuth` object (or any `httpx.Auth` provider) as `auth=`. It is forwarded straight to the underlying `fastmcp.Client`:
 
 ```python
 from fastmcp.client.auth import OAuth

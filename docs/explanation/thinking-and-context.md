@@ -18,7 +18,7 @@ The most recent turn's reasoning is always available on `client.last_thinking` (
 
 The key is **omitted** when the turn produced no reasoning. This is what the Streamlit chatbot renders per message ([examples/web/streamlit_chatbot.py](https://github.com/saxman/aimu/blob/main/examples/web/streamlit_chatbot.py)) and what `ConversationManager` persists, so a saved conversation keeps its per-turn reasoning for later inspection.
 
-This applies to **tool-calling turns** too: when a thinking model reasons and then calls a tool, that reasoning is attached to the assistant *tool-call* message (the one carrying `tool_calls`), not just to the final answer. So in an agentic loop every assistant message that had reasoning carries its own reasoning. As with everything else here, the key is metadata: the reasoning that preceded a tool call is recorded for inspection/persistence but is not re-sent to the model on the follow-up request.
+This applies to **tool-calling turns** too: when a thinking model reasons and then calls a tool, that reasoning is attached to the assistant *tool-call* message (the one carrying `tool_calls`). So in an agentic loop every assistant message that had reasoning carries its own reasoning. As with everything else here, the key is metadata: the reasoning that preceded a tool call is recorded for inspection/persistence but is not re-sent to the model on the follow-up request.
 
 ### Why `last_thinking` *and* the message key
 
@@ -32,11 +32,11 @@ The `"thinking"` key is **not** part of the OpenAI message schema. It is deliber
 - The Anthropic and HuggingFace adapters rebuild each request payload from `role` / `content` / `tool_calls`, so the extra key never survives the conversion.
 - OpenAI-compat (OpenAI, Gemini, local servers) and Ollama forward message dicts closer to verbatim, so those two request paths call `strip_inert_keys()` (`aimu.models._internal.message_meta`) first, removing every key in `INERT_MESSAGE_KEYS` (`"thinking"`, `"provenance"`, `"timestamp"`).
 
-So the key is inert with respect to the model. It exists for humans and persistence, not for re-conditioning the model. This keeps `self.messages` usable as plain data while still carrying the reasoning for tooling. (Design principle #2 — "plain data" — is preserved in spirit: the reasoning travels as an additive, ignorable annotation, never as a new message class, and never changes what the provider sees.)
+So the key is inert with respect to the model. It exists for humans and persistence. This keeps `self.messages` usable as plain data while still carrying the reasoning for tooling. (Design principle #2 — "plain data" — is preserved in spirit: the reasoning travels as an additive, ignorable annotation, never as a new message class, and never changes what the provider sees.)
 
 ## The `"provenance"` key: distinguishing framework-injected turns
 
-The same inert-key mechanism carries a second annotation. Between successful tool-calling rounds the `Agent` loop continues by calling `chat()` with no user message, injecting nothing. It does inject a `{"role": "user", ...}` turn the human never typed in two narrower cases: the `final_answer_prompt` when the loop hits `max_iterations`, and the `continuation_prompt` recovery nudge when a turn comes back degenerate (no content, no tool calls). Scheduler "proactive" turns are similar (framework-initiated, not user-initiated). Left unmarked, all three are byte-for-byte identical to real input, so a replayed or persisted transcript can't tell them apart.
+The same inert-key mechanism carries a second annotation. Between successful tool-calling rounds the `Agent` loop continues by calling `chat()` with no user message, injecting nothing. It does inject a `{"role": "user", ...}` turn the human never typed in two narrower cases: the `final_answer_prompt` when the loop hits `max_iterations`, and the `continuation_prompt` recovery nudge when a turn comes back degenerate (no content, no tool calls). Scheduler "proactive" turns are similar (framework-initiated). Left unmarked, all three are byte-for-byte identical to real input, so a replayed or persisted transcript can't tell them apart.
 
 AIMU tags them with a `"provenance"` key (`aimu.PROVENANCE_KEY`), whose value is one of `PROVENANCE_CONTINUATION`, `PROVENANCE_FINAL_ANSWER`, or `PROVENANCE_PROACTIVE`. **Genuine user input and ordinary assistant turns are left untagged** (absence means "ordinary turn"), so display logic is just `message.get(PROVENANCE_KEY)`. Like `"thinking"`, the key is inert (it is in `INERT_MESSAGE_KEYS`, so it is stripped before every provider request) and is set on the message by index after the injecting `chat()` turn completes, keeping the public `chat()` signature free of the concept. The Streamlit examples in `examples/web/` hide or mute tagged turns when re-rendering history.
 
@@ -52,9 +52,9 @@ Re-feeding prior reasoning would *deviate* from this guidance, inflate the promp
 
 ### Qwen 3.8 and `preserve_thinking`
 
-Qwen 3.8's chat template adds a `preserve_thinking` toggle, defaulting to `True`, that keeps the current turn's `<think>` block in the rendered prompt on the *next* turn instead of stripping it: the opposite of the guidance above for the 3.5 / 3.6 line described just above. AIMU does not expose this toggle, and its own behavior does not change for Qwen 3.8: prior-turn reasoning is never sent to any provider, for any model, because the `"thinking"` key is inert (see above) and is stripped from every request path before the model ever sees it. In practice, then, AIMU behaves as `preserve_thinking=False` for Qwen 3.8, permanently.
+Qwen 3.8's chat template adds a `preserve_thinking` toggle, defaulting to `True`, that keeps the current turn's `<think>` block in the rendered prompt on the *next* turn: the opposite of the guidance above for the 3.5 / 3.6 line described just above. AIMU does not expose this toggle, and its own behavior does not change for Qwen 3.8: prior-turn reasoning is never sent to any provider, for any model, because the `"thinking"` key is inert (see above) and is stripped from every request path before the model ever sees it. In practice, then, AIMU behaves as `preserve_thinking=False` for Qwen 3.8, permanently.
 
-This is a **deliberate deviation** from the card's own default, not an oversight. Re-feeding reasoning would grow the prompt by one thinking block's worth of tokens on every turn for the life of a conversation. And the benefit `preserve_thinking=True` is meant to provide, a later turn (or a human, or a persistence layer) being able to see what the model reasoned about, is already met a different way: every provider attaches that turn's reasoning to the assistant message under the inert `"thinking"` key (see above), so it is fully recorded for inspection and persistence without ever being replayed into a request.
+This is a **deliberate deviation** from the card's own default. Re-feeding reasoning would grow the prompt by one thinking block's worth of tokens on every turn for the life of a conversation. And the benefit `preserve_thinking=True` is meant to provide, a later turn (or a human, or a persistence layer) being able to see what the model reasoned about, is already met a different way: every provider attaches that turn's reasoning to the assistant message under the inert `"thinking"` key (see above), so it is fully recorded for inspection and persistence without ever being replayed into a request.
 
 ## Controlling thinking: the `thinking=` parameter
 
@@ -90,7 +90,7 @@ See [Control thinking effort](../how-to/control-thinking.md) for a runnable walk
 
 For **plain multi-turn chat**, this matches what litellm and similar frameworks do for the same models: prior-turn reasoning is not resent.
 
-There is one nuance, and it is specifically about **tool calling**, not plain chat. Some *API* reasoning models — Anthropic with extended thinking, newer DeepSeek, Moonshot Kimi K2 — *require* the reasoning block to be preserved on the assistant message **between a tool call and the tool result**, or the API returns a 400. litellm carries `reasoning_content` / `thinking_blocks` through for those providers for exactly this reason.
+There is one nuance, and it is specifically about **tool calling**. Some *API* reasoning models — Anthropic with extended thinking, newer DeepSeek, Moonshot Kimi K2 — *require* the reasoning block to be preserved on the assistant message **between a tool call and the tool result**, or the API returns a 400. litellm carries `reasoning_content` / `thinking_blocks` through for those providers for exactly this reason.
 
 That requirement does **not** apply to the local models AIMU ships:
 

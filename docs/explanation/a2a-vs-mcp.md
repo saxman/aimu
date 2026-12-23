@@ -43,4 +43,4 @@ A2A lives behind the `a2a` extra (`pip install 'aimu[a2a]'`) and adapts entirely
 
 - **Streaming is approximate.** The map from A2A SSE status/artifact events to AIMU `StreamChunk` phases is lossy; the bundled server emits a single final message rather than incremental task-status updates.
 - **`RemoteAgent.messages`** is best-effort: it records the local `(user, assistant)` exchange, not the remote agent's internal transcript, which A2A keeps opaque by design.
-- **SDK version pin.** AIMU pins `a2a-sdk` to the `0.3.x` line, whose pydantic-native API matches the broader A2A ecosystem and reference samples. The `1.x` line is a protobuf/gRPC transport rework with a still-churning surface; migrating to it is a tracked follow-up, not a blocker for interop today.
+- **SDK version pin.** AIMU pins `a2a-sdk` to the `0.3.x` line, whose pydantic-native API matches the broader A2A ecosystem and reference samples. The `1.x` line is a protobuf/gRPC transport rework with a still-churning surface; migrating to it is a tracked follow-up, and interop works today without it.

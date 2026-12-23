@@ -85,7 +85,7 @@ the next request.
 
 A WARNING is logged when a pull actually starts downloading, naming the model, the server, and the
 size of the layer. Ollama has no way to ask "is there an update?" before pulling, so the warning
-comes when bytes start moving, not before. Progress follows at INFO, and a completion line gives the
+comes only once bytes start moving. Progress follows at INFO, and a completion line gives the
 total downloaded. A model that was already up to date logs only at DEBUG.
 
 ## When a model is not installed

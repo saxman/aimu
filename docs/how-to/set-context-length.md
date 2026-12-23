@@ -39,8 +39,8 @@ client.chat("this one can be small", generate_kwargs={"context_length": None})
 ## Where each provider takes it
 
 Only Ollama's native API accepts a context length per request. Everywhere else the window is sized
-out of band, so AIMU drops the key and logs a warning naming where to set it instead — rather than
-raising, so moving a working client default to another provider never breaks the call.
+out of band, so AIMU drops the key and logs a warning naming where to set it. It does not raise,
+so moving a working client default to another provider never breaks the call.
 
 | Provider | Per request? | Where it comes from |
 |---|---|---|
@@ -52,8 +52,7 @@ raising, so moving a working client default to another provider never breaks the
 | `hf` | no | the weights' own `max_position_embeddings` |
 | `anthropic`, `openai`, `gemini` | no | fixed by the vendor |
 
-The warning fires once per client, not once per call, so an agent loop does not repeat it every
-round.
+The warning fires once per client, so an agent loop does not repeat it every round.
 
 ## Raising it to fix a failing request
 
@@ -85,7 +84,7 @@ except ContextOverflowError:
 ```
 
 A larger window costs memory for the KV cache, and on a local backend an over-large value fails at
-load rather than degrading, so raise it deliberately rather than setting the maximum by default.
+load rather than degrading, so raise it deliberately; don't set the maximum by default.
 
 ## Adding it to a new provider
 

@@ -1,7 +1,7 @@
 # Get structured output
 
-Pass `schema=` to `chat()` or `generate()` to get a validated, typed object back instead of
-a string. `schema` may be a **dataclass** (dependency-free) or a **Pydantic v2 model**.
+Pass `schema=` to `chat()` or `generate()` to get a validated, typed object back. `schema`
+may be a **dataclass** (dependency-free) or a **Pydantic v2 model**.
 
 ```python
 import aimu
@@ -28,8 +28,8 @@ AIMU uses the best method the model supports, automatically:
   parsed.
 
 Either way you get a validated instance or a `ValueError` (parsing failed). The choice is
-based on the model's static capability, not on catching a runtime error, so a genuine
-provider failure surfaces rather than silently downgrading.
+based on the model's static capability, so a provider failure surfaces rather than silently
+downgrading.
 
 ```python
 aimu.client("openai:gpt-4.1").supports_structured_output      # True  (native)
@@ -104,7 +104,7 @@ for chunk in client.chat("Is 17 prime? Think, then answer.", schema=Verdict, str
 An `include=` filter still applies to the thinking/generation phases, but the terminal result chunk
 is **always** emitted so the payload is never filtered away.
 
-**Anthropic usually streams the JSON, not thinking.** On most of its catalog the structured mode
+**Anthropic usually streams the JSON without thinking.** On most of its catalog the structured mode
 is a forced tool, which the API forbids alongside extended thinking, so the stream yields the answer
 JSON as it is built (GENERATING chunks) with no THINKING, and a `thinking=` level is warned about and
 dropped. The models on native JSON outputs (Fable 5.1/5.2, Opus 5.5, Sonnet 5.5) keep thinking,

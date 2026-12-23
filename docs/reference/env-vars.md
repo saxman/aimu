@@ -37,7 +37,7 @@ These set the default `model=` when the argument is omitted, for both the top-le
 
 Resolution order is env var → local discovery → error:
 
-1. `AIMU_LANGUAGE_MODEL`, if set. It is validated immediately with `resolve_model()`, so a typo'd id raises at resolution time rather than at the first request.
+1. `AIMU_LANGUAGE_MODEL`, if set. It is validated immediately with `resolve_model()`, so a typo'd id raises at resolution time, before any request is made.
 2. Otherwise the first *already-available* local model: a running Ollama server → the local HuggingFace cache → a reachable local OpenAI-compatible server, preferring a tool-capable one. The pick is logged at `WARNING`, so an implicit default is never silent.
 3. Otherwise `ValueError`, naming the installed text providers.
 
@@ -72,7 +72,7 @@ Accepted values follow each modality's client:
 - `AIMU_TRANSCRIPTION_MODEL`: `"openai:<model_id>"` or `"hf:<repo_id>"`.
 - `AIMU_EMBEDDING_MODEL`: `"openai:<model_id>"` (needs `OPENAI_API_KEY`), `"ollama:<model_id>"`, or `"hf:<repo_id>"` (the `[hf]` extra).
 
-The built-in tools construct their client lazily on first call from these same variables. To bind a specific client to one agent instead of using the process-wide singleton, build the tool yourself with `make_image_tool(client)` / `make_audio_tool(client)` / `make_speech_tool(client)`.
+The built-in tools construct a process-wide client lazily on first call from these same variables. To bind a specific client to one agent, build the tool yourself with `make_image_tool(client)` / `make_audio_tool(client)` / `make_speech_tool(client)`.
 
 ## MCP server storage paths
 

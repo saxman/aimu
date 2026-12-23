@@ -53,7 +53,7 @@ python examples/personal-assistant/web_assistant.py \
 
 This is a small [Starlette](https://www.starlette.io/) server plus AIMU's `WebChannel`
 (`aimu.aio.WebChannel`, a `Channel` over the browser socket). The `Assistant` loop is **unchanged**: only the
-channel differs, the whole point of the `Channel` ABC. Replies stream token-by-token, the model's
+channel differs, which is what the `Channel` ABC is for. Replies stream token-by-token, the model's
 reasoning and tool calls render as distinct blocks as they happen, and proactive scheduler messages
 arrive in the browser unprompted (something a request/response UI like Streamlit/Gradio can't do
 without polling). `--host` / `--port` accept the usual flags; single-user, so a second simultaneous
@@ -116,7 +116,7 @@ confirmation in the terminal before authoring a script. Change which tools are g
 
 - **Single user.** A *personal* assistant serves one person, so there is no multi-user session
   keying; `ConversationManager` holds one conversation.
-- **Scheduler is in-memory.** Jobs are Python callables registered in code, not durable across
-  restarts. Durable cron-like scheduling belongs in a wrapper above the library.
+- **Scheduler is in-memory.** Jobs are Python callables registered in code, and they are lost on
+  restart. Durable cron-like scheduling belongs in a wrapper above the library.
 - **Intentionally minimal.** Selectable tool groups, remote MCP, and persistent memory are left to a
   full application built on AIMU; the how-to guides linked above show how to wire each.

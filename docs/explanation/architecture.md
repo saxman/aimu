@@ -174,7 +174,7 @@ flowchart LR
 The non-text base ABCs do **not** subclass `BaseModelClient` — the contracts are disjoint. `chat()`,
 `messages`, `system_message`, `tools`, and the chat `StreamChunk` phases are meaningless for
 stateless text-to-image or text-to-vector. Forcing the modalities into one class would bleed
-irrelevant fields into every user's code. What they share is *shape*, not implementation: the same
+irrelevant fields into every user's code. What they share is *shape*: the same
 factory-plus-concretes pattern, the same `provider:id` string format, and the same per-provider
 extras (`[hf]` covers HF across modalities; `[google]` is image-only since text-side Gemini uses the
 OpenAI-compat endpoint).
@@ -197,7 +197,7 @@ class Runner(ABC):
 ```
 
 There is a single `Runner` ABC. The autonomous-vs-code-controlled split survives as a
-*categorisation of concrete classes*, not a type hierarchy:
+*categorisation of concrete classes*:
 
 - **Autonomous** (the LLM directs flow): `Agent` loops until the model stops calling tools;
   `SkillAgent` adds filesystem-discovered skills; `OrchestratorAgent` wraps worker runners as tools
@@ -224,12 +224,12 @@ handful of adapters. This is where "composability through uniform interfaces" ca
 | `RemoteAgent` (A2A) | a remote agent over HTTP | a local `Runner` | compose a remote agent as a tool / worker / step |
 
 `RemoteAgent` is the agent-level analog of `MCPClient`: MCP shares *tools* over the wire, A2A shares
-whole *agents*. Both are optional adapters at the boundary, not core abstractions — see
+whole *agents*. Both are optional adapters at the boundary; see
 [A2A vs MCP](a2a-vs-mcp.md).
 
 ## Resilience and structured output
 
-Two features compose *over* `BaseModelClient` rather than adding class trees:
+Two features compose *over* `BaseModelClient`:
 
 - **`FallbackClient`** wraps an ordered list of clients and fails over on error, preserving
   conversation state across the switch; when all fail it raises `FallbackExhaustedError` (with
@@ -252,7 +252,7 @@ aimu.{chat, client, Agent, Chain, …}        # sync (default)
 aimu.aio.{chat, client, Agent, Chain, …}    # async (opt-in)
 ```
 
-The two surfaces **share** the state mechanics and pure logic rather than duplicating them:
+The two surfaces **share** the state mechanics and pure logic:
 `_ChatStateMixin`, the `_base/*` spec/enum types, the `_internal/*` helpers (streaming, JSON,
 structured, usage, image/audio I/O), the `_AgentLoopMixin`, `_FallbackStateMixin`, the tool-loop's
 `async`-free construction and helpers (`_BaseToolLoop`, subclassed by both `_ToolLoop` and
@@ -303,7 +303,7 @@ A few subsystems are newer than the client/agent core and worth calling out:
   agents never share a live `messages` list.
 - **`aimu.rag`** is deliberately *functions*, not a `Retriever`/`Splitter` class tree — the retriever
   interface already exists as `MemoryStore.search()`. RAG is a workflow you compose
-  (`ingest` → `retrieve` → `format_context` → `chat`), not a new abstraction.
+  (`ingest` → `retrieve` → `format_context` → `chat`).
 - **`aimu.skills`** discovers `SKILL.md` files and can *author* new skills (and runnable scripts) at
   run time; `SkillAgent` surfaces them through its tool list mid-run.
 

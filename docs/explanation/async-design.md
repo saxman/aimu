@@ -38,7 +38,7 @@ The one deliberate exception is a primitive that exists to feed a live front end
 
 **Why:** preserves [composability through uniform interfaces](design-principles.md#3-composability-through-uniform-interfaces) inside each world. Without full parity you can't drop an async `Agent` into an async `Chain`, and the substitutability principle breaks.
 
-**Rejected alternatives:** "model client + `Parallel` only" (~800 LOC) and "model client only" (~400 LOC) both fail principle 3: users would have to write their own structured concurrency over `agent.run()` calls, which is exactly what the library is supposed to factor out.
+**Rejected alternatives:** "model client + `Parallel` only" (~800 LOC) and "model client only" (~400 LOC) both fail principle 3: users would have to write their own structured concurrency over `agent.run()` calls, which is what the library is supposed to factor out.
 
 ## Decision 3: Python 3.11+ with `asyncio.TaskGroup`
 
@@ -61,7 +61,7 @@ Both surfaces expose an `MCPClient` class with the same construction signature (
 
 **Rejected alternatives:**
 
-- *Deprecate the sync wrapper.* The whole point is letting sync callers use MCP without `await`.
+- *Deprecate the sync wrapper.* It exists so sync callers can use MCP without `await`.
 - *No async wrapper at all; expose `fastmcp.Client` directly.* Asymmetric surface (sync users learn AIMU's `MCPClient`; async users learn FastMCP's).
 
 ## Decision 5: Streaming type asymmetry, accept it
@@ -74,7 +74,7 @@ Both surfaces expose an `MCPClient` class with the same construction signature (
 
 `@tool` records `func.__tool_is_async__ = inspect.iscoroutinefunction(func)` when the function is decorated. Tool execution lives in the agent's tool-loop engine (`aimu.agents._tool_loop._ToolLoop` sync, `aimu.aio._tool_loop._AsyncToolLoop` async), not the model client. The sync engine raises `ValueError` if it encounters an async tool, with a message pointing the user at `aimu.aio`. The async engine accepts both: it `await`s async tools and routes sync ones through `asyncio.to_thread` to keep the event loop free.
 
-**Why:** same `@tool` function is usable on either surface as long as the surface and the tool's color match. Failures are visible at the dispatch site, not silent paradigm-crossing. Aligns with [failures are apparent](design-principles.md#6-failures-are-apparent).
+**Why:** same `@tool` function is usable on either surface as long as the surface and the tool's color match. Failures are visible at the dispatch site. Aligns with [failures are apparent](design-principles.md#6-failures-are-apparent).
 
 **Rejected alternative:** sync dispatch auto-running async tools via `asyncio.run`. Silent paradigm crossing makes errors harder to localize. If a user mixes sync and async tools, that's a structural choice the library should not paper over.
 
@@ -91,7 +91,7 @@ State (`messages`, `system_message`, `tools`) is shared with the wrapped sync cl
 
 **Why:** HF transformer models routinely weigh 10–100 GB. LlamaCpp GGUF files are similar. Twin construction would double the memory footprint and likely OOM the host. Even if memory were free, the GIL and the underlying CUDA stream serialize execution, so there's no coroutine concurrency to gain from two "client" instances. Making the resource share explicit follows [failures are apparent](design-principles.md#6-failures-are-apparent): if you construct two clients, the second one tells you why that won't work.
 
-**Caveat to know:** for in-process providers, "async" only buys event-loop integration (your async handler doesn't block on inference), *not* coroutine-level concurrency. If you need batch throughput from one HF model, use `model.generate(input_ids=batched)` directly, not concurrent `await` calls.
+**Caveat to know:** for in-process providers, "async" only buys event-loop integration (your async handler doesn't block on inference), *not* coroutine-level concurrency. If you need batch throughput from one HF model, batch the inputs yourself with `model.generate(input_ids=batched)`.
 
 **Rejected alternatives:**
 
@@ -103,7 +103,7 @@ State (`messages`, `system_message`, `tools`) is shared with the wrapped sync cl
 
 The async surface is a strict mirror of the sync one (same names, same shapes, same `Runner` decision tree, same `StreamChunk` type), apart from the async-only front-end primitives named in Decision 2. The two surfaces differ in three concrete places:
 
-- **Construction site.** `from aimu import aio` (or `aio.client(...)`) instead of top-level imports.
+- **Construction site.** `from aimu import aio` (or `aio.client(...)`).
 - **Call site.** `await ...` and `async for ...`.
 - **Concurrency primitive.** `asyncio.TaskGroup` instead of `ThreadPoolExecutor` for `Parallel` and `concurrent_tool_calls=True`. This is the *only* place async delivers behaviourally different semantics, and it's strictly better for debugging.
 

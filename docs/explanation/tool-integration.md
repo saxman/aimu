@@ -141,7 +141,7 @@ def normalize(text: str) -> str:
 agent = aio.Agent(client, tools=[fetch, normalize])
 ```
 
-`Agent(..., concurrent_tool_calls=True)` on the async surface makes the engine dispatch a batch of tool calls under `asyncio.TaskGroup` (structured concurrency, sibling cancellation on first failure) instead of the sync `ThreadPoolExecutor`.
+`Agent(..., concurrent_tool_calls=True)` on the async surface makes the engine dispatch a batch of tool calls under `asyncio.TaskGroup` (structured concurrency, sibling cancellation on first failure). The sync surface uses a `ThreadPoolExecutor`.
 
 ## See also
 

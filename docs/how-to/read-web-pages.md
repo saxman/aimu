@@ -64,13 +64,13 @@ Four things to notice:
 - **The first passage matched on the word "out" alone.** The default ranker is BM25, which scores
   shared words and knows nothing about meaning. It ignores common English words ("the", "is",
   "of"; the list is `aimu.rag.bm25.STOPWORDS`), so a passage sharing only those with the question
-  is never shown, but any other shared word counts. Passages appear in page order, not score order,
-  so the strong match here is the second one.
+  is never shown, but any other shared word counts. Passages appear in page order, so the strong
+  match here is the second one.
 - **The outline and offsets say what was left out.** The *Zones* section did not come back, and the
   outline shows where it is and how long it is.
 - **The handle names this copy of the page.** It is a digest of the URL and the text, so fetching
-  the same page again returns the same handle, and a page that changed in between gets a new one
-  rather than overwriting the copy an earlier answer came from.
+  the same page again returns the same handle, and a page that changed in between gets a new one,
+  leaving the copy an earlier answer came from intact.
 
 Without a `question`, or when no passage shares a word with it (common words aside), `fetch_page` returns the opening of the
 page instead (6,000 characters by default) and says which of the two happened.

@@ -28,8 +28,8 @@ def confirm_risky(name: str, arguments: dict) -> bool:
 
 A bare `False` tells the model only that *something* was disallowed. It does not say what, so its
 most likely next move is the identical call, and it burns iterations discovering nothing. Return
-`Denied(reason)` instead and the reason reaches the model in the tool message, which is what lets it
-correct the argument rather than repeat it:
+`Denied(reason)` instead and the reason reaches the model in the tool message, which lets it
+correct the argument:
 
 ```python
 from urllib.parse import urlparse
@@ -50,7 +50,7 @@ def allowlist_hosts(name: str, arguments: dict) -> bool | aimu.Denied:
 The model then sees `Tool 'submit_json' was not approved: 'evil.example' is not allowed; permitted
 hosts are ['api.example.com', 'docs.example.com']`.
 
-This is the shape to reach for when you want an **argument-scoped** rule rather than a per-tool one.
+This is the shape to reach for when a rule depends on the **arguments**, beyond the tool name.
 Because the gate runs at dispatch, it covers every tool uniformly: built-ins, `@tool` functions, and
 MCP tools alike, including tools that expose no factory to configure.
 
@@ -96,7 +96,7 @@ def confine_writes(name: str, arguments: dict) -> bool | aimu.Denied:
 
 `resolve()` follows symlinks and collapses `..`. A relative path resolves against the process's
 working directory, which is also what the tool uses. Write the rule as an allowlist like this
-one: a path that slips past normalization then fails the check instead of passing it.
+one: a path that slips past normalization then fails the check.
 
 ## Use it
 

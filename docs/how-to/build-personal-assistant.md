@@ -11,7 +11,7 @@ ships three async-first primitives for exactly the pieces that go beyond a singl
 | Act proactively on a schedule | `aimu.aio.Scheduler` |
 | Author new skills at runtime | `aimu.skills.write_skill` / `make_skill_authoring_tool` |
 
-These are **library primitives**, not an app. A complete single-user daemon that wires them
+These are **library primitives**; a complete single-user daemon that wires them
 together lives in [`examples/personal-assistant/`](https://github.com/saxman/aimu/tree/main/examples/personal-assistant).
 Model-agnostic LLMs, multi-agent routing, voice I/O, and persistent memory already exist
 elsewhere in AIMU, so they are not duplicated here.
@@ -121,10 +121,10 @@ update_skill = make_skill_update_tool(manager, skills_dir)  # update_skill(skill
 
 `update_skill(name, *, description=None, body=None, skills_dir)` writes only the fields you pass and
 puts every other key in the file back as it was, including the spec's optional `license`,
-`compatibility`, and `allowed-tools`. That is why it exists rather than `write_skill(overwrite=True)`,
-which emits `name`, `description`, and `metadata` and drops the rest. It cannot rename a skill (the
+`compatibility`, and `allowed-tools`. That is why it exists: `write_skill(overwrite=True)`
+emits `name`, `description`, and `metadata` and drops the rest. It cannot rename a skill (the
 name is its directory, its catalogue entry, and the prefix of every `{skill}__{stem}` script tool)
-and takes no `metadata`, which is the host's provenance record rather than the model's.
+and takes no `metadata`, since that is the host's provenance record.
 
 Which half of a revision the model sees right away differs, and the tool's reply says so: a new
 **body** applies at the next `activate_skill`, which reads it from disk, while a new **description**
@@ -143,13 +143,13 @@ Three details of the execution environment shape how a script should be written:
 - **`.sh` runs via `bash`. `.py` runs on the current Python**, unless it declares
   [PEP 723](https://peps.python.org/pep-0723/) dependencies in a `# /// script` block, in which case it
   runs through `uv run --script` so those dependencies resolve into an isolated environment. That is how
-  a skill carries its own requirements instead of adding them to your host's.
+  a skill carries its own requirements, kept apart from your host's.
 - **stdin is closed**, so a script that prompts gets `EOFError` at once rather than blocking until the
   timeout. Take input through flags, or through `SkillAgent(..., script_env={...})` when the host needs
   to pass context the script cannot discover for itself (where to write output, which account to send
   from). The agent merges that mapping over the inherited environment (so `PATH` survives) at both
   places it builds the skills server, first run and `reload_skills()`. A host that builds that server
-  itself, rather than through an agent, passes the same mapping as `build_skills_server(manager, env=...)`.
+  itself passes the same mapping as `build_skills_server(manager, env=...)`.
 - **The 30-second budget is synchronous**, so a long job blocks the event loop on the async path.
 
 `make_skill_script_tool(agent, manager, skills_dir)` returns an async `add_skill_script` tool. After
@@ -278,18 +278,18 @@ Because the server owns the scheduler via `assistant.run()`, proactive messages 
 unprompted, the property a request/response UI (Streamlit/Gradio) can't provide without polling.
 
 The agent's stream carries `THINKING` and `TOOL_CALLING` chunks alongside `GENERATING`, so both
-channels relay the model's reasoning and tool calls, not just the final answer. `CLIChannel` takes
+channels relay the model's reasoning and tool calls along with the final answer. `CLIChannel` takes
 `stream_thinking` / `stream_tools` flags, both on by default, and writes those chunks as labelled
 lines; `WebChannel` (same flags) emits `thinking` / `tool` frames the page renders as distinct
-blocks. The flags decide what reaches the transport, not how a front end draws it: a page is free
+blocks. The flags decide only what reaches the transport; a page is still free
 to collapse or hide a frame it received. Set either to `False` to drop that content upstream of the
 channel entirely.
 
-One phase is deliberately outside that arrangement. A `CONTINUING` chunk (a round the loop injected
-rather than the model: a nudge after an empty turn, or the forced tools-disabled wrap-up at the round
+One phase is deliberately outside that arrangement. A `CONTINUING` chunk (a round the loop itself
+injected: a nudge after an empty turn, or the forced tools-disabled wrap-up at the round
 cap) always reaches the transport, as a `[continuing: <kind>] <prompt>` line in the terminal and a
 `{"type": "loop", "reason", "text"}` frame in the browser. The flags exist to control volume, and
-this is at most a handful of chunks per run; more to the point, it is the one chunk that explains why
+this is at most a handful of chunks per run. It is also the one chunk that explains why
 an answer came back thinner than the question deserved, so a run that suppressed it would be exactly
 the run you most want the explanation for. A page that finds the frame too loud can still collapse
 it.
@@ -310,8 +310,7 @@ those. An app extends `WebChannel` by subclassing it and adding frame types thro
 
 - [Use skills](use-skills.md): the `SkillAgent` and `SKILL.md` format the authoring tool writes to
 - [Give a running agent an inbox](use-an-inbox.md): a serve loop that already reads input
-  concurrently with a turn is the host an `Inbox` wants, so a message typed mid-turn can redirect
-  it instead of waiting for it
+  concurrently with a turn is the host an `Inbox` wants, so a message typed mid-turn can redirect it
 - [Use async (`aio`)](use-async.md): the async surface these primitives live on
 - [Persist conversations](persist-conversations.md): `ConversationManager`
 - Add capabilities the example leaves out: [use MCP tools](use-mcp-tools.md), [semantic memory](use-semantic-memory.md), [document memory](use-document-memory.md)

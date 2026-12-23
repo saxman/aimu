@@ -33,7 +33,7 @@ store.close()        # a second call does nothing
 store.search("x")    # RuntimeError: the store is closed
 ```
 
-A closed store cannot be used again. A persistent store's facts stay on disk, so construct a new `SemanticMemoryStore` at the same `persist_path` to keep using them. A store that is garbage-collected without `close()` is released then, but a host that builds a store per connection or per test should close each one rather than wait for collection. `close()` is declared on `MemoryStore`, so a host can close any store without checking its type.
+A closed store cannot be used again. A persistent store's facts stay on disk, so construct a new `SemanticMemoryStore` at the same `persist_path` to keep using them. A store that is garbage-collected without `close()` is released then, but a host that builds a store per connection or per test should close each one. `close()` is declared on `MemoryStore`, so a host can close any store without checking its type.
 
 ## Distance cutoff
 

@@ -79,7 +79,7 @@ The same `@aimu.tool` function can be used on either surface: the sync surface r
 
 ## Parallel: the headline win
 
-`aio.Parallel` uses `asyncio.TaskGroup` instead of a thread pool. You get coroutine concurrency, structured cancellation, and `ExceptionGroup` aggregation when multiple workers fail.
+`aio.Parallel` uses `asyncio.TaskGroup`. You get coroutine concurrency, structured cancellation, and `ExceptionGroup` aggregation when multiple workers fail.
 
 ```python
 from aimu import aio
@@ -144,7 +144,7 @@ State (`messages`, `system_message`, `tools`) is shared with the wrapped sync cl
 
 Calling `aio.client(HuggingFaceModel.X)` directly raises a `ValueError` pointing you at the pattern above.
 
-**Note:** for in-process providers, "async" only buys event-loop integration (your handler doesn't block on inference). It does *not* unlock coroutine-level concurrency; the GIL and CUDA stream serialize execution anyway. If you need batch throughput from one HF model, use `model.generate(input_ids=batched)` directly, not concurrent `await` calls.
+**Note:** for in-process providers, "async" only buys event-loop integration (your handler doesn't block on inference). It does *not* unlock coroutine-level concurrency; the GIL and CUDA stream serialize execution anyway. If you need batch throughput from one HF model, use `model.generate(input_ids=batched)` directly.
 
 ## Mixing with sync code
 
@@ -174,7 +174,7 @@ result = asyncio.run(batch())
 
 - **You're writing a notebook or a CLI script.** Stick with the sync surface; it's one less concept.
 - **You don't have a running event loop.** Wrapping with `asyncio.run` is fine for one-shots, but if every call needs a wrap, you're not gaining anything over sync.
-- **You're using HuggingFace / LlamaCpp and want concurrency.** The async wrappers exist for event-loop integration, not parallelism; in-process inference is GIL-bound regardless of paradigm.
+- **You're using HuggingFace / LlamaCpp and want concurrency.** The async wrappers exist for event-loop integration; in-process inference is GIL-bound regardless of paradigm.
 
 ## See also
 

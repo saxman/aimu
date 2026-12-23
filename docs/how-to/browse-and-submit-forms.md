@@ -58,7 +58,7 @@ next. A login flow works end to end: `find_forms` scrapes the login form's hidde
 ## Call a JSON API
 
 `submit_json(url, payload, method="POST")` is the JSON counterpart to `submit_form`. The model
-supplies `payload` as a **structured object**, not a string of JSON, so it never hand-serializes:
+supplies `payload` as a **structured object**, so it never hand-serializes JSON:
 the `@tool` decorator advertises the parameter as a JSON Schema `object` and validates the model's
 argument at dispatch. The body goes out JSON-encoded with the matching `Content-Type`.
 
@@ -102,7 +102,7 @@ with a reason.
 ### Redirects stop at the host boundary
 
 Both submit tools follow a redirect only while it stays on the **same host**. A cross-host redirect
-is reported instead of followed, naming the target:
+comes back as a report naming the target:
 
 ```
 Status: 307
@@ -119,7 +119,7 @@ because reaching it now takes a fresh tool call that the policy sees.
 
 Same-host redirects are followed, which is what keeps the login flow above working in one call, with
 a 301/302/303 downgrading to a bodyless `GET` exactly as `requests` and browsers do. A chain is
-capped at five hops, and hitting the cap is reported rather than followed further. The read tools are
+capped at five hops, and hitting the cap ends the chain with a report. The read tools are
 unaffected: a redirected `GET` carries no body and no credential, so `requests`' own handling stays
 in charge there.
 

@@ -83,8 +83,8 @@ client.chat("summarise this")                                    # temperature 0
 client.chat("now be creative", generate_kwargs={"temperature": 1.0})  # 1.0, just this call
 ```
 
-It starts empty on every provider, and it is an *input*, not a report: reading it back shows what
-you set, not the effective request. Assign a whole dict or mutate it in place; both work, and both
+It starts empty on every provider, and it is an *input*: reading it back shows what you set, not
+the effective request. Assign a whole dict or mutate it in place; both work, and both
 propagate through the `ModelClient` wrapper that `aimu.client()` returns, through
 `agent.as_model_client()`, and down a `FallbackClient`'s chain.
 
@@ -95,7 +95,7 @@ override you where an API demands it (see the notes below).
 !!! note "Context length per provider"
     The portable [`context_length`](../how-to/set-context-length.md) key is renamed on the one
     backend that sizes the window per request and dropped with a warning on the rest, so a client
-    default survives a provider swap instead of putting an unknown parameter on the wire.
+    default survives a provider swap: no backend receives a parameter it does not know.
 
     | Client | Per request? | Where it comes from instead |
     |---|---|---|
@@ -107,8 +107,7 @@ override you where an API demands it (see the notes below).
     | `AnthropicClient`, `OpenAIClient`, `GeminiClient` | no | fixed by the vendor |
 
     A client declares which case it is in as its `GENERATE_KWARG_SUPPORT["context_length"]` entry,
-    alongside its verdict for the other seven portable keys (below); the warning fires once per
-    client rather than once per call.
+    alongside its verdict for the other seven portable keys (below); the warning fires once per client.
 
 !!! note "Generation parameters per provider"
     Eight generation parameters have one portable name each, and each client declares what it does
@@ -139,8 +138,8 @@ override you where an API demands it (see the notes below).
     and `LlamaServerOpenAIClient`, below) were each checked against their own backend's reference.
     LM Studio, oMLX, and HF Transformers Serve inherit the row unconfirmed. The cell most in doubt is
     `repetition_penalty` on an llama.cpp-engine server: LM Studio runs llama.cpp, and llama-server
-    wants `repeat_penalty`, so LM Studio plausibly does too. Treat that one as untested rather than
-    settled, and confirm it against the server's reference before relying on it.
+    wants `repeat_penalty`, so LM Studio plausibly does too. Treat that one as untested, and
+    confirm it against the server's reference before relying on it.
 
     Six entries are worth the detail:
 
@@ -162,8 +161,8 @@ override you where an API demands it (see the notes below).
     - **The cloud endpoints' `top_k`.** The OpenAI parameter set has none, and Google's
       OpenAI-compatibility reference documents no top-level `top_k` and no place for it under
       `extra_body` either, so it is declared unsupported on both: a parameter the endpoint rejects
-      fails the whole request, where a dropped one only stops applying. **On Gemini that is an open
-      question, not a settled impossibility.** The same reference does document
+      fails the whole request, where a dropped one only stops applying. **On Gemini that is still
+      an open question.** The same reference does document
       `extra_body={"generation_config": ...}`, and the native Gemini API carries `topK` inside
       `generationConfig`, so that route may well work; it could be neither confirmed nor disproved
       without a live key. Revisit the Gemini cell with one in hand.
@@ -190,10 +189,9 @@ override you where an API demands it (see the notes below).
     | `HuggingFaceClient` | `enable_thinking=False` template kwarg | `reasoning_effort` template kwarg |
     | `LlamaCppClient`, `OpenAIClient`, `GeminiClient` | nothing emitted | nothing emitted |
 
-    `chat_template_kwargs` is a Qwen and vLLM *template* convention rather than part of the
-    OpenAI API, so the two cloud subclasses opt out of it via
-    `_SUPPORTS_CHAT_TEMPLATE_KWARGS = False` and warn instead of sending a field their endpoint
-    would not honour. Gemini is a deferred case rather than an impossible one: Google's endpoint
+    `chat_template_kwargs` is a Qwen and vLLM *template* convention that the OpenAI API does not
+    define, so the two cloud subclasses opt out of it via `_SUPPORTS_CHAT_TEMPLATE_KWARGS = False`
+    and warn; their endpoints would not honour the field. Gemini is a deferred case: Google's endpoint
     does accept `reasoning_effort`, but its vocabulary (`minimal/low/medium/high/none`) excludes
     the `xhigh` that AIMU's shared Qwen mapping sends for `high`, so a correct Gemini mapping
     needs its own effort vocabulary.

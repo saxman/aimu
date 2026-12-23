@@ -70,7 +70,7 @@ For UIs and progress visibility, every call takes `stream=True` to yield tokens 
 
 ## 4. Swap providers
 
-The whole point of `ModelClient` is provider-agnostic code. Switch by changing the model string:
+`ModelClient` exists so your code stays provider-agnostic. Switch by changing the model string:
 
 ```python
 # Local Ollama

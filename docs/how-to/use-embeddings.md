@@ -87,8 +87,8 @@ client.dimensions                 # 256
 len(client.embed("hello"))        # 256
 ```
 
-The width is set once per client, not per call, so a corpus and its queries cannot end up
-with different widths. Only widths the model was trained for are accepted; anything else
+The width is set once per client, so a corpus and its queries cannot end up with
+different widths. Only widths the model was trained for are accepted; anything else
 raises `ValueError` at construction, naming the ones that are. `client.spec.matryoshka_dimensions`
 lists them: `(768, 512, 256, 128)` for EmbeddingGemma 2, and any width up to native for OpenAI's
 text-embedding-3 models. A model whose spec declares none cannot be truncated through AIMU.

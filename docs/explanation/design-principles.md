@@ -16,7 +16,7 @@ The library is built from ordinary classes, functions, decorators, dataclasses, 
 
 This is the first thing that makes model behaviour legible: when a run does something unexpected, you can read the whole path from your call to the provider request and see whether the library shaped it. Nothing is dispatched through machinery you can't follow.
 
-*How this cashes out:* `@tool` is a decorator that calls `inspect.signature()`. The agent loop is a `for` loop in [agent.py](../reference/api/agents.md#aimu.agents.Agent) you can read in one screen. Workflows are concrete classes (`Chain`, `Router`, `Parallel`, `EvaluatorOptimizer`), not graph nodes. Composition happens by passing objects to constructors, not by operator overloading.
+*How this cashes out:* `@tool` is a decorator that calls `inspect.signature()`. The agent loop is a `for` loop in [agent.py](../reference/api/agents.md#aimu.agents.Agent) you can read in one screen. Workflows are concrete classes (`Chain`, `Router`, `Parallel`, `EvaluatorOptimizer`), not graph nodes. Composition happens by passing objects to constructors.
 
 ## 2. Plain data
 
@@ -24,7 +24,7 @@ Conversation state is a `list[dict]` you can `print()`, edit by hand, JSON-seria
 
 The payoff for understanding is that the conversation is the thing you inspect. You can print exactly what the model was sent and what it sent back, diff two runs, or replay a transcript, without decoding a wrapper type first.
 
-*How this cashes out:* `client.messages` is always introspectable; you can save it to JSON and reload it. `ConversationManager` is a TinyDB wrapper over the same dicts. `MessageHistory` is a type alias for `dict[str, list[dict]]`, not a class. There is no `Message` / `AIMessage` / `ChatMessage` wrapper to translate to and from.
+*How this cashes out:* `client.messages` is always introspectable; you can save it to JSON and reload it. `ConversationManager` is a TinyDB wrapper over the same dicts. `MessageHistory` is a plain type alias for `dict[str, list[dict]]`. There is no `Message` / `AIMessage` / `ChatMessage` wrapper to translate to and from.
 
 ## 3. Composability through uniform interfaces
 
@@ -48,13 +48,13 @@ Common operations have one obvious, ergonomic entry point that takes minimal cer
 
 One obvious path means the code you read in an example is the code you would write, and a run's behaviour can't be explained by having picked the wrong one of two equivalent entry points.
 
-*How this cashes out:* The top-level `aimu.chat()` and `aimu.client()` short-circuit the full `ModelClient` constructor when you don't need to customise it. `Agent`'s constructor takes `system_message` positionally because every agent needs one. `Chain.from_client()`, `Router.from_client()`, `Parallel.from_client()` exist so the common case is one line; the full constructors are still available for the unusual case. `agent.as_model_client()` is a method instead of a class import because almost no one needs to subclass it.
+*How this cashes out:* The top-level `aimu.chat()` and `aimu.client()` short-circuit the full `ModelClient` constructor when you don't need to customise it. `Agent`'s constructor takes `system_message` positionally because every agent needs one. `Chain.from_client()`, `Router.from_client()`, `Parallel.from_client()` exist so the common case is one line; the full constructors are still available for the unusual case. `agent.as_model_client()` is a method; almost no one needs to subclass it, so there is no class to import.
 
 ## 6. Failures are apparent
 
-Errors raise at the layer where the cause is actionable, with messages that name the problem. `@tool` signature problems raise at decoration time, not at the first model call. Malformed `SKILL.md` files raise on discovery, not silently skipped. Dead MCP connections raise on construction, not on the first tool call. The library does not silently fall back, and it does not wrap an error in a way that hides the original cause.
+Errors raise at the layer where the cause is actionable, with messages that name the problem. `@tool` signature problems raise at decoration time, before the first model call. Malformed `SKILL.md` files raise on discovery. Dead MCP connections raise when the client is constructed, so the first tool call never meets one. The library does not silently fall back, and it does not wrap an error in a way that hides the original cause.
 
-This principle is what keeps a model's real limits visible. A silent fallback would let you believe a model can do something it can't. So a capability AIMU can't deliver raises (an unknown model id, a vision call to a text-only model), and a portable request a backend can't honour warns and says what it dropped, rather than quietly changing what you asked for.
+This principle is what keeps a model's real limits visible. A silent fallback would let you believe a model can do something it can't. So a capability AIMU can't deliver raises (an unknown model id, a vision call to a text-only model), and a portable request a backend can't honour warns and says what it dropped.
 
 *How this cashes out:* `ToolSignatureError`, `SkillLoadError`, `SkillNotFoundError`, `MCPConnectionError`, and the `system_message` `RuntimeError` each name a specific failure mode. Each message tells the caller what to do next. Each chained exception preserves the original cause via `raise ... from exc`, so the traceback always points at the root.
 
@@ -64,7 +64,7 @@ Each principle excludes certain patterns. **Plain Python** rules out operator-ov
 
 ## What this means for contributing
 
-Before proposing a change, ask which principle it serves. A new feature that doesn't extend at least one of the six is probably wrapper material, not library material. The small public surface makes external wrappers easy to write.
+Before proposing a change, ask which principle it serves. A new feature that doesn't extend at least one of the six probably belongs in a wrapper. The small public surface makes external wrappers easy to write.
 
 Then ask the question the principles exist to serve: **does this make a model's real behaviour more legible, or does it hide it?** A change that makes the library more convenient while obscuring what the model actually did works against the reason AIMU exists.
 

@@ -53,7 +53,7 @@ The cost: `chunk.content["name"]` works only when `phase == TOOL_CALLING`. The `
 
 Some libraries (LangChain, OpenLLMetry) model streaming as discrete events with their own subscribed handlers. We chose phases-on-chunks because:
 
-- The phase is *inherent* to the chunk, not a separate event. A thinking token is text; a tool-call chunk is structured. Tagging the chunk with its phase is data, not control flow.
+- The phase is *inherent* to the chunk. A thinking token is text; a tool-call chunk is structured. Tagging the chunk with its phase is data, not control flow.
 - Iteration over a single iterator beats subscribing to multiple handlers when the consumer is a UI render loop or a logging pipeline.
 - One mental model ("consume an iterator of chunks") covers everything from a CLI print loop to a Streamlit app.
 
@@ -61,13 +61,13 @@ The `include=[...]` parameter on `chat()` and `generate()` is the only filtering
 
 ## Why CONTINUING needs its own phase
 
-`chunk.iteration` already answers "did the round number move": it increments on every pass through the agent loop, tool round or not. It does not answer "who moved it, and what did they say". A tool round and a framework-injected round both bump `iteration` the same way, so a consumer watching `iteration` alone cannot tell one from the other. The two injections a loop can make say opposite things to the model: a continuation nudge after an empty turn leaves tools enabled and asks for another attempt, while the forced wrap-up at the round cap disables tools and asks for whatever answer the model already has. That difference is not cosmetic, so `CONTINUING` names it directly, carrying the injected prompt and its kind, instead of leaving a consumer to reconstruct it from `iteration` and guesswork.
+`chunk.iteration` already answers "did the round number move": it increments on every pass through the agent loop, tool round or not. It does not answer "who moved it, and what did they say". A tool round and a framework-injected round both bump `iteration` the same way, so a consumer watching `iteration` alone cannot tell one from the other. The two injections a loop can make say opposite things to the model: a continuation nudge after an empty turn leaves tools enabled and asks for another attempt, while the forced wrap-up at the round cap disables tools and asks for whatever answer the model already has. `CONTINUING` names that difference directly, carrying the injected prompt and its kind, so a consumer does not have to reconstruct it from `iteration` and guesswork.
 
 ## Why INBOX is not a kind of CONTINUING
 
 `INBOX` opens an injected round too, so the cheap move would have been a third `kind` on `CONTINUING` and no new phase. The reason it is a phase of its own is that `CONTINUING`'s `kind` names *a prompt the loop composed for itself*, and an inbox message is the opposite: the user's own words, arriving mid-run through a different channel. Folding the two together would make every consumer render a transcript in which the loop appears to have said what the user said, which is a worse failure than the one `CONTINUING` was added to fix (a run visibly changing direction for no visible reason).
 
-The same distinction decides two things downstream, which is how you can tell it is load-bearing rather than taxonomy. The delivered message is stored with **no** `provenance` tag, while both `CONTINUING` kinds are tagged, so a stored transcript and a live stream agree on who spoke. And `WebChannel` gives a delivery its own `{"type": "inbox"}` frame rather than a third `reason` on its `loop` frame, for exactly the attribution reason above.
+The same distinction decides two things downstream, which shows it is load-bearing. The delivered message is stored with **no** `provenance` tag, while both `CONTINUING` kinds are tagged, so a stored transcript and a live stream agree on who spoke. And `WebChannel` gives a delivery its own `{"type": "inbox"}` frame rather than a third `reason` on its `loop` frame, for exactly the attribution reason above.
 
 ## Phase semantics
 
@@ -88,7 +88,7 @@ For thinking models, you typically see THINKING chunks first, then GENERATING. F
 
 A `@tool`-decorated Python function may be **plain** (`def fn() -> T`), **async** (`async def fn() -> T`), a **sync generator** (`def fn(): yield ...; return T`), or an **async generator** (`async def fn(): yield ...`). Generator tools yield `StreamChunk` objects during execution; the agent's tool dispatcher forwards them through `agent.run(stream=True)`, so callers see per-step progress live without any side-channel callbacks. This is how the built-in `generate_image` tool delivers `IMAGE_GENERATING` chunks into the agent stream.
 
-The unification means *every* streaming source (model output, image generation, custom long-running tools) flows through the same `Iterator[StreamChunk]` shape and dispatches on the same `phase` field. UIs and loggers handle one type, not three.
+The unification means *every* streaming source (model output, image generation, custom long-running tools) flows through the same `Iterator[StreamChunk]` shape and dispatches on the same `phase` field. UIs and loggers handle one type.
 
 ## See also
 

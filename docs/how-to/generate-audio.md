@@ -4,7 +4,7 @@ AIMU has a parallel audio-generation surface to the text and image clients. The 
 
 - **HuggingFace** for local generation (MusicGen small/medium/large, AudioLDM2, Stable Audio Open)
 
-The scope is music and sound generation, not text-to-speech.
+The scope is music and sound generation; text-to-speech has its own surface (see [Generate speech](generate-speech.md)).
 
 ## Install
 
@@ -183,7 +183,7 @@ agent = Agent(
 response = agent.run("Make me a short lo-fi beat I can study to.")
 ```
 
-The tool uses a lazy module-level singleton: the first call constructs an audio client from `AIMU_AUDIO_MODEL`, subsequent calls reuse it. There is no default -- the tool raises if the variable is unset, rather than downloading weights you did not ask for.
+The tool uses a lazy module-level singleton: the first call constructs an audio client from `AIMU_AUDIO_MODEL`, subsequent calls reuse it. There is no default, so the tool never downloads weights you did not ask for: it raises if the variable is unset.
 
 ### Per-agent override: `make_audio_tool`
 

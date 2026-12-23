@@ -34,7 +34,7 @@ Allowing mid-conversation mutation has two consequences, both accepted on purpos
 
 ## `reset()`: change the prompt *and* drop history
 
-When you want a clean slate rather than a seamless swap, `reset()` clears `messages`:
+When you want a clean slate, `reset()` clears `messages`:
 
 ```python
 client.reset()                       # clears messages, preserves system_message (default)
@@ -54,7 +54,7 @@ def _prepare_run(self) -> None:
         self.model_client.reset(system_message=self.system_message)
 ```
 
-`_prepare_run()` only touches the system message. The agent's tools (and `deps` / `tool_approval`) are the agent's own state and are handed to the tool-loop engine per run — passed through to `chat(..., tools=...)` on each turn — rather than persisted on the client.
+`_prepare_run()` only touches the system message. The agent's tools (and `deps` / `tool_approval`) are the agent's own state and are handed to the tool-loop engine per run and passed through to `chat(..., tools=...)` on each turn. None of it is persisted on the client.
 
 This is why `Chain.from_client(client, [prompt1, prompt2])` works even though all steps share one client: each step's `Agent` resets at the start of its turn and applies its own `system_message`.
 

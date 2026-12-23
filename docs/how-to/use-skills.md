@@ -27,7 +27,7 @@ AIMU implements the [Agent Skills specification](https://agentskills.io/specific
 | `compatibility` | no | at most 500 characters |
 | `license` | no | exposed as `AgentSkill.license_info` |
 | `metadata` | no | a mapping of string to string, so quote a version (`version: "1.0"`) |
-| `allowed-tools` | no | a space-separated string, exposed as `AgentSkill.allowed_tools`. Experimental in the spec; AIMU carries it and acts on it nowhere, since which tools an agent may run is your policy rather than the library's |
+| `allowed-tools` | no | a space-separated string, exposed as `AgentSkill.allowed_tools`. Experimental in the spec; AIMU carries it and acts on it nowhere, since which tools an agent may run is your policy to set |
 
 A malformed or non-compliant `SKILL.md` raises `SkillLoadError` naming the rule and the fix, rather than being silently skipped or loaded under a name nothing can address. `aimu.skills.validate_frontmatter` is that same check as a callable, for validating before you write a file.
 
@@ -70,7 +70,7 @@ A skill can include scripts in a `scripts/` subdirectory. Each `*.py` and `*.sh`
     └── merge-all.sh         # → pdf_processing__merge_all tool
 ```
 
-Slugifying is what keeps the tool name a valid identifier: a spec-valid skill name is `[a-z0-9-]` and a script stem allows either separator, and hyphens are not legal in an identifier, so both halves fold to `[a-z0-9_]` and the `__` stays the only separator. (A name like `My Skill` no longer reaches this stage at all: spec validation rejects it on discovery.) Use [`aimu.skills.script_tool_name`](../reference/api/skills.md) rather than formatting the name yourself.
+Slugifying is what keeps the tool name a valid identifier: a spec-valid skill name is `[a-z0-9-]` and a script stem allows either separator, and hyphens are not legal in an identifier, so both halves fold to `[a-z0-9_]` and the `__` stays the only separator. (A name like `My Skill` no longer reaches this stage at all: spec validation rejects it on discovery.) To get a script's tool name in your own code, call [`aimu.skills.script_tool_name`](../reference/api/skills.md).
 
 Names collapse, so two scripts in one skill can collide: `merge.py` / `merge.sh` (same stem) and `merge-all.py` / `merge_all.py` (same slug) each register once, the first sorted path winning. Give each script a distinct slug.
 
@@ -90,13 +90,13 @@ from bs4 import BeautifulSoup
 ...
 ```
 
-A script with no inline block runs on the same interpreter as AIMU, so a skill relying on packages already installed in your environment keeps working. Inline dependencies need `uv` on `PATH`; without it the tool result names uv rather than surfacing an import error.
+A script with no inline block runs on the same interpreter as AIMU, so a skill relying on packages already installed in your environment keeps working. Inline dependencies need `uv` on `PATH`; without it, the tool result reports that uv is missing.
 
 ### Two constraints worth designing around
 
 **Scripts run non-interactively.** stdin is closed, so a script that prompts gets `EOFError` immediately rather than hanging. Take input through flags or environment variables, and make `--help` describe the interface: that output is how a model learns to call the script. The host supplies that environment with `SkillAgent(..., script_env={...})`, which is merged over the inherited environment for every script the agent runs (or `build_skills_server(manager, env=...)` when you build the server yourself).
 
-**Scripts have a 30-second budget** and run synchronously, so a long job blocks the event loop on the async path. Keep script work short, and put anything model-driven or long-running in a tool rather than a script.
+**Scripts have a 30-second budget** and run synchronously, so a long job blocks the event loop on the async path. Keep script work short, and put anything model-driven or long-running in a tool.
 
 ## Use a SkillManager directly
 

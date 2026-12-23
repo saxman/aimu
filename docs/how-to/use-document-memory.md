@@ -39,8 +39,8 @@ Two rules govern what counts as a document:
 - **UTF-8 text and PDFs.** A PDF is converted to Markdown when read (one `## Page N` heading per page), so
   it can be read and searched like any document, but it is read-only: `write` and `edit` on a `.pdf` path
   raise `ValueError`. Any other non-text file, and a PDF with no text layer (scanned) or a password, is
-  skipped and logged at `WARNING` naming the file, so a document that will never appear says so instead of
-  vanishing. `store.unreadable()` returns `{path: reason}` for each, and `list_documents` shows the agent the
+  skipped and logged at `WARNING` naming the file, so you can see why a document never appears.
+  `store.unreadable()` returns `{path: reason}` for each, and `list_documents` shows the agent the
   same. For a non-text file, convert it to text (or Markdown) first; a scanned PDF needs OCR.
 - **Dot-files and dot-directories are ignored**, silently: `.DS_Store`, `.git/`, `.gitkeep` are
   not documents anyone placed there.
@@ -127,7 +127,7 @@ agent.tools += make_document_tools(store)
 
 Because these tool names are distinct from `make_memory_tools`' (`store_memory` etc.), one agent can carry both: a `SemanticMemoryStore` for facts and a `DocumentStore` for documents. These are the in-process counterpart to the `aimu.memory.document_mcp` server below.
 
-**Reach for `edit_document` rather than `save_document` to change part of a document.**
+**To change part of a document, use `edit_document`.**
 `read_document` returns a *window* of a long document and `save_document` replaces the whole
 thing, so the read-modify-save round-trip would delete everything outside the window. It is
 refused: `save_document` will not replace a document whose current text it has not shown the

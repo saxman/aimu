@@ -77,7 +77,7 @@ For chains, `chunk.iteration` is the chain step (0 for step 0, 1 for step 1, …
 
 ## Streaming from the async surface
 
-Every async surface call that returns a stream produces an `AsyncIterator[StreamChunk]` instead of an `Iterator[StreamChunk]`. The chunk type is identical; only the consumption protocol differs. Use `async for`:
+Every async surface call that returns a stream produces an `AsyncIterator[StreamChunk]`. The chunk type is identical; only the consumption protocol differs. Use `async for`:
 
 ```python
 from aimu import aio
@@ -93,7 +93,7 @@ async def main():
 
 ## Trace a run
 
-Two helpers turn a run into something you can read or inspect, instead of re-implementing the phase-dispatch loop or reconstructing tool calls by hand.
+Two helpers turn a run into something you can read or inspect, with no phase-dispatch loop or tool-call reconstruction to write by hand.
 
 ### `pretty_print`: render a stream to the console
 
@@ -127,7 +127,7 @@ for call in extract_tool_calls(agent.messages[agent.name]):
 # 1 letter_counter {'word': 'strawberry', 'letter': 'r'} -> 3
 ```
 
-`iteration` increments once per assistant turn that contains tool calls, so you can see how many rounds the agent took. `arguments` is the parsed argument dict (it handles models that emit `parameters` instead of `arguments`); `result` is the matching tool-role content, or `""` if none.
+`iteration` increments once per assistant turn that contains tool calls, so you can see how many rounds the agent took. `arguments` is the parsed argument dict (it also handles models that emit the key as `parameters`); `result` is the matching tool-role content, or `""` if none.
 
 ### Tell agent-loop turns from user input
 
@@ -138,7 +138,7 @@ The agent continues a tool-using run by calling `chat()` with no user message (a
 `stream=True` combines with `schema=`: thinking / generation chunks stream live, then a terminal
 `DONE` chunk carries `{"result": <validated object>}` (also on `client.last_structured`). See
 [Get structured output](use-structured-output.md#streaming-structured-output) for the full contract
-and the Anthropic caveat (it streams the JSON, not thinking).
+and the Anthropic caveat (it usually streams the JSON without thinking).
 
 ## See also
 

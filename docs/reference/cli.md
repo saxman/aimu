@@ -38,7 +38,7 @@ remote = RemoteAgent.connect("http://localhost:9000")
 print(remote.run("Summarise the latest on small language models."))
 ```
 
-To serve an arbitrary `Runner` (a workflow, a custom agent) rather than a plain `Agent`, call `aimu.agents.serve_a2a(runner, port=9000)` from your own script instead of this CLI.
+This CLI serves only a plain `Agent`. To serve an arbitrary `Runner` (a workflow, a custom agent), call `aimu.agents.serve_a2a(runner, port=9000)` from your own script.
 
 ## Semantic memory server
 

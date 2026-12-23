@@ -61,8 +61,7 @@ A model that calls a deferred tool without loading it gets a "not found" result 
 If `build` raises, or returns something other than a list of named tool callables, the load fails
 cleanly: `load_tools` returns `Could not load '<name>': <error>`, the failure is logged at WARNING, and the
 group stays loadable, so a later load retries the build. On `aimu.aio`, a caller cancelled while a build is
-running stops waiting, but the build keeps going, and the next load of that group joins it instead of
-starting a second one.
+running stops waiting, but the build keeps going, and the next load of that group joins the running build.
 
 ## Restore loads without a model call
 

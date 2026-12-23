@@ -73,7 +73,7 @@ client = aimu.client("openai-compat:my-model@http://gpu-box:9000/v1;tools")
 Notes:
 
 - `@<endpoint>` is accepted by the local providers (`ollama`, `llamaserver`, `lmstudio`, `vllm`, `hf-openai`, `sglang`, `ollama-openai`, `omlx`) and the generic `openai-compat` prefix. Passing it to a cloud or in-process provider raises `ValueError`.
-- **Ad-hoc ids are narrower than endpoints.** The native `ollama` provider accepts an endpoint but stays catalog-only: its ids are registry tags whose capabilities AIMU knows, so `ollama:some-unknown-tag` raises rather than becoming an ad-hoc model. The ad-hoc form is for providers whose ids are user-chosen (a GGUF filename, an oMLX directory name, an LM Studio loaded-model key).
+- **Ad-hoc ids are narrower than endpoints.** The native `ollama` provider accepts an endpoint but stays catalog-only: its ids are registry tags whose capabilities AIMU knows, so `ollama:some-unknown-tag` raises. The ad-hoc form is for providers whose ids are user-chosen (a GGUF filename, an oMLX directory name, an LM Studio loaded-model key).
 - The generic `openai-compat` prefix always requires `@<base_url>` (it has no default) and always takes an ad-hoc id.
 - Flags apply only to ad-hoc ids, and an omitted flag defaults to `False`, so declare `;tools` (etc.) for the capabilities your model actually has. Passing flags with a catalog id raises `ValueError` — the catalog already declares its capabilities.
 - No authentication is added; the endpoint is assumed unauthenticated (`api_key` is unset).
@@ -133,7 +133,7 @@ export AIMU_LANGUAGE_MODEL="ollama:qwen3.5:9b@http://gpu-box:11434"
 
 That pins the client only. Discovery stays endpoint-blind, so export `OLLAMA_HOST=http://gpu-box:11434` alongside it when `available_text_models()` should see the remote server's models as well.
 
-To inspect or choose among what's available instead of taking the auto-pick:
+To inspect what's available, or choose from it yourself:
 
 ```python
 aimu.available_text_models()            # list[Model]: locally loadable models, provider-priority order
@@ -184,7 +184,7 @@ aimu.client("ollama:qwen4:35b-a3b")
 **`hf` and `llamacpp` are not MLX paths.** `HuggingFaceClient` is torch/`transformers` and
 `LlamaCppClient` is GGML/GGUF; neither can load MLX's quantized safetensors layout. `mlx-community`
 models are hosted on the HuggingFace Hub but only mlx-lm/mlx-vlm can execute them, so AIMU reaches
-MLX through servers rather than an in-process client.
+MLX only through servers.
 
 oMLX ids are **`--model-dir` subdirectory names**, so the catalog can only ever be a convention.
 For any other layout, declare the model ad hoc — flags default to `False`, so spell them out:
@@ -272,7 +272,7 @@ agent = Agent(client, "You are a helpful assistant.", tools=[...])   # resilient
 
 Notes:
 
-- **What triggers failover.** By default any `Exception`. Narrow it with `retry_on=` (e.g. `FallbackClient([...], retry_on=(TimeoutError, ConnectionError))`) so permanent errors surface immediately instead of being masked.
+- **What triggers failover.** By default any `Exception`. Narrow it with `retry_on=` (e.g. `FallbackClient([...], retry_on=(TimeoutError, ConnectionError))`) so permanent errors surface immediately.
 - **Capabilities** (`is_thinking_model`, `model`, etc.) reflect the **first** client, so use capability-compatible clients in one set.
 - **Streaming** fails over only before the first chunk is emitted; an error mid-stream propagates rather than replaying.
 - **Async:** `aio.AsyncFallbackClient` is the one-for-one async twin.

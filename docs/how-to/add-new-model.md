@@ -17,9 +17,9 @@ One model is often reachable through several local-runtime providers (Qwen3 8B r
 
 ### Keep capability flags consistent across providers
 
-For local-runtime catalogs, this is now **structural** rather than something you have to remember: the *intrinsic* capability flags (`tools`, `thinking`, `vision`, `thinking_levels`, `thinking_optional`) live once in `MODEL_FACTS` (`aimu/models/_catalog.py`), keyed on the enum-member name, and every catalog's `Wire(id)` resolves against that same entry. Adding `QWEN_3_8B` to a new local-runtime catalog with `Wire("qwen3-8b")` picks up `thinking=True` automatically; there is no separate flag to restate or forget. `tests/test_model_catalog_consistency.py::test_every_local_runtime_member_has_a_wire` fails the suite if a local-runtime catalog member is left as a bare `ModelSpec` instead (which would silently exempt it from this guarantee).
+For local-runtime catalogs, this is now **structural**, so there is nothing to remember: the *intrinsic* capability flags (`tools`, `thinking`, `vision`, `thinking_levels`, `thinking_optional`) live once in `MODEL_FACTS` (`aimu/models/_catalog.py`), keyed on the enum-member name, and every catalog's `Wire(id)` resolves against that same entry. Adding `QWEN_3_8B` to a new local-runtime catalog with `Wire("qwen3-8b")` picks up `thinking=True` automatically; there is no separate flag to restate or forget. `tests/test_model_catalog_consistency.py::test_every_local_runtime_member_has_a_wire` fails the suite if a local-runtime catalog member is left as a bare `ModelSpec` (which would silently exempt it from this guarantee).
 
-Two flags stay **outside** `MODEL_FACTS` and are declared per catalog, because they describe the **serving path**, not the model:
+Two flags stay **outside** `MODEL_FACTS` and are declared per catalog, because they describe the **serving path**:
 
 - **`structured_output`**: Ollama grammar-enforces JSON for any model, so every `OllamaModel` member sets it; a raw vLLM/HF server does not. Declare it directly on the `Wire`, e.g. `Wire("qwen3:8b", structured_output=True)` -- no `why=` needed, since a serving-path flag doesn't contradict a fact.
 - **`audio`**: some models (e.g. Gemma 4) support audio natively, but only certain serving paths expose audio input (the in-process HuggingFace client does; the OpenAI-compat server catalogs leave it `False` by design). Same syntax: `Wire(id, audio=True)`.
@@ -29,7 +29,7 @@ An *intrinsic* flag may still legitimately differ when a specific serving path c
 - `PHI_4_MINI_3_8B` has `tools=True` as its intrinsic fact (its chat template is trained for function calling) but `tools=False` on the in-process HuggingFace client, which parses tool calls via a per-model `ToolCallFormat` and has none assigned for it. Ollama and the OpenAI-compat servers parse tool calls server-side, so they keep `tools=True`.
 - `GEMMA_4_12B` has `vision=False` on LlamaCpp (the default GGUF path loads no `mmproj` projector; vision needs one passed via `chat_handler=`) but `vision=True` on every other provider.
 
-When you introduce a divergence like these, override the flag on that catalog's `Wire` with a `why=` naming what the serving path can (or can't) deliver relative to the shared fact -- e.g. `PHI_4_MINI_3_8B`'s intrinsic fact is `tools=True`, so the HuggingFace catalog overrides it: `Wire("microsoft/Phi-4-mini-instruct", why="HF in-process client has no tool-call parse path for this model", tools=False)`. `Wire` **enforces this at import time**: overriding an intrinsic flag without `why=` raises `ValueError` before the module even finishes loading, so a silent capability mismatch can't ship. `tests/test_model_catalog_consistency.py::test_overrides_are_explained` additionally pins the exact set of overrides in `EXPECTED_OVERRIDES`, so a new one is a reviewed, deliberate addition to that set rather than something that just starts passing.
+When you introduce a divergence like these, override the flag on that catalog's `Wire` with a `why=` naming what the serving path can (or can't) deliver relative to the shared fact -- e.g. `PHI_4_MINI_3_8B`'s intrinsic fact is `tools=True`, so the HuggingFace catalog overrides it: `Wire("microsoft/Phi-4-mini-instruct", why="HF in-process client has no tool-call parse path for this model", tools=False)`. `Wire` **enforces this at import time**: overriding an intrinsic flag without `why=` raises `ValueError` before the module even finishes loading, so a silent capability mismatch can't ship. `tests/test_model_catalog_consistency.py::test_overrides_are_explained` additionally pins the exact set of overrides in `EXPECTED_OVERRIDES`, so each new one is a reviewed, deliberate addition to that set.
 
 ## Basic case
 
@@ -81,7 +81,7 @@ Only pass a keyword to `Wire` when this serving path can't deliver an intrinsic 
 
 ## With custom generation kwargs
 
-Some models work best with specific sampling parameters. `generation_kwargs` is an intrinsic property of the weights (the card's tuned sampling row), so on a **local-runtime catalog** it belongs in `MODEL_FACTS`, not on the individual `Wire`s -- every catalog serving that name picks it up automatically:
+Some models work best with specific sampling parameters. `generation_kwargs` is an intrinsic property of the weights (the card's tuned sampling row), so on a **local-runtime catalog** it belongs in `MODEL_FACTS` (not on each catalog's `Wire`), where every catalog serving that name picks it up automatically:
 
 ```python
 # aimu/models/_catalog.py
@@ -193,7 +193,7 @@ class HuggingFaceModel(Model):
     )
 ```
 
-`tools=True`/`thinking=True` for both still come from their `MODEL_FACTS["QWEN_3_8B"]` / `MODEL_FACTS["QWEN_3_5_9B"]` entries, exactly as in any other local-runtime catalog; `Wire` here just happens to sit inside a 2- or 3-tuple instead of standing alone as the whole member value.
+`tools=True`/`thinking=True` for both still come from their `MODEL_FACTS["QWEN_3_8B"]` / `MODEL_FACTS["QWEN_3_5_9B"]` entries, exactly as in any other local-runtime catalog; `Wire` here sits inside a 2- or 3-tuple alongside the extras.
 
 Pick `ToolCallFormat.XML` / `JSON_OBJECT` / `JSON_ARRAY` / `BRACKETED` / `NA` based on how the base model emits tool calls. See existing entries in `aimu/models/providers/hf/text.py` for examples per model family.
 
