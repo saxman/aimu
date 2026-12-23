@@ -3707,7 +3707,7 @@
 </span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="c1"># ToolSignatureError: @aimu.tool: parameter 'x' on 'bad' has no type hint and no default...</span>
 </span></code></pre></div>
 <h2 id="argument-validation">Argument validation<a class="headerlink" href="#argument-validation" title="Permanent link">&para;</a></h2>
-<p>Before a tool runs, AIMU validates and coerces the arguments the model supplied against your function's type hints. This happens automatically for every <code>@tool</code> function, on both the sync and async surfaces. Three things can go wrong, and each is reported back to the model as a tool result (not raised as a Python exception) so the model can correct itself and retry:</p>
+<p>Before a tool runs, AIMU validates and coerces the arguments the model supplied against your function's type hints. This happens automatically for every <code>@tool</code> function, on both the sync and async surfaces. Each outcome below is reported back to the model as a tool result (not raised as a Python exception) so the model can correct itself and retry:</p>
 <ul>
 <li><strong>Coercible mismatch → coerced.</strong> A model that returns <code>{"count": "5"}</code> for <code>count: int</code> gets <code>5</code>; <code>"true"</code> for a <code>bool</code> becomes <code>True</code>. Coercion is lax (Pydantic's <code>validate_python</code>), which absorbs the common case of a model stringifying a scalar.</li>
 <li><strong>Uncoercible value → rejected.</strong> <code>{"count": "abc"}</code> for <code>count: int</code> produces <code>invalid arguments for tool 'f': 'count' input should be a valid integer...</code>.</li>
@@ -3836,7 +3836,7 @@
 </span><span id="__span-10-10"><a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a>    <span class="n">pages</span> <span class="o">=</span> <span class="p">[</span><span class="n">_fetch</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">url</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">results</span><span class="p">]</span>
 </span><span id="__span-10-11"><a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a>    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">title</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">pages</span><span class="p">)</span>  <span class="c1"># this is the canonical tool response</span>
 </span></code></pre></div>
-<p>Three rules cover the contract:</p>
+<p>The contract for streaming tools:</p>
 <ol>
 <li><strong>The decorator detects it automatically.</strong> <code>@aimu.tool</code> sets <code>func.__tool_is_streaming__ = True</code> when the function is a generator (<code>inspect.isgeneratorfunction</code>) or async generator (<code>inspect.isasyncgenfunction</code>). No opt-in flag.</li>
 <li><strong>Yield any phase that fits.</strong> <code>GENERATING</code> for text progress, <code>IMAGE_GENERATING</code> for image-gen progress, future custom phases as needed. The agent forwards each chunk untouched (it only adds the <code>agent</code> and <code>iteration</code> metadata fields).</li>

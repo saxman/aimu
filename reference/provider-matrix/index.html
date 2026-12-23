@@ -3786,8 +3786,8 @@ this order, so a lower tier only supplies what no higher tier set:</p>
 the effective request. Assign a whole dict or mutate it in place; both work, and both
 propagate through the <code>ModelClient</code> wrapper that <code>aimu.client()</code> returns, through
 <code>agent.as_model_client()</code>, and down a <code>FallbackClient</code>'s chain.</p>
-<p>Tier 1 sits <em>below</em> the model card on purpose: AIMU's generic <code>temperature=0.1</code> must not override
-the tuned value a card specifies. Provider-specific rewrites run <em>after</em> the merge and can still
+<p>Tier 1 sits <em>below</em> the model card so that AIMU's generic <code>temperature=0.1</code> cannot override the
+tuned value a card specifies. Provider-specific rewrites run <em>after</em> the merge and can still
 override you where an API demands it (see the notes below).</p>
 <div class="admonition note">
 <p class="admonition-title">Context length per provider</p>
@@ -3935,7 +3935,7 @@ LM Studio, oMLX, and HF Transformers Serve inherit the row unconfirmed. The cell
 <code>repetition_penalty</code> on an llama.cpp-engine server: LM Studio runs llama.cpp, and llama-server
 wants <code>repeat_penalty</code>, so LM Studio plausibly does too. Treat that one as untested, and
 confirm it against the server's reference before relying on it.</p>
-<p>Six entries are worth the detail:</p>
+<p>These entries need more detail:</p>
 <ul>
 <li><strong>Ollama's <code>min_p</code>.</strong> The <code>ollama</code> SDK types <code>options</code> as a pydantic <code>Options</code> model with no
   <code>min_p</code> field, so the value is discarded during request validation whatever the server

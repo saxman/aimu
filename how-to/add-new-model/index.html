@@ -3796,7 +3796,7 @@ replacement. Four tiers apply, lowest precedence first, identically on every pro
 </tr>
 </tbody>
 </table>
-<p>Tier 1 sits <em>under</em> your profile deliberately, so the library's own <code>temperature=0.1</code> cannot
+<p>Tier 1 sits <em>under</em> your profile so the library's own <code>temperature=0.1</code> cannot
 quietly beat a card's tuned value. Tiers 3 and 4 sit over it because they are explicit
 instructions from the caller. The chain is applied by <code>_resolve_generate_kwargs()</code> (shared via <code>_GenerateKwargsMixin</code>, backed
 by <code>merge_generate_kwargs()</code> in <code>aimu/models/_internal/generate_kwargs.py</code>),
@@ -3861,7 +3861,7 @@ and <a href="../add-new-provider/">Add or update a provider</a> for the reserved
 </span><span id="__span-6-12"><a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a>        <span class="kc">True</span><span class="p">,</span>                                  <span class="c1"># think_opener_in_prompt</span>
 </span><span id="__span-6-13"><a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a>    <span class="p">)</span>
 </span></code></pre></div>
-<p><code>tools=True</code>/<code>thinking=True</code> for both still come from their <code>MODEL_FACTS["QWEN_3_8B"]</code> / <code>MODEL_FACTS["QWEN_3_5_9B"]</code> entries, exactly as in any other local-runtime catalog; <code>Wire</code> here sits inside a 2- or 3-tuple alongside the extras.</p>
+<p><code>tools=True</code>/<code>thinking=True</code> for both still come from their <code>MODEL_FACTS["QWEN_3_8B"]</code> / <code>MODEL_FACTS["QWEN_3_5_9B"]</code> entries, as in any other local-runtime catalog; <code>Wire</code> here sits inside a 2- or 3-tuple alongside the extras.</p>
 <p>Pick <code>ToolCallFormat.XML</code> / <code>JSON_OBJECT</code> / <code>JSON_ARRAY</code> / <code>BRACKETED</code> / <code>NA</code> based on how the base model emits tool calls. See existing entries in <code>aimu/models/providers/hf/text.py</code> for examples per model family.</p>
 <h2 id="anthropic-provider-specific-extras">Anthropic provider-specific extras<a class="headerlink" href="#anthropic-provider-specific-extras" title="Permanent link">&para;</a></h2>
 <p><code>AnthropicModel</code> carries an optional <code>ThinkingStyle</code> extra that selects how the <code>thinking</code> request is built. Omit it (bare <code>ModelSpec</code>) for <code>ENABLED</code>/budget-style models; pass <code>ThinkingStyle.ADAPTIVE</code> for models that require adaptive thinking:</p>
@@ -3935,7 +3935,7 @@ and <a href="../add-new-provider/">Add or update a provider</a> for the reserved
 </ul>
 <p>Because these specs carry behaviour the runtime depends on (e.g. <code>pipeline_class</code>, <code>supports_negative_prompt</code>), the enum is the single source of truth: the string form (<code>"hf:&lt;repo&gt;"</code>, <code>"gemini:&lt;id&gt;"</code>) resolves to the <strong>same</strong> spec object as the enum member, and an unknown id raises.</p>
 <h2 id="custom-models">Custom models<a class="headerlink" href="#custom-models" title="Permanent link">&para;</a></h2>
-<p>For a one-off model not worth adding to the catalog, construct the spec yourself and pass the object (not a string) to the client. This is an explicit, deliberate escape hatch where you supply every capability flag:</p>
+<p>For a one-off model not worth adding to the catalog, construct the spec yourself and pass the object (not a string) to the client. This is an explicit escape hatch where you supply every capability flag:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">ImageClient</span>
 </span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.models.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">HuggingFaceImageSpec</span>
 </span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>

@@ -3583,7 +3583,7 @@
 <h1 id="fetch-html-and-submit-web-forms">Fetch HTML and submit web forms<a class="headerlink" href="#fetch-html-and-submit-web-forms" title="Permanent link">&para;</a></h1>
 <p>The <code>builtin.web</code> tools include <code>get_web_content</code> (Markdown) and <code>web_search</code>, but sometimes an
 agent needs to see a page's <strong>raw markup</strong>, discover its <strong>forms</strong>, and <strong>submit</strong> them (a site
-search, a login, a data entry). Two additions cover this:</p>
+search, a login, a data entry). For that, AIMU provides:</p>
 <ul>
 <li><code>get_webpage_html(url)</code>: a stateless tool returning the page's raw HTML.</li>
 <li><code>make_web_tools()</code>: a factory returning <code>find_forms</code>, <code>submit_form</code>, and <code>submit_json</code>, which
@@ -3677,7 +3677,7 @@ ever inspected. (<code>requests</code> does strip <code>Authorization</code> acr
 leak; the payload is.) Refusing the hop puts the new host back in front of the approval gate,
 because reaching it now takes a fresh tool call that the policy sees.</p>
 <p>Same-host redirects are followed, which is what keeps the login flow above working in one call, with
-a 301/302/303 downgrading to a bodyless <code>GET</code> exactly as <code>requests</code> and browsers do. A chain is
+a 301/302/303 downgrading to a bodyless <code>GET</code> as <code>requests</code> and browsers do. A chain is
 capped at five hops, and hitting the cap ends the chain with a report. The read tools are
 unaffected: a redirected <code>GET</code> carries no body and no credential, so <code>requests</code>' own handling stays
 in charge there.</p>

@@ -3662,7 +3662,7 @@
 <p>A cloud provider is never auto-selected and weights are never downloaded, so the fallback can only pick something already on the machine. Set the variable to make the choice deterministic:</p>
 <div class="language-ini highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="na">AIMU_LANGUAGE_MODEL</span><span class="o">=</span><span class="s">ollama:qwen3.5:9b</span>
 </span></code></pre></div>
-<p>The value is the <strong>full model string</strong>, so the <code>@endpoint</code> and ad-hoc <code>;flags</code> forms work here exactly as they do in an explicit <code>model=</code> argument:</p>
+<p>The value is the <strong>full model string</strong>, so the <code>@endpoint</code> and ad-hoc <code>;flags</code> forms work here the same way they do in an explicit <code>model=</code> argument:</p>
 <div class="language-ini highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="na">AIMU_LANGUAGE_MODEL</span><span class="o">=</span><span class="s">ollama:qwen3.5:9b@http://gpu-box:11434</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="na">AIMU_LANGUAGE_MODEL</span><span class="o">=</span><span class="s">lmstudio:some-local-build@http://box:1234</span><span class="c1">;tools,vision</span>
 </span></code></pre></div>

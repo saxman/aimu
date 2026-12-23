@@ -3507,7 +3507,7 @@ memories), and free-form <code>metadata</code>. <code>get</code> returns a <em>d
 until you <code>save</code>.</p>
 <h2 id="routing-a-conversation-to-its-session-the-per-turn-pattern">Routing a conversation to its session (the per-turn pattern)<a class="headerlink" href="#routing-a-conversation-to-its-session-the-per-turn-pattern" title="Permanent link">&para;</a></h2>
 <p>Agents never share a live <code>messages</code> list across sessions. Each turn loads that session's history
-into the agent via the existing <a href="../using-llms-inside-tools/"><code>restore()</code></a> seam, runs, then snapshots
+into the agent via the existing <a href="../using-llms-inside-tools/"><code>restore()</code></a> method, runs, then snapshots
 back. Serialize a single session's turns with <code>SessionLocks</code> while letting different sessions run
 concurrently:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu</span><span class="w"> </span><span class="kn">import</span> <span class="n">aio</span>
@@ -3535,7 +3535,7 @@ concurrently:</p>
 <p>An <code>aio.Agent</code> with <code>system_message</code> set <strong>resets its client at the start of every <code>run()</code></strong>
 (<code>_prepare_run</code>), which would wipe the history you just restored. Pass the system prompt to the
 client (<code>aio.client(system=...)</code>) and leave <code>agent.system_message</code> unset, so <code>restore()</code> survives
-the run. (This is exactly how the personal-assistant example wires it.)</p>
+the run. (This is how the personal-assistant example wires it.)</p>
 </div>
 <h2 id="single-user">Single user<a class="headerlink" href="#single-user" title="Permanent link">&para;</a></h2>
 <p>Single-user needs no ceremony: <code>session_key(None, None)</code> is <code>"default:default"</code>, so one fixed key

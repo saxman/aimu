@@ -3700,7 +3700,7 @@ lives in an internal engine between the <code>Runner</code> and the client, neve
   E --&gt; AG
   AG --&gt;|composes per run| TL
   TL --&gt;|chat(tools=…), dispatch, repeat| B</code></pre>
-<p>The three most load-bearing ideas (the single-turn client, the tool-loop engine, and the <code>Runner</code>
+<p>The three core ideas (the single-turn client, the tool-loop engine, and the <code>Runner</code>
 interface) each get a section below.</p>
 <h2 id="a-tool-using-turn-three-layers">A tool-using turn: three layers<a class="headerlink" href="#a-tool-using-turn-three-layers" title="Permanent link">&para;</a></h2>
 <p>Tool calling is split into three layers with one responsibility each. This is the part most worth
@@ -4032,7 +4032,7 @@ and streaming tools. Earlier versions had separate <code>AgentChunk</code> / <co
 <p>A few subsystems are newer than the client/agent core and worth calling out:</p>
 <ul>
 <li><strong><code>aimu.sessions</code></strong> generalizes the single-conversation <code>ConversationManager</code> to many users/chats
-  in one process, keyed by <code>channel:sender</code>. It reuses the <code>reset()</code> + <code>restore()</code> per-turn seam so
+  in one process, keyed by <code>channel:sender</code>. It reuses the per-turn <code>reset()</code> + <code>restore()</code> cycle so
   agents never share a live <code>messages</code> list.</li>
 <li><strong><code>aimu.rag</code></strong> is deliberately <em>functions</em>, not a <code>Retriever</code>/<code>Splitter</code> class tree; the retriever
   interface already exists as <code>MemoryStore.search()</code>. RAG is a workflow you compose
@@ -4045,7 +4045,7 @@ cannot currently share an environment with <code>[hf]</code>), and piecewise ins
 <code>HAS_*</code> flags.</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../design-principles/">Design principles</a>: what AIMU deliberately doesn't do, and why.</li>
+<li><a href="../design-principles/">Design principles</a>: what AIMU doesn't do, and why.</li>
 <li><a href="../agents-vs-workflows/">Agents vs workflows</a>: the taxonomy and when to pick which.</li>
 <li><a href="../tool-integration/">Tool integration</a>: the <code>@tool</code> and MCP routes, dispatch, and failure modes.</li>
 <li><a href="../streamchunk-model/">StreamChunk model</a>: why one chunk type.</li>

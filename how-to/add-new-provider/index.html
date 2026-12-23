@@ -3737,7 +3737,7 @@ dropped silently, because most cards carry <code>min_p</code> and <code>repetiti
 them would fire once per client for a value the user never chose. A <code>None</code> value means unset
 on every key: dropped, no warning, so a per-call <code>None</code> cancels a client default.</p>
 <p>A family declares the table once and its members inherit it, overriding single keys where they
-differ (the OpenAI-compatible servers do exactly this).
+differ (the OpenAI-compatible servers do this).
 <code>tests/test_generate_kwargs_merge.py::test_every_client_declares_a_verdict_for_every_portable_key</code>
 fails if you leave any of the eight undeclared, because an undeclared key is forwarded unchanged.</p>
 </div>

@@ -3958,7 +3958,7 @@ when you run more than one of them.</p>
 </span><span id="__span-17-6"><a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a><span class="n">client</span> <span class="o">=</span> <span class="n">aimu</span><span class="o">.</span><span class="n">client</span><span class="p">(</span><span class="s2">"vllm:Qwen/Qwen3-8B"</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">max_retries</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
 </span></code></pre></div>
 <p>These are SDK-native (the <code>anthropic</code> and <code>openai</code> SDKs implement timeout + retry), so the names and behavior match those SDKs exactly. Unset values fall back to each SDK's defaults.</p>
-<p>Two caveats:</p>
+<p>Not every provider takes both:</p>
 <ul>
 <li><strong>Ollama</strong> (native provider) supports <code>timeout</code> but has no request-retry; passing <code>max_retries</code> raises <code>ValueError</code>. Use the <code>ollama-openai</code> provider (which routes through the OpenAI SDK) if you need retries against Ollama.</li>
 <li><strong>In-process providers</strong> (<code>hf:</code>, <code>llamacpp:</code>) run locally with no HTTP request, so they don't accept <code>timeout</code> / <code>max_retries</code> (passing them raises <code>TypeError</code>).</li>

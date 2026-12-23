@@ -3491,7 +3491,7 @@
 </tbody>
 </table>
 <h2 id="three-ways-to-run-the-same-loop">Three ways to run the same loop<a class="headerlink" href="#three-ways-to-run-the-same-loop" title="Permanent link">&para;</a></h2>
-<p>The same task is implemented three times on purpose, a concrete take on <a href="../../explanation/agents-vs-workflows/">agents vs workflows</a>:</p>
+<p>The same task is implemented three times as a concrete take on <a href="../../explanation/agents-vs-workflows/">agents vs workflows</a>:</p>
 <ul>
 <li><strong>Code-directed</strong> (<code>epic_loop.py</code>): you write the <code>for</code> loop. Flow is explicit and deterministic, and easiest to read, debug, and bound. Reach for this when the control flow is fixed and you want full visibility.</li>
 <li><strong>Agent-directed</strong> (<code>epic_agent.py</code>): you hand an <a href="../../reference/api/agents/"><code>Agent</code></a> two tools (<code>write_epic_sentence</code>, <code>judge_epicness</code>) and let its tool-calling loop decide when to call what. Reach for this when you want the model to own the control flow.</li>

@@ -3500,7 +3500,7 @@ the loop), so an in-flight model request or tool round is interrupted cleanly. <
 <h2 id="wiring-stop-into-an-app">Wiring <code>/stop</code> into an app<a class="headerlink" href="#wiring-stop-into-an-app" title="Permanent link">&para;</a></h2>
 <p>To cancel a turn <em>while it is running</em>, the app must keep reading input concurrently with the turn,
 so run each turn as a background <code>RunHandle</code>. The
-<a href="../build-personal-assistant/">personal-assistant example</a> does exactly this: its serve loop starts
+<a href="../build-personal-assistant/">personal-assistant example</a> does this: its serve loop starts
 each turn as a <code>RunHandle</code>, and a <code>/stop</code> message cancels the current one (which then reports
 "(stopped)" and persists its partial state, while the daemon keeps serving).</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>

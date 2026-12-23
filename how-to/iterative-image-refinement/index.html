@@ -3748,7 +3748,7 @@
 </span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>python<span class="w"> </span>examples/image-refinement/hotdog_img2img.py<span class="w"> </span>--initial-strength<span class="w"> </span><span class="m">0</span>.85<span class="w"> </span>--final-strength<span class="w"> </span><span class="m">0</span>.2<span class="w"> </span>--patience<span class="w"> </span><span class="m">3</span>
 </span></code></pre></div>
 <h2 id="three-ways-to-run-the-same-loop">Three ways to run the same loop<a class="headerlink" href="#three-ways-to-run-the-same-loop" title="Permanent link">&para;</a></h2>
-<p>The same task is implemented three times on purpose; it's a concrete take on <a href="../../explanation/agents-vs-workflows/">agents vs workflows</a>:</p>
+<p>The same task is implemented three times as a concrete take on <a href="../../explanation/agents-vs-workflows/">agents vs workflows</a>:</p>
 <ul>
 <li><strong>Code-directed</strong> (<code>hotdog_loop.py</code>): you write the <code>for</code> loop. Flow is explicit and deterministic, the easiest to read, debug, and bound. Reach for this when the control flow is fixed and you want full visibility. Supports <code>--strategy greedy</code> (always accept) and <code>--strategy climbing</code> (keep best, revert on regression); the two differ only in their acceptance policy.</li>
 <li><strong>Agent-directed</strong> (<code>hotdog_agent.py</code>): you hand an <a href="../../reference/api/agents/"><code>Agent</code></a> three tools (<code>generate_hotdog_image</code>, <code>evaluate_hotness</code>, <code>summarize_description</code>) and let its tool-calling loop decide when to call what. Reach for this when you want the model to own the control flow, or as a stepping stone to more open-ended behaviour.</li>
@@ -3848,7 +3848,7 @@
 </span></code></pre></div>
 <p>This is <a href="../../explanation/agents-vs-workflows/">prompt chaining</a>: step N's output (a rich description) becomes step N+1's input (a tight prompt). When <code>max_prompt_tokens</code> is <code>None</code> (uncapped cloud models), the description is fed straight through and the summarize step is skipped.</p>
 <h3 id="keeping-it-to-one-subject">Keeping it to one subject<a class="headerlink" href="#keeping-it-to-one-subject" title="Permanent link">&para;</a></h3>
-<p>Diffusion models drift toward "more of a good thing." Two levers keep it to a single hotdog:</p>
+<p>Diffusion models drift toward "more of a good thing." These levers keep it to a single hotdog:</p>
 <ul>
 <li><strong>Positive anchor</strong>: every prompt is prefixed with <code>"a single hotdog, one sausage in one bun, solo, centered, close-up shot"</code>. Stating the subject and framing is the reliable lever for count.</li>
 <li><strong>Negative prompt</strong>: <code>"multiple, two, several, pile, platter, ..."</code> discourages plurality. It deliberately omits the word <em>hotdog</em> (a CLIP negative suppresses the <em>concept</em>, so "no hotdogs" removes the subject entirely).</li>

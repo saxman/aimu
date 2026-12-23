@@ -3562,7 +3562,7 @@
 <p>A personal AI assistant (in the style of <a href="https://github.com/openclaw/openclaw">OpenClaw</a> or
 <a href="https://hermes-agent.nousresearch.com/">Hermes Agent</a>) is a long-running process that talks to
 you over a chat channel, acts unprompted (reminders, check-ins), and grows its own skills. AIMU
-ships three async-first primitives for exactly the pieces that go beyond a single LLM call:</p>
+ships three async-first primitives for the pieces that go beyond a single LLM call:</p>
 <table>
 <thead>
 <tr>
@@ -3609,7 +3609,7 @@ routing belongs in a wrapper above the library.</p>
 distinct from LLM conversation state; <code>text</code> and <code>images</code> map straight onto <code>agent.run(...)</code>.
 <code>send()</code> accepts either a finished string or an <code>AsyncIterator[StreamChunk]</code> to relay a streamed
 reply token-by-token.</p>
-<p>The <code>reply_to</code> argument is the seam for network adapters: a Telegram/Slack <code>Channel</code> uses it to
+<p>The <code>reply_to</code> argument is the hook for network adapters: a Telegram/Slack <code>Channel</code> uses it to
 route a reply to the right chat. <code>CLIChannel</code> is single-user, so it ignores it. A network adapter
 is a drop-in subclass (constructed via a <code>connect()</code> classmethod factory, like
 <a href="../use-mcp-tools/"><code>aio.MCPClient.connect</code></a>); none ships yet, keeping heavy SDKs out of core.</p>
@@ -3683,7 +3683,7 @@ prompt that is not rewritten mid-run.</p>
 in a skill as a <code>{skill}__{stem}</code> tool that runs the script as a subprocess, with an optional <code>args</code>
 string forwarded to the script's arguments and a 30-second timeout. This lets an assistant <strong>automate a
 procedure as code</strong> and run it as a tool, the self-improving pattern Hermes Agent uses.</p>
-<p>Three details of the execution environment shape how a script should be written:</p>
+<p>The execution environment shapes how a script should be written:</p>
 <ul>
 <li><strong><code>.sh</code> runs via <code>bash</code>. <code>.py</code> runs on the current Python</strong>, unless it declares
   <a href="https://peps.python.org/pep-0723/">PEP 723</a> dependencies in a <code># /// script</code> block, in which case it
@@ -3734,7 +3734,7 @@ within the same turn:</p>
 </span></code></pre></div>
 <div class="admonition danger">
 <p class="admonition-title">Scripts run with full access (no sandbox)</p>
-<p>Skill scripts execute as real subprocesses with your user privileges, exactly like OpenClaw and
+<p>Skill scripts execute as real subprocesses with your user privileges, as in OpenClaw and
 Hermes Agent. There is no sandbox. Only run an assistant that can author/run scripts with a model
 and inputs you trust. AIMU ships no containment boundary for untrusted code. <code>builtin.execute_python</code>
 and <code>builtin.run_command</code> are not one either; both stop accidents, not attempts, from code or
@@ -3811,14 +3811,13 @@ lines; <code>WebChannel</code> (same flags) emits <code>thinking</code> / <code>
 blocks. The flags decide only what reaches the transport; a page is still free
 to collapse or hide a frame it received. Set either to <code>False</code> to drop that content upstream of the
 channel entirely.</p>
-<p>One phase is deliberately outside that arrangement. A <code>CONTINUING</code> chunk (a round the loop itself
+<p>One phase is outside that arrangement. A <code>CONTINUING</code> chunk (a round the loop itself
 injected: a nudge after an empty turn, or the forced tools-disabled wrap-up at the round
 cap) always reaches the transport, as a <code>[continuing: &lt;kind&gt;] &lt;prompt&gt;</code> line in the terminal and a
 <code>{"type": "loop", "reason", "text"}</code> frame in the browser. The flags exist to control volume, and
 this is at most a handful of chunks per run. It is also the one chunk that explains why
-an answer came back thinner than the question deserved, so a run that suppressed it would be exactly
-the run you most want the explanation for. A page that finds the frame too loud can still collapse
-it.</p>
+an answer came back thinner than the question deserved, so a run that suppressed it would be the run
+you most want the explanation for. A page that finds the frame too loud can still collapse it.</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>pip<span class="w"> </span>install<span class="w"> </span>aimu<span class="o">[</span>web<span class="o">]</span>
 </span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>python<span class="w"> </span>examples/personal-assistant/web_assistant.py<span class="w"> </span>--model<span class="w"> </span>ollama:qwen3:8b<span class="w"> </span>--reminder-seconds<span class="w"> </span><span class="m">20</span>
 </span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="c1"># open http://127.0.0.1:8000</span>
@@ -3827,7 +3826,7 @@ it.</p>
 <code>close</code>), so the adapter carries no web-framework dependency and any app can reuse it. The Starlette
 <em>server</em> and HTML page stay app-side (a web server is app-layer judgment), so the example supplies
 those. An app extends <code>WebChannel</code> by subclassing it and adding frame types through the public
-<code>send_frame</code> seam, the same <code>Channel</code> seam a Telegram or Slack adapter would use.</p>
+<code>send_frame</code> hook, the same <code>Channel</code> interface a Telegram or Slack adapter would use.</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../use-skills/">Use skills</a>: the <code>SkillAgent</code> and <code>SKILL.md</code> format the authoring tool writes to</li>

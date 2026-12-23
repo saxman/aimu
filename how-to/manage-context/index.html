@@ -3594,7 +3594,7 @@ tool results, final assistant answer). <code>keep_last=2</code> on a tool-using 
 the last 2 messages, which is likely mid-turn; pass more if you want whole exchanges kept.</p>
 <p><strong>The invariant that makes this safe on tool-using conversations</strong>: trimming never orphans a
 <code>tool</code> message from the <code>assistant</code> message carrying the <code>tool_calls</code> it's answering. Every
-provider rejects that shape, and it's exactly what a naive <code>messages[-n:]</code> slice produces.
+provider rejects that shape, and it's what a naive <code>messages[-n:]</code> slice produces.
 <code>trim_messages</code> treats an <code>assistant</code>-with-<code>tool_calls</code> message and every <code>tool</code> message
 answering it as one indivisible unit: dropped together, kept together, never split. On a real
 two-turn tool-using conversation:</p>
@@ -3685,14 +3685,14 @@ LLM-generated summary instead, so the conversation keeps <em>some</em> memory of
 differently on your machine. The rest is the original messages kept verbatim: the first one
 (<code>keep_first=1</code>, the default, which protects an agent's task from being paraphrased away) and
 the last two (<code>keep_last=2</code>). The three messages between them are what got summarized.</p>
-<p>Two details of that layout. The summary comes <em>before</em> the kept first message, though it
-describes what came after it, because several local chat templates reject a system message
-anywhere but the start of the conversation. And the summarizer is shown the kept first message
-as background, labeled "kept as written; do not summarize". The instruction asks it to keep what
-a continuation will need, and the task is what decides that. Before this, the summarizer saw
-only the middle, and a run listed "the location" as an open question because "Lisbon" was only
-in the task. Expect the summary to restate the task briefly anyway: models tend to, despite the
-label. <code>keep_first=0</code> summarizes from the first message with no background block.</p>
+<p>The summary comes <em>before</em> the kept first message, though it describes what came after it,
+because several local chat templates reject a system message anywhere but the start of the
+conversation. And the summarizer is shown the kept first message as background, labeled "kept as
+written; do not summarize". The instruction asks it to keep what a continuation will need, and
+the task is what decides that. Before this, the summarizer saw only the middle, and a run listed
+"the location" as an open question because "Lisbon" was only in the task. Expect the summary to
+restate the task briefly anyway: models tend to, despite the label. <code>keep_first=0</code> summarizes
+from the first message with no background block.</p>
 <p><code>client</code> is anything with a <code>generate(prompt: str) -&gt; str</code> method (a plain <code>BaseModelClient</code>, or
 <code>agent.as_model_client()</code>), passed in by the caller, so this function stays
 free of any provider dependency. It applies the same group-protection invariant as
@@ -3781,7 +3781,7 @@ how long the model's sampled replies were. In the run shown, the moon answer and
 were left out. The moon question is the first message after the system prompt, so <code>keep_first=1</code>
 pinned it, and it is sent without its answer, followed directly by a later answer. That is the price
 of protecting the first message in a multi-turn chat; in a single-task agent run, the pinned message
-is the task and is exactly what should survive.</p>
+is the task and is what should survive.</p>
 <p>Only a change is announced. Once the conversation is over budget every request is compacted, and a
 request that leaves out exactly what the previous one did says nothing; the agent remembers that
 across runs. A request that sends something the previous one left out reports it in the event's

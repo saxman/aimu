@@ -3604,7 +3604,7 @@
 </span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">    </span><span class="sd">"""Count occurrences of a letter in a word."""</span>
 </span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>    <span class="k">return</span> <span class="n">word</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="n">letter</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span>
 </span></code></pre></div>
-<p>Three things to notice:</p>
+<p>How <code>@tool</code> treats the function:</p>
 <ol>
 <li><strong>Type hints are required</strong> for every parameter (or a default value). Missing both raises <code>ToolSignatureError</code>.</li>
 <li><strong>The first paragraph of the docstring becomes the tool description.</strong> Be specific: this is what the model reads to decide whether to call it.</li>

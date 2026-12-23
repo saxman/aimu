@@ -3553,7 +3553,7 @@ what the question needs:</p>
 </span><span id="__span-1-22"><a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a>
 </span><span id="__span-1-23"><a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a>Read more with read_page("page-29b5c273cc20", offset=N); search with find_in_page("page-29b5c273cc20", "text").
 </span></code></pre></div>
-<p>Four things to notice:</p>
+<p>In this output:</p>
 <ul>
 <li><strong>Everything after the header is the page's own text.</strong> Nothing was summarized or reworded, so
   whatever the agent quotes, the page said.</li>
@@ -3573,7 +3573,7 @@ page instead (6,000 characters by default) and says which of the two happened.</
 <h2 id="reading-past-the-passages">Reading past the passages<a class="headerlink" href="#reading-past-the-passages" title="Permanent link">&para;</a></h2>
 <p>Ranking matches words, so a passage that answers the question in different words can be missed. The
 <code>fetch_page</code> description tells the model to look further before concluding a page does not say
-something. It has two ways to do that:</p>
+something. It does that with <code>read_page</code> or <code>find_in_page</code>:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>read_page("page-29b5c273cc20", offset=95, max_chars=400)   # the Zones section, from the outline
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>find_in_page("page-29b5c273cc20", "low tide")              # every line that mentions it
 </span></code></pre></div>
