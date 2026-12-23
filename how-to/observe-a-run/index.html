@@ -3530,7 +3530,7 @@ merge, a thinking-effort resolution, zero-or-more tool calls, maybe a compaction
 inbox message drained at a round boundary, one or more requests to a provider. None of that is
 visible in the return value. <code>aimu.events</code> is the
 telemetry channel that makes it visible: a sink is one callable that takes one event, and you
-attach it to a client, an agent, an orchestrator, or a workflow to see what actually happened.</p>
+attach it to a client, an agent, an orchestrator, or a workflow to see what happened.</p>
 <p>This is a different channel from <code>StreamChunk</code> (<code>stream=True</code>), which is content — what the model
 produced, for display. Events are what the library did with it. Both can be active on the same run
 and neither replaces the other.</p>
@@ -3612,8 +3612,8 @@ so <code>events=</code> is the only way to reach it).</p>
 <p>The event types, all dataclasses in <code>aimu.events</code>: <code>RunStarted</code>, <code>ModelTurnStarted</code>,
 <code>RequestPrepared</code>, <code>ModelTurnFinished</code>, <code>ToolCalled</code>, <code>ToolDenied</code>, <code>ContextCompacted</code> (see
 <a href="../manage-context/">manage context</a>), <code>RunFinished</code>. A sink is a plain
-<code>Callable[[RunEvent], None]</code>; write your own to filter, aggregate, or forward events instead of
-just logging them — a sink that raises is caught and logged rather than breaking the run it's
+<code>Callable[[RunEvent], None]</code>; write your own to filter, aggregate, or forward events. A sink
+that raises is caught and logged rather than breaking the run it's
 observing (the same contract <code>emit()</code> documents).</p>
 <p>Two contracts worth knowing before you write one:</p>
 <ul>
@@ -3766,9 +3766,9 @@ message, so a denial log says <em>why</em> without reproducing the policy. See
 <h2 id="a-shared-client-under-concurrent-workers">A shared client under concurrent workers<a class="headerlink" href="#a-shared-client-under-concurrent-workers" title="Permanent link">&para;</a></h2>
 <p><code>events=</code> is delivered by installing the resolved sink as the active sink for the run's
 execution context <em>and</em> client — a scoped <code>contextvars.ContextVar</code> override, not a mutation
-of <code>model_client.events</code> (unlike <code>tools=</code>, which genuinely does swap <code>model_client.tools</code>,
+of <code>model_client.events</code> (unlike <code>tools=</code>, which does swap <code>model_client.tools</code>,
 since request-spec building has to read a plain attribute). <code>Parallel.from_client(...)</code> builds
-every worker <code>Agent</code> over <strong>one shared <code>model_client</code></strong>, and <code>Parallel.run()</code> really does
+every worker <code>Agent</code> over <strong>one shared <code>model_client</code></strong>, and <code>Parallel.run()</code> does
 execute those workers concurrently — but each worker's own OS thread (or, on the async
 surface, <code>asyncio.Task</code>) gets its own independent copy of the ContextVar, so one worker's
 override cannot clobber another's, and the override only ever answers for the specific client
@@ -3811,7 +3811,7 @@ that arrives without its own <code>agent</code>). Sequential tool dispatch (the 
 <code>concurrent_tool_calls=False</code>) sees it on both surfaces, since no thread/task boundary is
 crossed at all.</p>
 <p><code>self.events</code> set directly on a client (rather than through an <code>Agent</code>'s scoped <code>events=</code>)
-remains genuinely shared by design — there is no execution-context boundary to isolate a plain
+remains shared by design — there is no execution-context boundary to isolate a plain
 attribute assignment by.</p>
 <p><strong>Abandoning a streamed run: close it.</strong> <code>run(stream=True, events=sink)</code> holds the scope open
 across the generator's yields, so the scope is torn down when the generator finishes <em>or is

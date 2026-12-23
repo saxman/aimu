@@ -3986,7 +3986,7 @@
 </span><span id="__span-15-11"><a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a>    <span class="p">)</span>
 </span><span id="__span-15-12"><a id="__codelineno-15-12" name="__codelineno-15-12" href="#__codelineno-15-12"></a>    <span class="k">return</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span>
 </span></code></pre></div>
-<p>Async <code>generate()</code> routes through <code>asyncio.to_thread</code> so the event loop stays free during inference. On a single GPU, sibling <code>gather</code>-ed HF calls don't truly overlap on the device (CUDA streams + the GIL serialise), but the event loop stays free for other coroutines.</p>
+<p>Async <code>generate()</code> routes through <code>asyncio.to_thread</code> so the event loop stays free during inference. On a single GPU, sibling <code>gather</code>-ed HF calls don't overlap on the device (CUDA streams + the GIL serialise), but the event loop stays free for other coroutines.</p>
 <p>For Gemini, the cloud SDK could be called natively async; that is kept as a follow-up for shape consistency with the in-process wrap pattern.</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>

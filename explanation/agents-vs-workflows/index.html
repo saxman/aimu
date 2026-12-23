@@ -3592,7 +3592,7 @@
 <p>The taxonomy isn't just nomenclature. It's a question about <em>who controls the loop</em>.</p>
 <p>Autonomous agents are powerful but expensive: every step the model decides is a round-trip, with full message history. They're also harder to reason about. When something goes wrong, you have to trace through what the model decided, not what your code did.</p>
 <p>Workflows are constrained but predictable. Each step has a known purpose. Failures are localised. Latency is bounded by the number of steps in the code, not by however many tool rounds the model wants.</p>
-<p>For most production systems, workflows do more of the work than people expect. Autonomous agents are best at the <em>leaves</em>, at points where the task genuinely is "use these tools to figure out what to do next".</p>
+<p>For most production systems, workflows do more of the work than people expect. Autonomous agents are best at the <em>leaves</em>, at points where the task is "use these tools to figure out what to do next".</p>
 <h2 id="in-aimu">In AIMU<a class="headerlink" href="#in-aimu" title="Permanent link">&para;</a></h2>
 <p>Both branches share the <code>Runner</code> interface (<code>run()</code>, <code>messages</code>), so they compose freely:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># Workflow dispatching to an autonomous agent</span>

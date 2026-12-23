@@ -3671,7 +3671,7 @@
 </span></code></pre></div>
 <p>The same <code>@aimu.tool</code> function can be used on either surface: the sync surface rejects async tools with a clear error, and the async surface accepts both.</p>
 <h2 id="parallel-the-headline-win">Parallel: the headline win<a class="headerlink" href="#parallel-the-headline-win" title="Permanent link">&para;</a></h2>
-<p><code>aio.Parallel</code> uses <code>asyncio.TaskGroup</code> instead of a thread pool. You get true coroutine concurrency, structured cancellation, and <code>ExceptionGroup</code> aggregation when multiple workers fail.</p>
+<p><code>aio.Parallel</code> uses <code>asyncio.TaskGroup</code> instead of a thread pool. You get coroutine concurrency, structured cancellation, and <code>ExceptionGroup</code> aggregation when multiple workers fail.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu</span><span class="w"> </span><span class="kn">import</span> <span class="n">aio</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">parallel</span> <span class="o">=</span> <span class="n">aio</span><span class="o">.</span><span class="n">Parallel</span><span class="o">.</span><span class="n">from_client</span><span class="p">(</span>

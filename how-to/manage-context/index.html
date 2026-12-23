@@ -3789,7 +3789,7 @@ across runs. A request that sends something the previous one left out reports it
 <code>restored</code> list, at <code>INFO</code>. A compaction that returns the conversation unchanged announces nothing.
 The event's <code>before_tokens</code>/<code>after_tokens</code> are AIMU's own estimate of the history and of what was
 sent, not a measurement of whatever the callable itself counted; a callable using a real tokenizer
-or a word count will disagree with these numbers, which is stated rather than hidden.</p>
+or a word count will disagree with these numbers.</p>
 <p><strong>If the compaction callable raises, the run raises.</strong> A compaction that can't be trusted to run
 should stop the turn, not be silently skipped while the caller believes their context is being
 managed — the same "failures are apparent" rule as everywhere else in AIMU.</p>
@@ -3825,7 +3825,7 @@ is what a request that <em>already</em> doesn't fit raises — the input-side co
 </tbody>
 </table>
 <p>A local OpenAI-compat server that doesn't set <code>context_length_exceeded</code> on its 400 isn't caught
-here — its own error propagates unchanged, which is honest rather than a silent miss. On a
+here — its own error propagates unchanged, so the failure still surfaces. On a
 provider where <code>__cause__</code> exists (every networked backend), the original SDK exception is
 chained; the in-process pre-flight path has no such error to chain and <code>__cause__</code> is <code>None</code> by
 design.</p>

@@ -4921,7 +4921,7 @@ alongside threads.</p>
 <code>execute_python</code>: the command reaches credentials sitting in files (a <code>.env</code>, <code>~/.aws/credentials</code>)
 as the calling user, and process signalling is unconfined, so <code>kill -9</code> against the host process is
 one command away. Gate it with <code>tool_approval</code> for untrusted callers and reach for a container when
-you need real containment.</p>
+you need containment.</p>
 <p>Unlike <code>execute_python</code>, <code>run_command</code> is not added by <code>make_tools(allow_code_execution=True)</code>:
 that flag names <em>code</em> execution, and widening it would hand a shell to every caller already
 passing it, so <code>builtin.compute</code> is the only route in. <code>make_command_tool(env_passthrough=...)</code>

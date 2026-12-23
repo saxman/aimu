@@ -3547,12 +3547,12 @@
 
 
 <h1 id="compare-models">Compare models<a class="headerlink" href="#compare-models" title="Permanent link">&para;</a></h1>
-<p>Finding out what a model can actually do means running it against something and looking at what
+<p>Finding out what a model can do means running it against something and looking at what
 came back, then running a different model against the same thing. This guide is the loop: what a
 model claims it can do, what it produces, what it cost, and how to scale that from one prompt to a
 dataset.</p>
-<p>Everything here works because a provider swap is a string change, so the difference you observe is
-the models' and not your harness's.</p>
+<p>Everything here works because a provider swap is a string change, so any difference you observe comes
+from the models.</p>
 <h2 id="1-what-does-this-model-claim-it-can-do">1. What does this model claim it can do?<a class="headerlink" href="#1-what-does-this-model-claim-it-can-do" title="Permanent link">&para;</a></h2>
 <p>Capabilities are declared on the model spec, not discovered at runtime, so you can read them before
 spending a token. Any client exposes the enum member it was built from:</p>
@@ -3648,7 +3648,7 @@ answer. This is where you see which is which.</p>
 </span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">effort</span><span class="p">,</span> <span class="n">client</span><span class="o">.</span><span class="n">last_usage</span><span class="p">[</span><span class="s2">"output_tokens"</span><span class="p">],</span> <span class="n">reply</span><span class="p">)</span>
 </span></code></pre></div>
 <p>A model that can't honour the request warns and answers anyway rather than raising, so this loop
-survives being pointed at a different model. Which models can actually be steered is the ◆ column
+survives being pointed at a different model. Which models can be steered is the ◆ column
 in the <a href="../../reference/model-matrix/">model matrix</a>; the mechanics are in
 <a href="../control-thinking/">control thinking effort</a>.</p>
 <h2 id="6-scale-it-to-a-dataset">6. Scale it to a dataset<a class="headerlink" href="#6-scale-it-to-a-dataset" title="Permanent link">&para;</a></h2>
@@ -3689,7 +3689,7 @@ runs per row.</p>
 </span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>    <span class="s2">"agentic"</span><span class="p">:</span> <span class="n">agent</span><span class="o">.</span><span class="n">as_model_client</span><span class="p">(),</span>
 </span><span id="__span-11-5"><a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="p">})</span>
 </span></code></pre></div>
-<p>That is the comparison worth running: not just which model is better, but whether the scaffolding
+<p>That is the comparison worth running: it tells you whether the scaffolding
 you built around it earned its keep. See <a href="../benchmark-models/">benchmark models</a> for the harness in
 detail and <a href="../integrate-deepeval/">integrate DeepEval</a> for metric-based scoring instead of a
 free-text judge.</p>

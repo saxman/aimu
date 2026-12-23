@@ -3643,7 +3643,7 @@ goes out, with a message the model can act on.</p>
 takes <code>[{...}, {...}]</code>) cannot be expressed. Wrap it in an object if the API allows, or write your
 own <code>@tool</code> for that endpoint.</p>
 <div class="admonition tip">
-<p class="admonition-title">Error bodies come back, which is the point</p>
+<p class="admonition-title">Error bodies come back on purpose</p>
 <p>Both submit tools return the response <strong>whatever its status</strong>, because a 400 or 422 body
 normally names the field that was rejected. That is what a corrected retry needs; an agent told
 only <code>Error: 422</code> has nothing to work from. Transport failures (DNS, connection refused,

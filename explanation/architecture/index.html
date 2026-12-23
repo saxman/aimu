@@ -3682,7 +3682,7 @@ once and every provider, modality, agent, and workflow behaves the same way:</p>
 <p>There is no <code>Message</code> class, no <code>Runnable</code> protocol, no graph DSL. Conversation state is a plain
 <code>list[dict]</code> in OpenAI format. Everything below is a consequence of keeping these interfaces small
 and composable — see <a href="../design-principles/">Design principles</a>.</p>
-<p>Fitting in your head is the point, not a nicety. You can follow any request from your call site to
+<p>The library is meant to fit in your head. You can follow any request from your call site to
 the provider payload, so when a run does something unexpected you can tell whether the model did it
 or the library did.</p>
 <h2 id="the-big-picture">The big picture<a class="headerlink" href="#the-big-picture" title="Permanent link">&para;</a></h2>

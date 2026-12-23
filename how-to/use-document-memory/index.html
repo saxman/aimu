@@ -3654,7 +3654,7 @@ agent also writes back.</p>
 <p><code>old_str</code> must match exactly once. Two matches raise and write nothing, rather than
 changing whichever came first: a partial edit is discovered later, by whoever reads the
 document, which is the worst time to discover it. Include surrounding text to make the
-match unique. If you really do mean the first of several, say so where it can be seen:</p>
+match unique. If you do mean the first of several, say so where it can be seen:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">store</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">store</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">old_str</span><span class="p">,</span> <span class="n">new_str</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
 </span></code></pre></div>
 <h2 id="search">Search<a class="headerlink" href="#search" title="Permanent link">&para;</a></h2>
