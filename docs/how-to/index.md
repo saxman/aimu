@@ -6,7 +6,7 @@ If you're new to AIMU, start with the [tutorials](../tutorials/index.md) instead
 
 ## Working with models
 
-- [Compare models](compare-models.md): find out what a model can do: capability flags, the same task across providers, token cost, what a run actually did, then `Benchmark` at scale
+- [Compare models](compare-models.md): find out what a model can do: capability flags, the same task across providers, token cost, what a run did, then `Benchmark` at scale
 - [Observe a run](observe-a-run.md): attach `events=` to see turn-by-turn telemetry, `last_request` for the exact payload sent, and a worked OpenTelemetry-shaped sink
 - [Switch providers](switch-providers.md): change backends without changing call sites
 - [Download models](download-models.md): see what is installed, `aimu.pull()` ahead of time, `pull=True`, and `ModelNotInstalledError`

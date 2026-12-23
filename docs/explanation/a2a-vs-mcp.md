@@ -1,6 +1,6 @@
 # A2A vs MCP: agents over the wire, tools over the wire
 
-AIMU speaks two cross-process protocols, and they are complementary, not competing:
+AIMU speaks two cross-process protocols, and they are complementary:
 
 | | **MCP** (Model Context Protocol) | **A2A** (Agent2Agent) |
 |---|---|---|

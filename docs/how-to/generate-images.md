@@ -291,7 +291,7 @@ async def make_two():
     return a, b
 ```
 
-Async `generate()` routes through `asyncio.to_thread` so the event loop stays free during inference. On a single GPU, sibling `gather`-ed HF calls don't truly overlap on the device (CUDA streams + the GIL serialise), but the event loop stays free for other coroutines.
+Async `generate()` routes through `asyncio.to_thread` so the event loop stays free during inference. On a single GPU, sibling `gather`-ed HF calls don't overlap on the device (CUDA streams + the GIL serialise), but the event loop stays free for other coroutines.
 
 For Gemini, the cloud SDK could be called natively async; that is kept as a follow-up for shape consistency with the in-process wrap pattern.
 

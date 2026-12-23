@@ -98,11 +98,11 @@ in your working directory: skills under `skills/` and history in `history.json`.
 ## Security
 
 Authored skill scripts run as **real subprocesses with your user privileges, no sandbox**, exactly
-like OpenClaw and Hermes Agent. Real capability is the point of a personal assistant, but it means a
+like OpenClaw and Hermes Agent. Running code is what makes a personal assistant useful, but it means a
 prompt-injected or mistaken model can run arbitrary code on your machine. Only run this with a model
 and inputs you trust. The daemon prints a notice to this effect on startup. AIMU has no containment
 story for untrusted code -- `builtin.execute_python` isn't one either, it just stops accidents, not a
-deliberate escape attempt. There is no in-library sandbox to fall back on; the two real options are
+deliberate escape attempt. There is no in-library sandbox to fall back on; the two options are
 gating with the `tool_approval` hook below, or shelling out to an external sandbox (container, VM,
 throwaway account) that AIMU doesn't provide. Script execution also blocks the event loop for up to
 its 30-second timeout.

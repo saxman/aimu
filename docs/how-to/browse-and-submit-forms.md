@@ -74,7 +74,7 @@ One limit worth knowing: `payload` is a JSON **object**, so a top-level array (a
 takes `[{...}, {...}]`) cannot be expressed. Wrap it in an object if the API allows, or write your
 own `@tool` for that endpoint.
 
-!!! tip "Error bodies come back, which is the point"
+!!! tip "Error bodies come back on purpose"
     Both submit tools return the response **whatever its status**, because a 400 or 422 body
     normally names the field that was rejected. That is what a corrected retry needs; an agent told
     only `Error: 422` has nothing to work from. Transport failures (DNS, connection refused,

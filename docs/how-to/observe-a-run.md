@@ -5,7 +5,7 @@ merge, a thinking-effort resolution, zero-or-more tool calls, maybe a compaction
 inbox message drained at a round boundary, one or more requests to a provider. None of that is
 visible in the return value. `aimu.events` is the
 telemetry channel that makes it visible: a sink is one callable that takes one event, and you
-attach it to a client, an agent, an orchestrator, or a workflow to see what actually happened.
+attach it to a client, an agent, an orchestrator, or a workflow to see what happened.
 
 This is a different channel from `StreamChunk` (`stream=True`), which is content — what the model
 produced, for display. Events are what the library did with it. Both can be active on the same run
@@ -106,8 +106,8 @@ so `events=` is the only way to reach it).
 The event types, all dataclasses in `aimu.events`: `RunStarted`, `ModelTurnStarted`,
 `RequestPrepared`, `ModelTurnFinished`, `ToolCalled`, `ToolDenied`, `ContextCompacted` (see
 [manage context](manage-context.md)), `RunFinished`. A sink is a plain
-`Callable[[RunEvent], None]`; write your own to filter, aggregate, or forward events instead of
-just logging them — a sink that raises is caught and logged rather than breaking the run it's
+`Callable[[RunEvent], None]`; write your own to filter, aggregate, or forward events. A sink
+that raises is caught and logged rather than breaking the run it's
 observing (the same contract `emit()` documents).
 
 Two contracts worth knowing before you write one:
@@ -287,9 +287,9 @@ message, so a denial log says *why* without reproducing the policy. See
 
 `events=` is delivered by installing the resolved sink as the active sink for the run's
 execution context *and* client — a scoped `contextvars.ContextVar` override, not a mutation
-of `model_client.events` (unlike `tools=`, which genuinely does swap `model_client.tools`,
+of `model_client.events` (unlike `tools=`, which does swap `model_client.tools`,
 since request-spec building has to read a plain attribute). `Parallel.from_client(...)` builds
-every worker `Agent` over **one shared `model_client`**, and `Parallel.run()` really does
+every worker `Agent` over **one shared `model_client`**, and `Parallel.run()` does
 execute those workers concurrently — but each worker's own OS thread (or, on the async
 surface, `asyncio.Task`) gets its own independent copy of the ContextVar, so one worker's
 override cannot clobber another's, and the override only ever answers for the specific client
@@ -339,7 +339,7 @@ that arrives without its own `agent`). Sequential tool dispatch (the default,
 crossed at all.
 
 `self.events` set directly on a client (rather than through an `Agent`'s scoped `events=`)
-remains genuinely shared by design — there is no execution-context boundary to isolate a plain
+remains shared by design — there is no execution-context boundary to isolate a plain
 attribute assignment by.
 
 **Abandoning a streamed run: close it.** `run(stream=True, events=sink)` holds the scope open

@@ -133,7 +133,7 @@ Without the reset, a long-running delegate would spend its whole messageable win
 before you said anything, and a late message could still be cut off by the forced wrap-up moments
 later. A run that is never messaged has its cap unaffected.
 
-The reset is capped at one extension per permitted round. That is not tidiness: the reset is the
+The reset is capped at one extension per permitted round. The cap matters because the reset is the
 only thing standing between a run and an unbounded bill, and a drain that returns its whole list
 instead of the unread slice is a one-character mistake that makes every round look like a fresh
 human message. Past the cap the loop logs once:
@@ -150,8 +150,8 @@ input. If you see that warning, your drain is not advancing its cursor.
 
 ## One reader per run, and the name it is opened under
 
-`reader()` is called per run rather than once per `Inbox`, and the reason is worth knowing because
-it constrains what a host can key on. Under sequential tool dispatch, a spawned sub-agent's loop
+`reader()` is called per run rather than once per `Inbox`, and the reason for that
+constrains what a host can key on. Under sequential tool dispatch, a spawned sub-agent's loop
 executes in the *same* asyncio task as the agent that spawned it, so a reader keyed by task would
 let two runs consume each other's messages. Two runs of the same agent type would collide on a name
 for the same reason.

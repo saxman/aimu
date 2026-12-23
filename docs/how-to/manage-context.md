@@ -304,7 +304,7 @@ across runs. A request that sends something the previous one left out reports it
 `restored` list, at `INFO`. A compaction that returns the conversation unchanged announces nothing.
 The event's `before_tokens`/`after_tokens` are AIMU's own estimate of the history and of what was
 sent, not a measurement of whatever the callable itself counted; a callable using a real tokenizer
-or a word count will disagree with these numbers, which is stated rather than hidden.
+or a word count will disagree with these numbers.
 
 **If the compaction callable raises, the run raises.** A compaction that can't be trusted to run
 should stop the turn, not be silently skipped while the caller believes their context is being
@@ -326,7 +326,7 @@ Coverage differs by backend, because the failure itself looks different per back
 | `hf`, `llamacpp` | in-process pre-flight token count against the model's own known window, before the call is even attempted |
 
 A local OpenAI-compat server that doesn't set `context_length_exceeded` on its 400 isn't caught
-here — its own error propagates unchanged, which is honest rather than a silent miss. On a
+here — its own error propagates unchanged, so the failure still surfaces. On a
 provider where `__cause__` exists (every networked backend), the original SDK exception is
 chained; the in-process pre-flight path has no such error to chain and `__cause__` is `None` by
 design.

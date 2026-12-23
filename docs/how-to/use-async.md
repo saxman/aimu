@@ -79,7 +79,7 @@ The same `@aimu.tool` function can be used on either surface: the sync surface r
 
 ## Parallel: the headline win
 
-`aio.Parallel` uses `asyncio.TaskGroup` instead of a thread pool. You get true coroutine concurrency, structured cancellation, and `ExceptionGroup` aggregation when multiple workers fail.
+`aio.Parallel` uses `asyncio.TaskGroup` instead of a thread pool. You get coroutine concurrency, structured cancellation, and `ExceptionGroup` aggregation when multiple workers fail.
 
 ```python
 from aimu import aio

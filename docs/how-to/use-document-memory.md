@@ -65,7 +65,7 @@ store.edit("/preferences.md", old_str="concise", new_str="detailed")
 `old_str` must match exactly once. Two matches raise and write nothing, rather than
 changing whichever came first: a partial edit is discovered later, by whoever reads the
 document, which is the worst time to discover it. Include surrounding text to make the
-match unique. If you really do mean the first of several, say so where it can be seen:
+match unique. If you do mean the first of several, say so where it can be seen:
 
 ```python
 store.write(path, store.read(path).replace(old_str, new_str, 1))

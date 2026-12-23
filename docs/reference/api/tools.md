@@ -73,7 +73,7 @@ alongside threads.
 `execute_python`: the command reaches credentials sitting in files (a `.env`, `~/.aws/credentials`)
 as the calling user, and process signalling is unconfined, so `kill -9` against the host process is
 one command away. Gate it with `tool_approval` for untrusted callers and reach for a container when
-you need real containment.
+you need containment.
 
 Unlike `execute_python`, `run_command` is not added by `make_tools(allow_code_execution=True)`:
 that flag names *code* execution, and widening it would hand a shell to every caller already

@@ -62,7 +62,7 @@ The async surface skips the HuggingFace-cache probe (an `hf:` default would mean
 
 ### The other modalities
 
-Image, audio, speech, transcription, and embedding have **no fallback**: unset and no `model=` means the helper raises. That is deliberate, not an omission -- a wrong silent pick is expensive here (an image-style swing, or a persisted vector store corrupted by a mismatched embedder), and AIMU never downloads weights implicitly. The error lists any locally available models for that modality, so making the choice explicit is easy.
+Image, audio, speech, transcription, and embedding have **no fallback**: unset and no `model=` means the helper raises. That is deliberate: a wrong silent pick is expensive here (an image-style swing, or a persisted vector store corrupted by a mismatched embedder), and AIMU never downloads weights implicitly. The error lists any locally available models for that modality, so making the choice explicit is easy.
 
 Accepted values follow each modality's client:
 

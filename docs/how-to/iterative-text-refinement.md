@@ -63,4 +63,4 @@ All three share every prompt and helper in `_epic_common.py`, so the difference 
 
 The same cooling schedule also drives the **proposer's** sampling temperature: the judge generates refinement directions at a high LLM temperature while hot (diverse) and a low one once cooled (conservative), via `_proposer_temperature`. Only proposals are annealed; the **judge that assigns the score stays cold**, since the score is the optimisation objective and must stay stable.
 
-The same honest caveats as the hotdog version apply: the coarse integer judge makes `Δ` almost always `0` or `±1` (blunting fine temperature control), and runs are short, so the practical win over the climber is local-optimum escape, not asymptotic convergence.
+The same caveats as the hotdog version apply: the coarse integer judge makes `Δ` almost always `0` or `±1` (blunting fine temperature control), and runs are short, so the practical win over the climber is local-optimum escape, not asymptotic convergence.

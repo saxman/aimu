@@ -1,6 +1,6 @@
 # Gate tool calls (approval hook)
 
-An agent with tools can do real things: run skill scripts, `execute_python`, write files, call a
+An agent with tools can change things: run skill scripts, `execute_python`, write files, call a
 remote MCP service. The **tool-approval hook** lets you decide, per call, whether a tool may run.
 It's optional and off by default (everything is approved), so existing code is unchanged until you
 set a policy.

@@ -292,7 +292,7 @@ cap) always reaches the transport, as a `[continuing: <kind>] <prompt>` line in 
 this is at most a handful of chunks per run; more to the point, it is the one chunk that explains why
 an answer came back thinner than the question deserved, so a run that suppressed it would be exactly
 the run you most want the explanation for. A page that finds the frame too loud can still collapse
-it, which is the division of labor above working as intended.
+it.
 
 ```bash
 pip install aimu[web]

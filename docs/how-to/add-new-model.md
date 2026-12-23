@@ -19,7 +19,7 @@ One model is often reachable through several local-runtime providers (Qwen3 8B r
 
 For local-runtime catalogs, this is now **structural** rather than something you have to remember: the *intrinsic* capability flags (`tools`, `thinking`, `vision`, `thinking_levels`, `thinking_optional`) live once in `MODEL_FACTS` (`aimu/models/_catalog.py`), keyed on the enum-member name, and every catalog's `Wire(id)` resolves against that same entry. Adding `QWEN_3_8B` to a new local-runtime catalog with `Wire("qwen3-8b")` picks up `thinking=True` automatically; there is no separate flag to restate or forget. `tests/test_model_catalog_consistency.py::test_every_local_runtime_member_has_a_wire` fails the suite if a local-runtime catalog member is left as a bare `ModelSpec` instead (which would silently exempt it from this guarantee).
 
-Two flags stay **outside** `MODEL_FACTS` and are declared per catalog, because they genuinely describe the **serving path**, not the model:
+Two flags stay **outside** `MODEL_FACTS` and are declared per catalog, because they describe the **serving path**, not the model:
 
 - **`structured_output`**: Ollama grammar-enforces JSON for any model, so every `OllamaModel` member sets it; a raw vLLM/HF server does not. Declare it directly on the `Wire`, e.g. `Wire("qwen3:8b", structured_output=True)` -- no `why=` needed, since a serving-path flag doesn't contradict a fact.
 - **`audio`**: some models (e.g. Gemma 4) support audio natively, but only certain serving paths expose audio input (the in-process HuggingFace client does; the OpenAI-compat server catalogs leave it `False` by design). Same syntax: `Wire(id, audio=True)`.
@@ -296,7 +296,7 @@ spec = HuggingFaceImageSpec("my-org/my-diffusion-model", pipeline_class="StableD
 client = ImageClient(spec)   # accepted: you've stated the capabilities explicitly
 ```
 
-If the model is genuinely best-of-class, prefer adding it to the enum so everyone benefits.
+If the model is best-of-class, prefer adding it to the enum so everyone benefits.
 
 ## Verify
 

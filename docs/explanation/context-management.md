@@ -1,6 +1,6 @@
 # Context management
 
-A model sees what is in the request and nothing else. On every turn AIMU builds the request from the conversation, `client.messages`, a plain `list[dict]` in OpenAI format, along with the system message and the advertised tool schemas. Context management is deciding what that request holds. This page explains the choices involved, what each one costs the model, and why AIMU leaves them in your hands rather than picking a policy for you.
+A model sees what is in the request and nothing else. On every turn AIMU builds the request from the conversation, `client.messages`, a plain `list[dict]` in OpenAI format, along with the system message and the advertised tool schemas. Context management is deciding what that request holds. This page explains the choices involved, what each one costs the model, and why AIMU leaves them in your hands.
 
 For the functions themselves (`count_tokens`, and `aimu.context.compaction`'s strategies and ready-made compactions for `Agent(compaction=)`), see [Manage context](../how-to/manage-context.md). This page is the *why* behind that one.
 
@@ -47,7 +47,7 @@ This is why a compaction budget is a *share* of the window, not the window itsel
 
 ## What each strategy costs
 
-Every compaction leaves out something the model could otherwise see. The strategies differ in *what* they leave out, and the difference shows up in the model's behavior, not in an error. That the history keeps it does not help the model: what is not in the request does not exist for it.
+Every compaction leaves out something the model could otherwise see. The strategies differ in *what* they leave out, and the difference shows up in the model's behavior, not in an error. That the history keeps it does not help the model, which sees only the request.
 
 ### Masking keeps the record and drops the bulk
 
@@ -89,7 +89,7 @@ Only a change is announced. Once a conversation is over its budget, every reques
 
 How AIMU tells "left out" from "sent" matters for masking. The loop compares the history and the request **by content**, not by object identity, so a callable that rebuilds every dict without removing anything correctly reports nothing. The flip side is that a *shortened* message counts as left out: its original content is not in the request. A mask therefore reports each masked message in `ContextCompacted.dropped`, with its original content, even though a note for it was sent. The note itself is in `client.last_request`, which is where to read exactly what the model was working from.
 
-The event's `before_tokens` and `after_tokens` are AIMU's own estimate (`len(text) // 4`) of the history and of what was sent, not whatever your callable counted to decide. Read them as orientation, not as the number that drove the decision.
+The event's `before_tokens` and `after_tokens` are AIMU's own estimate (`len(text) // 4`) of the history and of what was sent, not whatever your callable counted to decide. Read them as orientation only.
 
 ## Telling the model what a request leaves out
 
@@ -103,7 +103,7 @@ A single note at the point where a trim cut was considered and set aside for tha
 
 **Each note names the way back.** A note that only says something is missing tells the model to be careful; a note that says how to get it back lets the model act. The default note names `get_message(<index>)`, which returns the message from the agent's own history in full, in windows for a long one, with its images. It reads the history the compaction never touched, so recovery is exact: unlike repeating a fetch, it cannot return a page that has changed since.
 
-**`get_message` comes with any compaction.** An agent run with a compaction carries the tool without listing it. The alternative, notes that name a tool only some agents hold, would send any agent without it into a refusal at the moment it most needs the content back, and the tool reads nothing the agent was not already shown, so carrying it widens nothing the agent could reach. A compaction and its way back are one decision: choosing to send less is choosing to give the model a route to the rest.
+**`get_message` comes with any compaction.** An agent run with a compaction carries the tool without listing it. The alternative, notes that name a tool only some agents hold, would send any agent without it into a refusal at the moment it most needs the content back, and the tool reads nothing the agent was not already shown, so carrying it widens nothing the agent could reach.
 
 Two cautions hold whatever the wording. Keep notes factual: an instruction strong enough to make the model recall everything it is told about refills the window it was compacted to fit. And expect smaller models to use the way back less readily than larger ones; a model that answers from the note instead of reading the message is the failure to look for when choosing a budget.
 
@@ -135,7 +135,7 @@ AIMU does not make this choice for you. `compaction=` defaults to `None` on ever
 
 ## What AIMU deliberately doesn't do
 
-- **No hidden context policy.** A compaction does run inside the request path, and that would make the most consequential edit to what the model sees the hardest one to observe if it were invisible. It is not: it is a function you wrote and passed, what it left out is announced when that changes, and the request it produced is on `client.last_request`. AIMU adds the timing (every request of the run, including the forced wrap-up), the announcement, and the `get_message` tool that makes a note's way back real, and nothing else.
+- **No hidden context policy.** A compaction does run inside the request path, and that would make the most consequential edit to what the model sees the hardest one to observe if it were invisible. It is not: it is a function you wrote and passed, what it left out is announced when that changes, and the request it produced is on `client.last_request`. AIMU adds the timing (every request of the run, including the forced wrap-up), the announcement, and the `get_message` tool that a note points the model to, and nothing else.
 - **No default compaction.** Automatically choosing what a model forgets would change its behavior in ways that show up as "the model got worse" rather than as an error.
 - **No exact pre-request token count.** An exact count needs the provider's own tokenizer, which is not available before the request. `count_tokens` is a stated estimate; the exact number arrives afterwards, on `client.last_usage`.
 

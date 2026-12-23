@@ -9,9 +9,9 @@
 
 **AI Model Utilities**: a Python library for exploring what generative AI models and systems can do and how they work.
 
-AIMU gives you one provider-agnostic interface to [local and cloud models](reference/model-matrix.md) across text, images, audio, and speech, so trying a task on a different model is a string change and the difference you observe is the models' and not your harness's. Language models are the primary building block, with the same interface extending to image generation, audio generation, and text-to-speech. Agents and code-controlled workflows are separated but interchangeable, tool integration is structural rather than a plugin, semantic and document memory drop in, and a prompt-tuning loop optimises prompts against labelled data without ML machinery.
+AIMU gives you one provider-agnostic interface to [local and cloud models](reference/model-matrix.md) across text, images, audio, and speech, so trying a task on a different model is a string change and any difference you observe comes from the models. Language models are the primary building block, with the same interface extending to image generation, audio generation, and text-to-speech. Agents and code-controlled workflows are separated but interchangeable, tool integration is built into the core, semantic and document memory drop in, and a prompt-tuning loop optimises prompts against labelled data without ML machinery.
 
-It is all plain Python you can read, so when a run surprises you, you can tell whether the surprise was the model's or the library's. See [design principles](explanation/design-principles.md) for why that constraint drives everything else.
+It is all plain Python you can read, so when a run surprises you, you can tell whether the cause is the model or the library. See [design principles](explanation/design-principles.md) for why that constraint drives everything else.
 
 ---
 
@@ -44,9 +44,9 @@ That's the full mental model: a `chat()` function for one-shots, a `client()` fa
 New here? Work through it in this order: the [tutorials](tutorials/index.md) get you to a working
 agent in about 15 minutes, the
 [notebooks](https://github.com/saxman/aimu/tree/main/notebooks) add one subsystem at a time, and the
-[examples](examples.md) solve the same task several ways so you can compare approaches rather than
-just read about them. Already oriented? [Compare models](how-to/compare-models.md) is the shortest
-path to seeing what a model can actually do.
+[examples](examples.md) solve the same task several ways so you can compare approaches.
+Already oriented? [Compare models](how-to/compare-models.md) is the shortest
+path to seeing what a model can do.
 
 <div class="grid cards" markdown>
 

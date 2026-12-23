@@ -133,7 +133,7 @@ agent = Agent(
 agent.run("Begin the hotdog heating experiment. Start with 'a hot hotdog'.")
 ```
 
-The agent stops on its own once the critic returns `DONE` (it simply stops calling tools). `--max-iterations 0` removes the hard cap so the *critic* decides when to stop.
+The agent stops on its own once the critic returns `DONE` (it stops calling tools). `--max-iterations 0` removes the hard cap so the *critic* decides when to stop.
 
 ### Workflow-class loop ([`EvaluatorOptimizer`](../reference/api/agents.md))
 

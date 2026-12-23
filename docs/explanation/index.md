@@ -4,7 +4,7 @@ Understanding-oriented documentation. The *why*: what AIMU is for, how its parts
 
 The short version: AIMU exists to help you explore what generative AI models and systems can do, and every design decision below is an attempt to keep the library from getting in the way of that.
 
-Read these when you want to know *why* the API looks the way it does, not just how to use it.
+Read these when you want to know *why* the API looks the way it does.
 
 - **[Architecture](architecture.md)**: the load-bearing shape: `BaseModelClient`, `Agent`, `Runner`, how providers dispatch.
 - **[Design principles](design-principles.md)**: why AIMU exists, the six principles that follow from it, and what each one therefore rules out (the line that separates AIMU from LangChain / LangGraph / Strands / PydanticAI). Start here.

@@ -89,7 +89,7 @@ Parallelism is free and rides the existing `concurrent_tool_calls` machinery: gi
 
 Caveats:
 
-- Genuine overlap is for **cloud** models (each sub-agent makes independent network requests). A single **local** model serializes on the GIL/CUDA, and concurrent in-process client construction touches the shared weight cache — warm it once or spawn serially for HuggingFace/LlamaCpp.
+- Concurrent spawns overlap only for **cloud** models (each sub-agent makes independent network requests). A single **local** model serializes on the GIL/CUDA, and concurrent in-process client construction touches the shared weight cache — warm it once or spawn serially for HuggingFace/LlamaCpp.
 - Provider rate limits are the practical ceiling (same as `Parallel` / `ResearchReportAgent`).
 - A `deps` object shared across concurrent spawns must be thread-safe/async-safe.
 
@@ -112,7 +112,7 @@ spawn = make_subagent_tool(
 
 The mask replaces the worker's oldest page fetches with notes first, keeping the calls; the trim drops whole messages only if that is not enough. Each spawned worker is an `Agent` with that compaction, so it carries `get_message` and can read a masked page back from its own history, which exists nowhere else. The worker's task is the first message after its system prompt, so both strategies' default `keep_first=1` keeps it however much is compacted. Before that default, the task was the first message dropped, and a worker carried on without knowing what it had been asked.
 
-That bounds growth **spread over many rounds**, which is the common shape. It cannot save a worker from a *single* tool result too large for the window: `trim_messages` will not drop the most recent group without orphaning the call it answers, so a tool that can return megabytes has to cap itself. The built-in `get_web_content` and `read_file` both cap what one call returns for this reason. Their `offset` is a separate thing and does not help here: it lets a model read past the cap deliberately, so a tool's own advice about paging is what has to stay honest about cost.
+That bounds growth **spread over many rounds**, which is the common shape. It cannot save a worker from a *single* tool result too large for the window: `trim_messages` will not drop the most recent group without orphaning the call it answers, so a tool that can return megabytes has to cap itself. The built-in `get_web_content` and `read_file` both cap what one call returns for this reason. Their `offset` is a separate thing and does not help here: it lets a model read past the cap deliberately, so a tool's own advice about paging is what has to stay accurate about cost.
 
 **A child that overflows anyway comes back as a tool result, not an exception**, and the result names the sub-agent's own window as the one that filled. This is not cosmetic. Every provider composes `ContextOverflowError` for whoever built the client, so the message ends "shorten the conversation, advertise fewer tools, or compact history first". Uncaught, the tool loop hands that to the **parent** model verbatim as ``Tool 'spawn_subagent' raised an error: ...``, where "the conversation" reads as the parent's own. A delegating assistant that read it that way told its user the conversation had grown too long to spawn another worker and stopped delegating, while the real cause was one oversized tool result inside one child. The provider's sentence is still included as evidence, and explicitly disclaimed.
 
@@ -208,7 +208,7 @@ Attaching an observer is not purely additive, though: an observed spawn runs the
 
 ## Tracing a spawn
 
-Every event of a child run carries its own `run_id` and a `parent_run_id` naming the run that spawned it, so a host reading an event sink can rebuild the delegation tree even when several children of one type run at once. A spawn tool learns its caller's run from `ToolContext.run_id`; a spawn called directly, with no context, simply has no parent. On the async surface the observer's `spawn_id` is that same `run_id` (`subagent-<type>-<8 hex>` on the typed shape, `subagent-<8 hex>` on the generic one, when the agent is named `subagent-<type>` or `subagent` as AIMU names its own workers; a builder that names its agent otherwise gets that name in the id, since the run id is built from `agent.name`), so a host keyed on `spawn_id` reads the same value off every event of the child's run.
+Every event of a child run carries its own `run_id` and a `parent_run_id` naming the run that spawned it, so a host reading an event sink can rebuild the delegation tree even when several children of one type run at once. A spawn tool learns its caller's run from `ToolContext.run_id`; a spawn called directly, with no context, has no parent. On the async surface the observer's `spawn_id` is that same `run_id` (`subagent-<type>-<8 hex>` on the typed shape, `subagent-<8 hex>` on the generic one, when the agent is named `subagent-<type>` or `subagent` as AIMU names its own workers; a builder that names its agent otherwise gets that name in the id, since the run id is built from `agent.name`), so a host keyed on `spawn_id` reads the same value off every event of the child's run.
 
 ## When to use this vs `OrchestratorAgent`
 

@@ -4,9 +4,9 @@
 
 AIMU exists to help you explore what generative AI models and systems can do and how they work.
 
-Every principle below is in service of that. Each one removes something that would otherwise stand between you and the model: a wrapper type, a hidden control flow, a silent fallback, a guessed capability. What's left is thin enough that when a model surprises you, the surprise is the model's and not the library's.
+Every principle below is in service of that. Each one removes something that would otherwise stand between you and the model: a wrapper type, a hidden control flow, a silent fallback, a guessed capability. What's left is thin enough that when a model surprises you, you can trace the behaviour to the model.
 
-Building real applications is how you find out, so AIMU is a real library rather than a teaching toy. But when convenience and legibility conflict, legibility wins.
+Building applications is how you find out, so AIMU is meant for building them. But when convenience and legibility conflict, legibility wins.
 
 The six principles are ordered from foundation to consequence: read top to bottom and the API falls out.
 
@@ -30,7 +30,7 @@ The payoff for understanding is that the conversation is the thing you inspect. 
 
 Substitutability is the principle that makes the library scale up without scaling the surface area. Every provider implements `BaseModelClient`. Every agent and workflow implements `Runner`. Every memory backend implements `MemoryStore`. Every streaming source yields `StreamChunk`. You can swap any concrete implementation for any other at the same level without rewriting call sites.
 
-Substitutability is also what makes comparison cheap. Running the same task across Ollama, Claude, and a local vLLM server is a string change, so the difference you observe is the models' and not your harness's. `Benchmark` and `FallbackClient` exist because that comparison is a first-class activity.
+Substitutability is also what makes comparison cheap. Running the same task across Ollama, Claude, and a local vLLM server is a string change, so any difference you observe comes from the models. `Benchmark` and `FallbackClient` exist because that comparison is a first-class activity.
 
 *How this cashes out:* `agent.as_model_client()` returns a `BaseModelClient` view, so an agent slots into anywhere a client is accepted, including inside a workflow that itself accepts agents as steps. `Benchmark` runs the same `chat()` across plain clients and agentic ones uniformly. A `Router`'s handlers can be agents, chains, or other routers. The `messages` property merges recursively across nested workflows.
 
@@ -44,7 +44,7 @@ The ladder is also a curriculum. Each rung introduces exactly one new idea, so y
 
 ## 5. Direct paths for common tasks
 
-Common operations have one obvious, ergonomic entry point that takes minimal ceremony. One-shot chat is `aimu.chat("...", model="...")`. Building a tool-using agent is `Agent(client, "system msg", tools=[...])`. A three-step pipeline is `Chain.from_client(client, [...])`. Filtering a stream is `include=["generating"]`. Grouped helpers (`builtin.web`, `builtin.fs`, `builtin.compute`) let you grab an obvious set of tools without naming each one. The library does not offer parallel, equally-recommended ways to do the same job. If a second path exists, it's a power-user escape hatch, not a fork in the documentation.
+Common operations have one obvious, ergonomic entry point that takes minimal ceremony. One-shot chat is `aimu.chat("...", model="...")`. Building a tool-using agent is `Agent(client, "system msg", tools=[...])`. A three-step pipeline is `Chain.from_client(client, [...])`. Filtering a stream is `include=["generating"]`. Grouped helpers (`builtin.web`, `builtin.fs`, `builtin.compute`) let you grab an obvious set of tools without naming each one. The library does not offer parallel, equally-recommended ways to do the same job. If a second path exists, it's a power-user escape hatch.
 
 One obvious path means the code you read in an example is the code you would write, and a run's behaviour can't be explained by having picked the wrong one of two equivalent entry points.
 
@@ -66,7 +66,7 @@ Each principle excludes certain patterns. **Plain Python** rules out operator-ov
 
 Before proposing a change, ask which principle it serves. A new feature that doesn't extend at least one of the six is probably wrapper material, not library material. The small public surface makes external wrappers easy to write.
 
-Then ask the question the principles exist to serve: **does this make a model's real behaviour more legible, or does it hide it?** A change that makes the library more convenient while obscuring what the model actually did is working against the reason AIMU exists, however well it scores on the other six.
+Then ask the question the principles exist to serve: **does this make a model's real behaviour more legible, or does it hide it?** A change that makes the library more convenient while obscuring what the model actually did works against the reason AIMU exists.
 
 The harder question is which principle a proposed change *violates*. If you can't tell, the principles aren't doing their job; open a discussion.
 

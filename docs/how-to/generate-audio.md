@@ -220,7 +220,7 @@ async def make_two():
     return a, b
 ```
 
-`generate()` routes through `asyncio.to_thread` so the event loop stays free during inference. On a single GPU, sibling `gather`-ed calls don't truly overlap (CUDA streams and the GIL serialize), but the event loop stays free for other coroutines.
+`generate()` routes through `asyncio.to_thread` so the event loop stays free during inference. On a single GPU, sibling `gather`-ed calls don't overlap (CUDA streams and the GIL serialize), but the event loop stays free for other coroutines.
 
 ```python
 # Async one-shot

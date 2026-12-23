@@ -1,12 +1,12 @@
 # Compare models
 
-Finding out what a model can actually do means running it against something and looking at what
+Finding out what a model can do means running it against something and looking at what
 came back, then running a different model against the same thing. This guide is the loop: what a
 model claims it can do, what it produces, what it cost, and how to scale that from one prompt to a
 dataset.
 
-Everything here works because a provider swap is a string change, so the difference you observe is
-the models' and not your harness's.
+Everything here works because a provider swap is a string change, so any difference you observe comes
+from the models.
 
 ## 1. What does this model claim it can do?
 
@@ -144,7 +144,7 @@ for effort in [False, "low", "high"]:
 ```
 
 A model that can't honour the request warns and answers anyway rather than raising, so this loop
-survives being pointed at a different model. Which models can actually be steered is the ◆ column
+survives being pointed at a different model. Which models can be steered is the ◆ column
 in the [model matrix](../reference/model-matrix.md); the mechanics are in
 [control thinking effort](control-thinking.md).
 
@@ -193,7 +193,7 @@ results = benchmark.run({
 })
 ```
 
-That is the comparison worth running: not just which model is better, but whether the scaffolding
+That is the comparison worth running: it tells you whether the scaffolding
 you built around it earned its keep. See [benchmark models](benchmark-models.md) for the harness in
 detail and [integrate DeepEval](integrate-deepeval.md) for metric-based scoring instead of a
 free-text judge.

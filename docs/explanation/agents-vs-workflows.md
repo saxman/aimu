@@ -38,7 +38,7 @@ Autonomous agents are powerful but expensive: every step the model decides is a 
 
 Workflows are constrained but predictable. Each step has a known purpose. Failures are localised. Latency is bounded by the number of steps in the code, not by however many tool rounds the model wants.
 
-For most production systems, workflows do more of the work than people expect. Autonomous agents are best at the *leaves*, at points where the task genuinely is "use these tools to figure out what to do next".
+For most production systems, workflows do more of the work than people expect. Autonomous agents are best at the *leaves*, at points where the task is "use these tools to figure out what to do next".
 
 ## In AIMU
 
