@@ -9112,7 +9112,8 @@ not this stub.
 </ul>
 <h3 id="models">Models<a class="headerlink" href="#models" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>Change</strong> <strong><code>cache_prompt=True</code> now caches the conversation on Anthropic, not only the system prompt and
+<li>
+<p><strong>Change</strong> <strong><code>cache_prompt=True</code> now caches the conversation on Anthropic, not only the system prompt and
   tools.</strong> Each chat request also marks the final block of its last message with an ephemeral cache breakpoint,
   so the next request, which extends the conversation, reads everything before it from the cache. Inside an agent
   loop that means every tool round. Anyone already passing the flag now pays cache writes on the conversation
@@ -9120,7 +9121,17 @@ not this stub.
   conversation. The exception is a compaction that changes an earlier message on every request: then each
   request writes the conversation and reads none of it, which costs more than leaving the flag off. Stateless
   <code>generate()</code> is unchanged. <code>client.messages</code> is never modified: the marker goes on a copy of the block, and a
-  block that already carries its own <code>cache_control</code> keeps it.</li>
+  block that already carries its own <code>cache_control</code> keeps it.</p>
+</li>
+<li>
+<p><strong>Fix</strong> <strong><code>client.last_usage</code> counts cached tokens on Anthropic.</strong> <code>input_tokens</code> is now the whole prompt, as it
+  already was on OpenAI-compatible providers, and <code>total_tokens</code> follows from it. Anthropic reports only the
+  uncached remainder under that name, so with <code>cache_prompt=True</code> a long agent request could read as two input
+  tokens. <code>ModelTurnFinished.usage</code> and the counts in <code>TruncatedTurnError</code> come from the same place and are
+  corrected with it. <code>cache_creation_input_tokens</code> and <code>cache_read_input_tokens</code> are unchanged, and are now a
+  breakdown of <code>input_tokens</code>. <strong>Code that adds them to <code>input_tokens</code>, to count or price a request, must stop:</strong>
+  the input billed at the ordinary rate is <code>input_tokens</code> minus the two. Nothing changes without caching.</p>
+</li>
 </ul>
 <h3 id="memory">Memory<a class="headerlink" href="#memory" title="Permanent link">&para;</a></h3>
 <ul>

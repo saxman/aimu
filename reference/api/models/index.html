@@ -4679,7 +4679,8 @@ ModelClient(LMStudioOpenAIModel.LLAMA_3_2_3B, base_url="http://myserver:1234/v1"
     <div class="doc doc-contents ">
 
         <p>Token usage of the most recent non-streaming response, or <code>None</code>.</p>
-<p>Shape: <code>{"input_tokens", "output_tokens", "total_tokens"}</code>. <code>None</code> after a
+<p>Shape: <code>{"input_tokens", "output_tokens", "total_tokens"}</code>, where <code>input_tokens</code> is the
+whole prompt, including any part served from a prompt cache. <code>None</code> after a
 streaming call or when the provider/server did not report usage.</p>
 
     </div>
