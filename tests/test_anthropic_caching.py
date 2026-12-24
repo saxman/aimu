@@ -140,7 +140,36 @@ def test_usage_surfaces_cache_tokens_when_present():
     usage = usage_from_anthropic(response)
     assert usage["cache_creation_input_tokens"] == 100
     assert usage["cache_read_input_tokens"] == 200
-    assert usage["total_tokens"] == 15
+
+
+def test_usage_counts_cached_tokens_as_input():
+    # Anthropic's input_tokens is only what followed the last cache breakpoint; OpenAI's prompt_tokens is the
+    # whole prompt. Unnormalized, turning caching on made a 315-token call read as 15.
+    response = SimpleNamespace(
+        usage=SimpleNamespace(
+            input_tokens=10,
+            output_tokens=5,
+            cache_creation_input_tokens=100,
+            cache_read_input_tokens=200,
+        )
+    )
+    usage = usage_from_anthropic(response)
+    assert usage["input_tokens"] == 310
+    assert usage["total_tokens"] == 315
+
+
+def test_usage_counts_one_reported_cache_field():
+    response = SimpleNamespace(
+        usage=SimpleNamespace(
+            input_tokens=10, output_tokens=5, cache_creation_input_tokens=None, cache_read_input_tokens=200
+        )
+    )
+    assert usage_from_anthropic(response) == {
+        "input_tokens": 210,
+        "output_tokens": 5,
+        "total_tokens": 215,
+        "cache_read_input_tokens": 200,
+    }
 
 
 def test_usage_unchanged_when_cache_fields_absent():

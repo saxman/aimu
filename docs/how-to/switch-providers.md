@@ -301,7 +301,7 @@ agent.run("Second question")   # reads back everything the first run sent
 - **Below the minimum size** the API doesn't cache, and raises no error. The minimum depends on the model: 512 tokens on the 5.x models, more on older ones.
 - **Compaction breaks the prefix.** A compaction that changes an earlier message makes everything after that point a cache miss, so a trim that moves on every request rewrites the cache on every request. Each rewrite is billed at the 1.25x write rate and nothing is read back, so in that case the flag costs more than leaving it off. A change to the advertised tools (a forced final answer with tools disabled, a tool group loading) misses the same way, once. See [Compacting at the budget changes every request](../explanation/context-management.md#compacting-at-the-budget-changes-every-request).
 - **Very long single requests.** Anthropic looks back about 20 positions from a breakpoint for a cached prefix, so one request that adds more than about 20 content blocks (many images, say) can miss the cache once. Parallel tool calls and their results each count as one position, so wide tool turns are not affected.
-- **Observe it.** When the response reports caching, `client.last_usage` includes `cache_creation_input_tokens` (tokens written to the cache) and `cache_read_input_tokens` (tokens read from it).
+- **Observe it.** When the response reports caching, `client.last_usage` includes `cache_creation_input_tokens` (tokens written to the cache) and `cache_read_input_tokens` (tokens read from it). Both are part of `input_tokens`, which counts the whole prompt as it does on every provider; the input billed at the ordinary rate is `input_tokens` minus the two.
 
 ## Failure modes
 

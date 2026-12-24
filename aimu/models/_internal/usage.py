@@ -8,6 +8,9 @@ same regardless of provider:
 
     {"input_tokens": int, "output_tokens": int, "total_tokens": int}
 
+``input_tokens`` is the whole prompt on every provider, including any part served from a
+prompt cache.
+
 Returns ``None`` when the provider did not report usage (some local OpenAI-compat
 servers omit it), so a missing value is distinguishable from a real zero.
 
@@ -45,19 +48,20 @@ def usage_from_anthropic(response: Any) -> Optional[dict]:
 
     Adds ``cache_creation_input_tokens`` / ``cache_read_input_tokens`` when the response
     reports them (prompt caching), so a cache hit/creation is observable via
-    ``client.last_usage``; the base three keys are unchanged when caching is unused.
+    ``client.last_usage``. They are a breakdown of ``input_tokens``, not an addition to it:
+    Anthropic's own ``input_tokens`` leaves both out, so they are added back here. The input
+    billed at the ordinary rate is ``input_tokens`` minus the two.
     """
     usage = getattr(response, "usage", None)
     if usage is None:
         return None
-    result = _usage_dict(getattr(usage, "input_tokens", None), getattr(usage, "output_tokens", None))
-    if result is None:
-        return None
-    for field in ("cache_creation_input_tokens", "cache_read_input_tokens"):
-        value = getattr(usage, field, None)
-        if value is not None:
-            result[field] = value
-    return result
+    input_tokens = getattr(usage, "input_tokens", None)
+    fields = ("cache_creation_input_tokens", "cache_read_input_tokens")
+    cached = {field: value for field in fields if (value := getattr(usage, field, None)) is not None}
+    if cached:
+        input_tokens = (input_tokens or 0) + sum(cached.values())
+    result = _usage_dict(input_tokens, getattr(usage, "output_tokens", None))
+    return None if result is None else {**result, **cached}
 
 
 def _ollama_field(response: Any, key: str) -> Any:
