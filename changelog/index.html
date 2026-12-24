@@ -9094,6 +9094,17 @@ not this stub.
 </ul>
 <h3 id="tools">Tools<a class="headerlink" href="#tools" title="Permanent link">&para;</a></h3>
 <ul>
+<li><strong><code>make_memory_tools(store, allow_changes=True)</code> lets an agent update and delete its memories</strong>, so an outdated
+  fact stops coming back from search beside its replacement. It adds <code>update_memory</code> and <code>delete_memory</code>, which
+  match on exact text and, when nothing matches, change nothing and return the closest memories. <code>store_memory</code>
+  then also skips an identical memory and answers with the three closest ones already stored. Off by default,
+  since a deletion is permanent; <code>make_tools</code> takes it as <code>allow_memory_changes=True</code>. A <code>DocumentStore</code> raises
+  <code>ValueError</code>, pointing at <code>make_document_tools</code>.</li>
+<li><strong><code>SemanticMemoryStore.update(identifier, content)</code></strong> replaces a fact and its embedding, and the
+  <code>aimu.memory.mcp</code> server gains a matching <code>update_memory</code> tool.</li>
+<li><strong>Fix</strong> <strong>The <code>aimu.memory.mcp</code> server's <code>delete_memory</code> no longer reports "Deleted" when nothing matched.</strong>
+  <code>MemoryStore.delete</code> now returns whether anything was removed. A custom store whose <code>delete</code> returns nothing
+  keeps working everywhere except <code>allow_changes=True</code>, which reads the result.</li>
 <li><strong><code>list_documents</code> from <code>make_collection_tools</code> takes <code>changed_since</code> and <code>changed_before</code></strong>, so a scheduled
   "scan what is new" task can list only the documents that changed since its last run instead of rereading a
   collection. Both take an ISO-8601 time with a UTC offset (one without an offset, or not a timestamp at all, is

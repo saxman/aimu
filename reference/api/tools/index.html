@@ -6272,7 +6272,7 @@ A message's images come back as images (a :class:<code>~aimu.tools.ToolResult</c
 
 
 <a href="#aimu.tools.builtin.make_memory_tools" class="headerlink" title="Permanent link">&para;</a></h2>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">make_memory_tools</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">make_memory_tools</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">allow_changes</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span>
 </span></code></pre></div>
 
     <div class="doc doc-contents first">
@@ -6290,6 +6290,14 @@ agent = Agent(client, tools=make_memory_tools(store) + builtin.web)
 </code></pre></div>
 <p>For cross-process or multi-agent memory, use the FastMCP servers in
 <code>aimu.memory.mcp</code> / <code>aimu.memory.document_mcp</code> instead.</p>
+<p><code>allow_changes=True</code> lets the agent keep its memory current: it adds <code>update_memory</code> and
+<code>delete_memory</code>, and <code>store_memory</code> answers with the closest memories already stored, so
+the model sees what a new one may replace. Off by default because the model can then erase
+memories permanently; gate the two tools with <code>tool_approval</code> to confirm each change.</p>
+<p>It needs a store with <code>update(identifier, content) -&gt; bool</code> whose <code>delete</code> also returns
+whether anything matched, and whose identifiers are the memories' own text. That is
+:class:<code>~aimu.memory.SemanticMemoryStore</code>; a :class:<code>~aimu.memory.DocumentStore</code>
+identifies documents by path, so it raises <code>ValueError</code>.</p>
 
 
     </div>

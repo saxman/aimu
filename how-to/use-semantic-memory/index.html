@@ -1861,6 +1861,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Use as in-process agent tools">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#let-the-agent-update-and-delete-memories" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Let the agent update and delete memories
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3480,6 +3497,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Use as in-process agent tools">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#let-the-agent-update-and-delete-memories" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Let the agent update and delete memories
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3558,7 +3592,8 @@ Python 3.15 wheels, this extra installs only on Python 3.14.</p>
 <h2 id="manage-entries">Manage entries<a class="headerlink" href="#manage-entries" title="Permanent link">&para;</a></h2>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">store</span><span class="o">.</span><span class="n">list_all</span><span class="p">()</span>              <span class="c1"># every fact as a list of strings</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nb">len</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>                    <span class="c1"># count</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">store</span><span class="o">.</span><span class="n">delete</span><span class="p">(</span><span class="s2">"Paul has two cats"</span><span class="p">)</span>   <span class="c1"># exact-string match; no-op if not present</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">store</span><span class="o">.</span><span class="n">delete</span><span class="p">(</span><span class="s2">"Paul has two cats"</span><span class="p">)</span>   <span class="c1"># exact-string match; returns False if not present</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="n">store</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="s2">"Paul works at Google"</span><span class="p">,</span> <span class="s2">"Paul works at Microsoft"</span><span class="p">)</span>  <span class="c1"># exact-string match; returns False if not present</span>
 </span></code></pre></div>
 <h2 id="use-as-in-process-agent-tools">Use as in-process agent tools<a class="headerlink" href="#use-as-in-process-agent-tools" title="Permanent link">&para;</a></h2>
 <p><code>make_memory_tools(store)</code> wraps the store as three <code>@tool</code>-decorated functions (<code>store_memory</code>, <code>search_memories</code>, and <code>list_memories</code>) that an agent can call directly without a separate MCP server process:</p>
@@ -3584,15 +3619,31 @@ Python 3.15 wheels, this extra installs only on Python 3.14.</p>
 </span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="n">agent</span> <span class="o">=</span> <span class="n">Agent</span><span class="p">(</span><span class="n">base_client</span><span class="p">,</span> <span class="n">tools</span><span class="o">=</span><span class="n">tools</span><span class="p">)</span>
 </span></code></pre></div>
 <p>The store is always explicit (there is no env-var singleton) because <code>persist_path</code> and collection name are meaningful choices. For cross-process or multi-agent memory, use the MCP server instead.</p>
+<h3 id="let-the-agent-update-and-delete-memories">Let the agent update and delete memories<a class="headerlink" href="#let-the-agent-update-and-delete-memories" title="Permanent link">&para;</a></h3>
+<p>By default an agent can only add memories, so an outdated fact keeps coming back from search beside its replacement. Pass <code>allow_changes=True</code> to let it clean up:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">agent</span> <span class="o">=</span> <span class="n">Agent</span><span class="p">(</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>    <span class="n">client</span><span class="p">,</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>    <span class="n">system_message</span><span class="o">=</span><span class="s2">"Search memory before answering. When a fact changes, update or delete the old memory."</span><span class="p">,</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>    <span class="n">tools</span><span class="o">=</span><span class="n">make_memory_tools</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">allow_changes</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="p">)</span>
+</span></code></pre></div>
+<p>This adds <code>update_memory(memory, new_content)</code> and <code>delete_memory(memory)</code>. Both need the memory's exact text; when nothing matches, they change nothing and return the closest memories so the model can retry. It also changes <code>store_memory</code>, which skips an identical memory and otherwise answers with the three closest memories already stored:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>Stored. The closest memories already stored are below; they may be unrelated. If the new memory makes one of them outdated or redundant, remove that one with delete_memory.
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>- Paul works at Google
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>- Paul lives in Seattle
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>- Paul is married to Sarah
+</span></code></pre></div>
+<p>The model decides what is outdated, and a deletion is permanent. To confirm each change first, <a href="../gate-tool-calls/">gate the two tools</a> with <code>tool_approval</code>. With <code>make_tools</code>, the argument is <code>allow_memory_changes=True</code>.</p>
+<p><code>allow_changes=True</code> raises <code>ValueError</code> for a <code>DocumentStore</code>, which identifies documents by path; use <a href="../use-document-memory/#path-based-document-tools"><code>make_document_tools</code></a> there.</p>
 <h2 id="expose-as-mcp-tools">Expose as MCP tools<a class="headerlink" href="#expose-as-mcp-tools" title="Permanent link">&para;</a></h2>
 <p>Run the bundled memory MCP server:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nv">MEMORY_STORE_PATH</span><span class="o">=</span>./memory_store<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>aimu.memory.mcp
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nv">MEMORY_STORE_PATH</span><span class="o">=</span>./memory_store<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>aimu.memory.mcp
 </span></code></pre></div>
-<p>It registers <code>search_memories</code>, <code>add_memories</code>, <code>delete_memory</code>, and <code>list_memories</code> tools. Attach it to any agent:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">MCPClient</span>
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.agents</span><span class="w"> </span><span class="kn">import</span> <span class="n">Agent</span>
-</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">mem</span> <span class="o">=</span> <span class="n">MCPClient</span><span class="p">({</span><span class="s2">"mcpServers"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"memory"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"command"</span><span class="p">:</span> <span class="s2">"python"</span><span class="p">,</span> <span class="s2">"args"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"-m"</span><span class="p">,</span> <span class="s2">"aimu.memory.mcp"</span><span class="p">]}}})</span>
-</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="n">agent</span> <span class="o">=</span> <span class="n">Agent</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">tools</span><span class="o">=</span><span class="n">mem</span><span class="o">.</span><span class="n">as_tools</span><span class="p">())</span>
+<p>It registers <code>search_memories</code>, <code>add_memories</code>, <code>update_memory</code>, <code>delete_memory</code>, and <code>list_memories</code> tools. Attach it to any agent:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">MCPClient</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aimu.agents</span><span class="w"> </span><span class="kn">import</span> <span class="n">Agent</span>
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="n">mem</span> <span class="o">=</span> <span class="n">MCPClient</span><span class="p">({</span><span class="s2">"mcpServers"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"memory"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"command"</span><span class="p">:</span> <span class="s2">"python"</span><span class="p">,</span> <span class="s2">"args"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"-m"</span><span class="p">,</span> <span class="s2">"aimu.memory.mcp"</span><span class="p">]}}})</span>
+</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="n">agent</span> <span class="o">=</span> <span class="n">Agent</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">tools</span><span class="o">=</span><span class="n">mem</span><span class="o">.</span><span class="n">as_tools</span><span class="p">())</span>
 </span></code></pre></div>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
