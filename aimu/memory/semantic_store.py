@@ -212,20 +212,53 @@ class SemanticMemoryStore(MemoryStore):
         return documents
 
     @synchronized
-    def delete(self, identifier: str) -> None:
+    def delete(self, identifier: str) -> bool:
         """
         Remove all stored facts that exactly match the given string.
 
         Args:
             identifier: The exact fact string to remove.
+
+        Returns:
+            Whether any fact matched.
         """
-        collection = self._open_collection()
-        results = collection.get(where_document={"$contains": identifier})
-        matching_ids = [
-            doc_id for doc_id, document in zip(results["ids"], results["documents"]) if document == identifier
-        ]
+        matching_ids = self._ids_of(identifier)
         if matching_ids:
+            self._open_collection().delete(ids=matching_ids)
+        return bool(matching_ids)
+
+    @synchronized
+    def update(self, identifier: str, content: str) -> bool:
+        """
+        Replace a stored fact, and its embedding, with new text.
+
+        One copy of *content* remains afterwards, however many copies of either text were stored.
+
+        Args:
+            identifier: The exact fact string to replace.
+            content: The fact string to store in its place.
+
+        Returns:
+            Whether *identifier* matched. When it did not, nothing changes and *content* is not stored.
+        """
+        matching_ids = self._ids_of(identifier)
+        if not matching_ids:
+            return False
+        if content == identifier:
+            return True
+        collection = self._open_collection()
+        if self._ids_of(content):
             collection.delete(ids=matching_ids)
+            return True
+        # Rewritten in place, so a failure to embed the new text leaves the old fact stored.
+        collection.update(ids=matching_ids[:1], documents=[content])
+        if matching_ids[1:]:
+            collection.delete(ids=matching_ids[1:])
+        return True
+
+    def _ids_of(self, content: str) -> list[str]:
+        results = self._open_collection().get(where_document={"$contains": content})
+        return [doc_id for doc_id, document in zip(results["ids"], results["documents"]) if document == content]
 
     @synchronized
     def list_all(self) -> list[str]:

@@ -64,10 +64,28 @@ def delete_memory(memory: str) -> str:
         memory: The exact memory string to remove.
 
     Returns:
-        Confirmation message.
+        Whether the memory was found and deleted.
     """
-    _store.delete(memory)
+    if not _store.delete(memory):
+        return f"No memory has exactly this text, so nothing was deleted: {memory}"
     return f"Deleted: {memory}"
+
+
+@mcp.tool()
+def update_memory(memory: str, new_memory: str) -> str:
+    """
+    Replace a specific stored memory (exact match) with new text.
+
+    Args:
+        memory: The exact memory string to replace.
+        new_memory: The memory to store in its place.
+
+    Returns:
+        Whether the memory was found and replaced.
+    """
+    if not _store.update(memory, new_memory):
+        return f"No memory has exactly this text, so nothing was updated: {memory}"
+    return f"Updated: {new_memory}"
 
 
 @mcp.tool()

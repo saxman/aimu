@@ -2084,6 +2084,7 @@ def make_tools(
     audio_steps: Optional[int] = None,
     speech_client=None,
     memory_store=None,
+    allow_memory_changes: bool = False,
     allow_code_execution: bool = False,
     allow_file_writes: bool = False,
 ):
@@ -2100,7 +2101,8 @@ def make_tools(
     - If *speech_client* is provided, replaces the default ``generate_speech``
       singleton with one bound to that client.
     - If *memory_store* is provided, appends ``store_memory``, ``search_memories``,
-      and ``list_memories`` tools bound to that store.
+      and ``list_memories`` tools bound to that store. *allow_memory_changes* also
+      appends ``update_memory`` and ``delete_memory``; see :func:`make_memory_tools`.
     - If *allow_code_execution* is ``True``, appends :func:`execute_python` (the
       subprocess-backed tool). Read its docstring first: it is isolation, not
       containment.
@@ -2122,7 +2124,7 @@ def make_tools(
         bound_speech = make_speech_tool(speech_client)
         tools = [t for t in tools if t is not generate_speech] + [bound_speech]
     if memory_store is not None:
-        tools.extend(make_memory_tools(memory_store))
+        tools.extend(make_memory_tools(memory_store, allow_changes=allow_memory_changes))
     if allow_code_execution:
         tools.append(execute_python)
     if allow_file_writes:
@@ -2297,7 +2299,14 @@ def make_speech_tool(client, *, voice: Optional[str] = None, speed: Optional[flo
 # to get @tool-decorated functions that close over your store instance.
 
 
-def make_memory_tools(store):
+_SIMILAR_MEMORIES = 3
+
+
+def _bullets(items: list[str]) -> str:
+    return "\n".join(f"- {item}" for item in items)
+
+
+def make_memory_tools(store, *, allow_changes: bool = False):
     """Build ``store_memory``, ``search_memories``, and ``list_memories`` tools bound to *store*.
 
     *store* may be any :class:`aimu.memory.MemoryStore` implementation:
@@ -2314,7 +2323,22 @@ def make_memory_tools(store):
 
     For cross-process or multi-agent memory, use the FastMCP servers in
     ``aimu.memory.mcp`` / ``aimu.memory.document_mcp`` instead.
+
+    ``allow_changes=True`` lets the agent keep its memory current: it adds ``update_memory`` and
+    ``delete_memory``, and ``store_memory`` answers with the closest memories already stored, so
+    the model sees what a new one may replace. Off by default because the model can then erase
+    memories permanently; gate the two tools with ``tool_approval`` to confirm each change.
+
+    It needs a store with ``update(identifier, content) -> bool`` whose ``delete`` also returns
+    whether anything matched, and whose identifiers are the memories' own text. That is
+    :class:`~aimu.memory.SemanticMemoryStore`; a :class:`~aimu.memory.DocumentStore`
+    identifies documents by path, so it raises ``ValueError``.
     """
+    if allow_changes and not callable(getattr(store, "update", None)):
+        raise ValueError(
+            f"allow_changes=True needs a store with an update() method, which {type(store).__name__} does not "
+            "have. Use a SemanticMemoryStore, or make_document_tools(store) to let an agent edit a DocumentStore."
+        )
 
     @tool
     def store_memory(content: str) -> str:
@@ -2323,8 +2347,21 @@ def make_memory_tools(store):
         Args:
             content: The information to remember (a fact, note, or observation).
         """
+        if not allow_changes:
+            store.store(content)
+            return "Stored."
+        similar = store.search(content, n_results=_SIMILAR_MEMORIES)
+        if content in similar:
+            return "Already stored; no copy was added."
         store.store(content)
-        return "Stored."
+        if not similar:
+            return "Stored."
+        # Listed without a distance cutoff: scales differ between embedding models, so a fixed one could hide
+        # the outdated memory this list exists to show.
+        return (
+            "Stored. The closest memories already stored are below; they may be unrelated. If the new memory "
+            f"makes one of them outdated or redundant, remove that one with delete_memory.\n{_bullets(similar)}"
+        )
 
     @tool
     def search_memories(query: str, n_results: int = 5) -> str:
@@ -2337,7 +2374,7 @@ def make_memory_tools(store):
         results = store.search(query, n_results=n_results)
         if not results:
             return "No relevant memories found."
-        return "\n".join(f"- {r}" for r in results)
+        return _bullets(results)
 
     @tool
     def list_memories() -> str:
@@ -2345,9 +2382,39 @@ def make_memory_tools(store):
         items = store.list_all()
         if not items:
             return "Memory is empty."
-        return "\n".join(f"- {item}" for item in items)
+        return _bullets(items)
 
-    return [store_memory, search_memories, list_memories]
+    tools = [store_memory, search_memories, list_memories]
+    if not allow_changes:
+        return tools
+
+    def no_match(memory: str) -> str:
+        message = "No memory has exactly that text. Nothing was changed."
+        similar = store.search(memory, n_results=_SIMILAR_MEMORIES)
+        if not similar:
+            return message
+        return f"{message} The closest memories, to copy without the leading dash:\n{_bullets(similar)}"
+
+    @tool
+    def update_memory(memory: str, new_content: str) -> str:
+        """Replace a stored memory that is outdated or wrong with new text.
+
+        Args:
+            memory: The exact text of the memory to replace, as search_memories returned it.
+            new_content: The full text to store in its place.
+        """
+        return "Updated." if store.update(memory, new_content) else no_match(memory)
+
+    @tool
+    def delete_memory(memory: str) -> str:
+        """Permanently delete a stored memory that is outdated, wrong, or a duplicate.
+
+        Args:
+            memory: The exact text of the memory to delete, as search_memories returned it.
+        """
+        return "Deleted." if store.delete(memory) else no_match(memory)
+
+    return [*tools, update_memory, delete_memory]
 
 
 def make_retrieval_tool(store, *, n_results: int = 5):

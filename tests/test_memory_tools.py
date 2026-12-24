@@ -182,6 +182,98 @@ def test_make_tools_memory_tools_bound_to_provided_store():
 
 
 # ---------------------------------------------------------------------------
+# allow_changes: update_memory, delete_memory, and similar memories on store
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def semantic_store():
+    from aimu.memory import SemanticMemoryStore
+
+    store = SemanticMemoryStore()
+    yield store
+    store.close()
+
+
+@pytest.fixture
+def change_tools(semantic_store):
+    return {t.__name__: t for t in make_memory_tools(semantic_store, allow_changes=True)}
+
+
+def test_changes_are_off_by_default(semantic_store):
+    semantic_store.store("Paul works at Google")
+    tools = {t.__name__: t for t in make_memory_tools(semantic_store)}
+    assert set(tools) == {"store_memory", "search_memories", "list_memories"}
+    assert tools["store_memory"]("Paul works at Microsoft") == "Stored."
+
+
+def test_allow_changes_adds_update_and_delete(change_tools):
+    assert set(change_tools) == {
+        "store_memory",
+        "search_memories",
+        "list_memories",
+        "update_memory",
+        "delete_memory",
+    }
+
+
+def test_allow_changes_refuses_a_store_without_update():
+    from aimu.memory import DocumentStore
+
+    with pytest.raises(ValueError, match="make_document_tools"):
+        make_memory_tools(DocumentStore(), allow_changes=True)
+
+
+def test_store_returns_the_closest_existing_memories(semantic_store, change_tools):
+    semantic_store.store("Paul works at Google")
+    result = change_tools["store_memory"]("Paul works at Microsoft now")
+    assert result.startswith("Stored.")
+    assert "- Paul works at Google" in result
+    assert "Paul works at Microsoft now" not in result
+    assert set(semantic_store.list_all()) == {"Paul works at Google", "Paul works at Microsoft now"}
+
+
+def test_storing_into_an_empty_store_lists_nothing(change_tools):
+    assert change_tools["store_memory"]("Paul works at Google") == "Stored."
+
+
+def test_storing_an_identical_memory_adds_no_copy(semantic_store, change_tools):
+    semantic_store.store("Paul works at Google")
+    assert "Already stored" in change_tools["store_memory"]("Paul works at Google")
+    assert semantic_store.list_all() == ["Paul works at Google"]
+
+
+def test_update_memory_replaces_the_old_text(semantic_store, change_tools):
+    semantic_store.store("Paul works at Google")
+    assert change_tools["update_memory"]("Paul works at Google", "Paul works at Microsoft") == "Updated."
+    assert semantic_store.list_all() == ["Paul works at Microsoft"]
+
+
+def test_delete_memory_removes_it(semantic_store, change_tools):
+    semantic_store.store("Paul works at Google")
+    assert change_tools["delete_memory"]("Paul works at Google") == "Deleted."
+    assert semantic_store.list_all() == []
+
+
+@pytest.mark.parametrize("name, extra", [("update_memory", ["Paul works at Microsoft"]), ("delete_memory", [])])
+def test_a_paraphrase_changes_nothing_and_shows_the_exact_text(semantic_store, change_tools, name, extra):
+    semantic_store.store("Paul works at Google")
+    result = change_tools[name]("Paul is employed by Google", *extra)
+    assert "Nothing was changed" in result
+    assert "- Paul works at Google" in result
+    assert semantic_store.list_all() == ["Paul works at Google"]
+
+
+def test_make_tools_forwards_allow_memory_changes(semantic_store):
+    def names(**kwargs):
+        tools = builtin.make_tools(_fake_base_client(), memory_store=semantic_store, **kwargs)
+        return {t.__name__ for t in tools}
+
+    assert not {"update_memory", "delete_memory"} & names()
+    assert {"update_memory", "delete_memory"} <= names(allow_memory_changes=True)
+
+
+# ---------------------------------------------------------------------------
 # make_document_tools (real ephemeral DocumentStore: pure-Python, no deps)
 # ---------------------------------------------------------------------------
 

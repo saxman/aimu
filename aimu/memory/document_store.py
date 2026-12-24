@@ -443,11 +443,13 @@ class DocumentStore(MemoryStore):
                 os.remove(temp)
             raise
 
-    def _delete_from_disk(self, path: str) -> None:
+    def _delete_from_disk(self, path: str) -> bool:
         self._require_inside_root(path)
         abs_file = self._abs_path(path)
-        if os.path.exists(abs_file):
-            os.remove(abs_file)
+        if not os.path.exists(abs_file):
+            return False
+        os.remove(abs_file)
+        return True
 
     def _file_metadata(self) -> dict[str, tuple[float, int]]:
         """Every document's ``(mtime, size)``, without reading any of them: what the index refreshes from.
@@ -891,7 +893,7 @@ class DocumentStore(MemoryStore):
         return [m["content"] for m in self.search_full_text(query, n_results)]
 
     @synchronized
-    def delete(self, identifier: str) -> None:
+    def delete(self, identifier: str) -> bool:
         """
         Delete the document at *identifier* (treated as a memory path).
 
@@ -900,19 +902,23 @@ class DocumentStore(MemoryStore):
 
         Args:
             identifier: Memory path of the document to remove.
+
+        Returns:
+            Whether there was a document to remove.
         """
         identifier = self._normalize(identifier)
         if not self._is_candidate(identifier):
-            return
+            return False
         if self._persist_path:
-            self._delete_from_disk(identifier)
+            removed = self._delete_from_disk(identifier)
             self._unreadable_reasons.pop(self._abs_path(identifier), None)
             self._extractions.pop(self._abs_path(identifier), None)
         else:
-            self._docs.pop(identifier, None)
+            removed = self._docs.pop(identifier, None) is not None
             self._written.pop(identifier, None)
         if self._index is not None:
             self._index.remove(identifier)
+        return removed
 
     def list_all(self) -> list[str]:
         """Return all memory paths (sorted)."""

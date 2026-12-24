@@ -13,6 +13,17 @@
 
 ### Tools
 
+- **`make_memory_tools(store, allow_changes=True)` lets an agent update and delete its memories**, so an outdated
+  fact stops coming back from search beside its replacement. It adds `update_memory` and `delete_memory`, which
+  match on exact text and, when nothing matches, change nothing and return the closest memories. `store_memory`
+  then also skips an identical memory and answers with the three closest ones already stored. Off by default,
+  since a deletion is permanent; `make_tools` takes it as `allow_memory_changes=True`. A `DocumentStore` raises
+  `ValueError`, pointing at `make_document_tools`.
+- **`SemanticMemoryStore.update(identifier, content)`** replaces a fact and its embedding, and the
+  `aimu.memory.mcp` server gains a matching `update_memory` tool.
+- **Fix** **The `aimu.memory.mcp` server's `delete_memory` no longer reports "Deleted" when nothing matched.**
+  `MemoryStore.delete` now returns whether anything was removed. A custom store whose `delete` returns nothing
+  keeps working everywhere except `allow_changes=True`, which reads the result.
 - **`list_documents` from `make_collection_tools` takes `changed_since` and `changed_before`**, so a scheduled
   "scan what is new" task can list only the documents that changed since its last run instead of rereading a
   collection. Both take an ISO-8601 time with a UTC offset (one without an offset, or not a timestamp at all, is

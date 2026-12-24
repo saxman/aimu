@@ -51,7 +51,8 @@ store.search("employment", n_results=10)       # top 10 regardless of distance
 ```python
 store.list_all()              # every fact as a list of strings
 len(store)                    # count
-store.delete("Paul has two cats")   # exact-string match; no-op if not present
+store.delete("Paul has two cats")   # exact-string match; returns False if not present
+store.update("Paul works at Google", "Paul works at Microsoft")  # exact-string match; returns False if not present
 ```
 
 ## Use as in-process agent tools
@@ -86,6 +87,31 @@ agent = Agent(base_client, tools=tools)
 
 The store is always explicit (there is no env-var singleton) because `persist_path` and collection name are meaningful choices. For cross-process or multi-agent memory, use the MCP server instead.
 
+### Let the agent update and delete memories
+
+By default an agent can only add memories, so an outdated fact keeps coming back from search beside its replacement. Pass `allow_changes=True` to let it clean up:
+
+```python
+agent = Agent(
+    client,
+    system_message="Search memory before answering. When a fact changes, update or delete the old memory.",
+    tools=make_memory_tools(store, allow_changes=True),
+)
+```
+
+This adds `update_memory(memory, new_content)` and `delete_memory(memory)`. Both need the memory's exact text; when nothing matches, they change nothing and return the closest memories so the model can retry. It also changes `store_memory`, which skips an identical memory and otherwise answers with the three closest memories already stored:
+
+```
+Stored. The closest memories already stored are below; they may be unrelated. If the new memory makes one of them outdated or redundant, remove that one with delete_memory.
+- Paul works at Google
+- Paul lives in Seattle
+- Paul is married to Sarah
+```
+
+The model decides what is outdated, and a deletion is permanent. To confirm each change first, [gate the two tools](gate-tool-calls.md) with `tool_approval`. With `make_tools`, the argument is `allow_memory_changes=True`.
+
+`allow_changes=True` raises `ValueError` for a `DocumentStore`, which identifies documents by path; use [`make_document_tools`](use-document-memory.md#path-based-document-tools) there.
+
 ## Expose as MCP tools
 
 Run the bundled memory MCP server:
@@ -94,7 +120,7 @@ Run the bundled memory MCP server:
 MEMORY_STORE_PATH=./memory_store python -m aimu.memory.mcp
 ```
 
-It registers `search_memories`, `add_memories`, `delete_memory`, and `list_memories` tools. Attach it to any agent:
+It registers `search_memories`, `add_memories`, `update_memory`, `delete_memory`, and `list_memories` tools. Attach it to any agent:
 
 ```python
 from aimu.tools import MCPClient

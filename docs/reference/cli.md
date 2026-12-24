@@ -50,6 +50,7 @@ Wraps `SemanticMemoryStore`. Tools registered:
 
 - `search_memories(search_request)`
 - `add_memories(memories)`
+- `update_memory(memory, new_memory)`
 - `delete_memory(memory)`
 - `list_memories()`
 

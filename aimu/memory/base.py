@@ -56,8 +56,8 @@ class MemoryStore(ABC):
         """
 
     @abstractmethod
-    def delete(self, identifier: str) -> None:
-        """Remove content by identifier (path, exact string, or UUID)."""
+    def delete(self, identifier: str) -> bool:
+        """Remove content by identifier (path, exact string, or UUID). Returns whether anything was removed."""
 
     @abstractmethod
     def list_all(self) -> list[str]:

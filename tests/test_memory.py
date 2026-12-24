@@ -289,6 +289,60 @@ def test_every_memory_store_can_be_closed():
     Minimal().close()
 
 
+@pytest.mark.parametrize("make_store", [SemanticMemoryStore, DocumentStore])
+def test_delete_reports_whether_anything_was_removed(make_store):
+    target = make_store()
+    target.store("Paul works at Google")
+    identifier = target.list_all()[0]
+
+    assert target.delete("no such memory") is False
+    assert target.delete(identifier) is True
+    assert target.list_all() == []
+
+
+def test_delete_reports_a_document_on_disk(tmp_path):
+    target = DocumentStore(persist_path=str(tmp_path))
+    target.write("/a.md", "text")
+    assert target.delete("/missing.md") is False
+    assert target.delete("/a.md") is True
+
+
+def test_update_replaces_the_fact_and_its_embedding(store):
+    store.store("Paul works at Google")
+    store.store("Sarah plays the violin")
+
+    assert store.update("Paul works at Google", "Paul has a pet parrot") is True
+
+    assert set(store.list_all()) == {"Paul has a pet parrot", "Sarah plays the violin"}
+    assert store.search("birds and animals", n_results=1) == ["Paul has a pet parrot"]
+
+
+def test_update_of_an_unknown_fact_changes_nothing(store):
+    store.store("Paul works at Google")
+    assert store.update("Paul works", "Paul works at Microsoft") is False
+    assert store.list_all() == ["Paul works at Google"]
+
+
+def test_update_collapses_duplicate_copies(store):
+    store.store("Paul works at Google")
+    store.store("Paul works at Google")
+    assert store.update("Paul works at Google", "Paul works at Microsoft") is True
+    assert store.list_all() == ["Paul works at Microsoft"]
+
+
+def test_update_to_a_fact_already_stored_leaves_one_copy(store):
+    store.store("Paul works at Google")
+    store.store("Paul works at Microsoft")
+    assert store.update("Paul works at Google", "Paul works at Microsoft") is True
+    assert store.list_all() == ["Paul works at Microsoft"]
+
+
+def test_update_to_the_same_text_keeps_the_fact(store):
+    store.store("Paul works at Google")
+    assert store.update("Paul works at Google", "Paul works at Google") is True
+    assert store.list_all() == ["Paul works at Google"]
+
+
 # ---------------------------------------------------------------------------
 # Memory MCP server tool tests
 # ---------------------------------------------------------------------------
@@ -331,3 +385,19 @@ def test_mcp_list_memories_returns_all(mcp_store):
     result = memory_mcp.list_memories()
     assert len(result) == 2
     assert set(result) == set(facts)
+
+
+def test_mcp_delete_memory_says_when_nothing_matched(mcp_store):
+    memory_mcp.add_memories(["Paul works at Google"])
+    result = memory_mcp.delete_memory("Paul is employed by Google")
+    assert "Deleted" not in result
+    assert "No memory" in result
+    assert len(mcp_store) == 1
+
+
+def test_mcp_update_memory(mcp_store):
+    memory_mcp.add_memories(["Paul works at Google"])
+    assert "Updated" in memory_mcp.update_memory("Paul works at Google", "Paul works at Microsoft")
+    assert mcp_store.list_all() == ["Paul works at Microsoft"]
+    assert "No memory" in memory_mcp.update_memory("Paul works at Google", "Paul works at Apple")
+    assert mcp_store.list_all() == ["Paul works at Microsoft"]
