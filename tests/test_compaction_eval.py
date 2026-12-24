@@ -293,11 +293,16 @@ def test_record_with_compaction_counts_compacted_requests(two_turns, corpus):
     assert rec["get_message_calls"] == 0
 
 
-def test_sent_tokens_adds_cache_fields():
-    usage = {"input_tokens": 4, "cache_creation_input_tokens": 13, "cache_read_input_tokens": 21025}
+def test_sent_tokens_counts_cached_tokens_once():
+    usage = {"input_tokens": 21042, "cache_creation_input_tokens": 13, "cache_read_input_tokens": 21025}
     assert ce.sent_tokens(usage) == 21042
     assert ce.sent_tokens({"input_tokens": 7}) == 7
     assert ce.sent_tokens(None) == 0
+
+
+def test_sent_tokens_refuses_usage_that_left_cached_tokens_out():
+    with pytest.raises(ValueError, match="older AIMU"):
+        ce.sent_tokens({"input_tokens": 4, "cache_creation_input_tokens": 13, "cache_read_input_tokens": 21025})
 
 
 def test_save_json_round_trips(tmp_path):

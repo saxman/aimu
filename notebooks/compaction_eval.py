@@ -310,10 +310,18 @@ def load_json(path: Path):
 
 
 def sent_tokens(usage: dict | None) -> int:
-    """Every input token a request carried. ``input_tokens`` alone leaves out the cached part."""
+    """Every input token a request carried, cached or not: the cache fields break ``input_tokens`` down.
+
+    Usage saved before AIMU counted cached tokens in ``input_tokens`` shows less input than its own cache
+    fields add up to. It raises, since reading it as current would report a fraction of the request.
+    """
     if not usage:
         return 0
-    return sum(usage.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+    sent = usage.get("input_tokens") or 0
+    cached = (usage.get("cache_creation_input_tokens") or 0) + (usage.get("cache_read_input_tokens") or 0)
+    if cached > sent:
+        raise ValueError(f"usage counts {cached} cached tokens in only {sent} of input: saved by an older AIMU?")
+    return sent
 
 
 def truncation_suspects(recording: dict, *, context_length: int, share: float = 0.95) -> list[int]:
