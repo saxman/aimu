@@ -66,11 +66,11 @@ print(client.chat("What did I just tell you?"))
 
 `client.chat()` accumulates history in `client.messages`. The system message is set at construction time and locks once the first chat is sent. Call `client.reset()` if you need to start over.
 
-For UIs and progress visibility, every call takes `stream=True` to yield tokens as they arrive — that gets its own [Streaming tutorial](04-streaming.md).
+For UIs and progress visibility, every call takes `stream=True` to yield tokens as they arrive; that gets its own [Streaming tutorial](04-streaming.md).
 
 ## 4. Swap providers
 
-The whole point of `ModelClient` is provider-agnostic code. Switch by changing the model string:
+`ModelClient` exists so your code stays provider-agnostic. Switch by changing the model string:
 
 ```python
 # Local Ollama
@@ -122,7 +122,7 @@ The agent's loop: send the user's message → if the model called tools, dispatc
 
 ## What's next
 
-You've now used the three load-bearing APIs:
+You've now used the three core APIs:
 
 - `aimu.chat()` for one-shots
 - `aimu.client()` for conversations

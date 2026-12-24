@@ -5,9 +5,9 @@ merge, a thinking-effort resolution, zero-or-more tool calls, maybe a compaction
 inbox message drained at a round boundary, one or more requests to a provider. None of that is
 visible in the return value. `aimu.events` is the
 telemetry channel that makes it visible: a sink is one callable that takes one event, and you
-attach it to a client, an agent, an orchestrator, or a workflow to see what actually happened.
+attach it to a client, an agent, an orchestrator, or a workflow to see what happened.
 
-This is a different channel from `StreamChunk` (`stream=True`), which is content — what the model
+This is a different channel from `StreamChunk` (`stream=True`), which is content: what the model
 produced, for display. Events are what the library did with it. Both can be active on the same run
 and neither replaces the other.
 
@@ -41,7 +41,7 @@ ModelTurnFinished ModelTurnFinished(agent=None, iteration=0, model='qwen3:8b', t
 (`output_tokens`/`total_tokens`/`duration_s` depend on how much the model reasoned before answering
 and will differ on your machine; `input_tokens` for this exact one-message prompt won't.)
 
-That's a bare one-shot `aimu.chat()` call — no agent, no tool loop — and it's already observable.
+That's a bare one-shot `aimu.chat()` call (no agent, no tool loop), and it's already observable.
 `events=` is accepted the same way by `aimu.client(events=...)`, and by `client.events = ...` at
 any point afterward.
 
@@ -80,8 +80,8 @@ RunFinished RunFinished(agent='agent-679be0', iteration=1, result=..., error=Non
 
 (`duration_s` is a wall-clock timing and will differ on any other machine; the final answer text
 is generated and, while it reliably said `'The result of 12 + 30 is **42**.'` in most of ten fresh
-runs here, it varied in the rest — `input_tokens`, the tool `arguments`, and `result='42'` are the
-parts of this block that are actually fixed.)
+runs here, it varied in the rest. `input_tokens`, the tool `arguments`, and `result='42'` are the
+parts of this block that are fixed.)
 
 Every event of an agent's run also carries `run_id`, so two concurrent runs of the same agent
 (two spawns of one specialist) stay apart, and `parent_run_id`, the run that started it. AIMU's
@@ -95,8 +95,8 @@ automatically, but it does not reach tools dispatched on a thread pool, so it wo
 children silently unparented, which is worse than visibly so.
 
 Every event carries `agent` and `iteration` (the same two fields `StreamChunk` carries), so one
-sink attached to a nested workflow — a `Chain` step, a `Router` handler, every worker in a
-`Parallel` — can still tell events apart by who emitted them. `Chain.from_client(...)`,
+sink attached to a nested workflow (a `Chain` step, a `Router` handler, every worker in a
+`Parallel`) can still tell events apart by who emitted them. `Chain.from_client(...)`,
 `Router.from_client(...)`, `Parallel.from_client(...)`, and
 `PlanExecuteEvaluator.from_client(...)` all take `events=` and forward it to every
 step/handler/worker they build, and so do `OrchestratorAgent.assemble(...)` and the three
@@ -106,30 +106,30 @@ so `events=` is the only way to reach it).
 The event types, all dataclasses in `aimu.events`: `RunStarted`, `ModelTurnStarted`,
 `RequestPrepared`, `ModelTurnFinished`, `ToolCalled`, `ToolDenied`, `ContextCompacted` (see
 [manage context](manage-context.md)), `RunFinished`. A sink is a plain
-`Callable[[RunEvent], None]`; write your own to filter, aggregate, or forward events instead of
-just logging them — a sink that raises is caught and logged rather than breaking the run it's
-observing (the same contract `emit()` documents).
+`Callable[[RunEvent], None]`; write your own to filter, aggregate, or forward events. A sink
+that raises is caught and logged, and the run it's observing carries on (the same contract
+`emit()` documents).
 
-Two contracts worth knowing before you write one:
+A sink has two contracts:
 
 - **A sink must be thread-safe.** With `concurrent_tool_calls=True` a turn's tool calls are
   dispatched from a `ThreadPoolExecutor` (sync) or an `asyncio.TaskGroup` (async), so
   `ToolCalled` / `ToolDenied` arrive concurrently and in nondeterministic order. Turn and run
   events are emitted from the calling thread and stay ordered.
 - **`ModelTurnFinished` fires even when the turn failed**, with the exception on its `error`
-  field and `text`/`usage` unset — so a sink pairing `ModelTurnStarted` with it (durations, a
-  usage rollup, an OpenTelemetry span) closes its span on a `ContextOverflowError` or a
-  provider 4xx instead of leaking one. It is **not emitted at all** on a `schema=` run: `chat()`
+  field and `text`/`usage` unset, so a sink pairing `ModelTurnStarted` with it (durations, a
+  usage rollup, an OpenTelemetry span) still closes its span on a `ContextOverflowError` or a
+  provider 4xx. It is **not emitted at all** on a `schema=` run: `chat()`
   / `generate()` return before `ModelTurnStarted` fires when `schema` is set, so there is no
   started turn to pair (or leave dangling) there. `RunFinished.error` is the same started/finished
   idea a level up, and `RunFinished.result` is `None` on a streamed run (the chunks went to you,
   so the runner never assembled a final string) and on a `schema=` run (the result is a typed
-  object, not a string; it is the return value, and is also on `client.last_structured`).
+  object, which is the return value and is also on `client.last_structured`).
 
 ## Why a turn ended, and why a run did
 
-Two fields answer "why did it stop?" at the two levels a run has, and they are deliberately
-separate, because one is the model's answer and the other is the loop's:
+Two fields answer "why did it stop?" at the two levels a run has, and they are
+separate because one is the model's answer and the other is the loop's:
 
 - **`ModelTurnFinished.stop_reason`** is the provider's own word for how one model turn ended
   (`"end_turn"`, `"tool_use"`, `"length"`, `"refusal"`, ...; spellings differ by backend), the
@@ -147,7 +147,7 @@ separate, because one is the model's answer and the other is the loop's:
   the budget it ran under, so a `"wrap_up"` reads as "round `iteration`, after a cap of
   `max_iterations`". A delivered inbox message restarts that count (see
   [use an inbox](use-an-inbox.md)), so a messaged run can pass it legitimately. On a `schema=`
-  run, which makes one call rather than looping, `ended_by` is `"answered"` or `"error"` and
+  run, which makes a single call, `ended_by` is `"answered"` or `"error"` and
   `max_iterations` is `None`; a workflow reports neither.
 
 Read together, the last `ModelTurnFinished` of a run and its `RunFinished` show both halves of
@@ -173,10 +173,10 @@ client.last_request
 #  'top_k': 20}, 'tools': [], 'think': True, 'keep_alive': 60, 'format': None}
 ```
 
-No sink required — `last_request` is set on every request regardless of whether `events=` is
+No sink required: `last_request` is set on every request regardless of whether `events=` is
 attached. The payload is unredacted: it contains whatever you put in the conversation, including
-tool arguments and any images/audio. A sink that ships events off the machine is the right place
-to filter, not this attribute.
+tool arguments and any images/audio. If a sink ships events off the machine, do the filtering in
+that sink.
 
 The event's payload is plain JSON data (see `aimu.models._internal.json_safe`): `NOT_GIVEN` keys are
 dropped, since the SDK omits them from the wire, and anything with no JSON form becomes a visible
@@ -191,7 +191,7 @@ was made, and the payload is the nearest equivalent, inspectable but not replaya
 ## A worked example: an OpenTelemetry-shaped sink
 
 Events are plain data, so mapping them onto spans in an observability system is a matter of a
-dispatch function. This is a worked example, not a dependency — AIMU does not import
+dispatch function. This is a worked example only: AIMU does not import
 `opentelemetry`, and the sink below uses a small stand-in tracer so the example runs without one
 installed. Swap `FakeTracer`/`FakeSpan` for `opentelemetry.trace.get_tracer(__name__)` and its real
 `Span`, and the mapping is unchanged.
@@ -242,16 +242,16 @@ model.turn.finished {'agent': 'agent-089e80', 'usage': {'input_tokens': 25, ...}
 agent.run.finished {'agent': 'agent-089e80', 'result': ...}
 ```
 
-(`output_tokens`/`total_tokens` and the reply text vary by run — how much the model reasons and
-what it says are both sampled, not fixed; `input_tokens` for this fixed prompt is not.)
+(`output_tokens`/`total_tokens` and the reply text vary by run, since how much the model reasons and
+what it says are both sampled; `input_tokens` for this fixed prompt does not vary.)
 
 A real adapter would keep a stack of open spans (so `agent.run.finished` closes the span
-`agent.run` opened, rather than opening a new one), and forward `event.iteration` as a span
+`agent.run` opened), and forward `event.iteration` as a span
 attribute for a multi-round tool loop. It would also read `event.error` on both `*Finished`
 events and mark the span accordingly: both fire on a failure too, which is what makes the
 pairing safe to rely on. Note that `result` above is populated because this is a non-streamed,
-non-`schema=` run; see the two contracts above for when it is `None`. The dispatch shape above is the whole idea; the rest is
-whatever your tracer's API wants.
+non-`schema=` run; see the two contracts above for when it is `None`. Beyond the dispatch shape
+above, the rest is whatever your tracer's API wants.
 
 ## Gated tools: `ToolDenied`
 
@@ -276,7 +276,7 @@ ToolDenied ToolDenied(agent='agent-179be0', iteration=0, name='delete_everything
 
 The tool message the model sees is the same text `gate-tool-calls.md` documents
 (`"Tool 'delete_everything' was not approved."`); the event is the same fact, structured for a
-sink instead of the transcript.
+sink.
 
 `reason` is empty because that policy returned a bare `False`. A policy returning
 `Denied("only api.example.com is allowed")` puts its text on the event as well as in the tool
@@ -286,27 +286,27 @@ message, so a denial log says *why* without reproducing the policy. See
 ## A shared client under concurrent workers
 
 `events=` is delivered by installing the resolved sink as the active sink for the run's
-execution context *and* client — a scoped `contextvars.ContextVar` override, not a mutation
-of `model_client.events` (unlike `tools=`, which genuinely does swap `model_client.tools`,
+execution context *and* client: a scoped `contextvars.ContextVar` override, not a mutation
+of `model_client.events` (unlike `tools=`, which does swap `model_client.tools`,
 since request-spec building has to read a plain attribute). `Parallel.from_client(...)` builds
-every worker `Agent` over **one shared `model_client`**, and `Parallel.run()` really does
-execute those workers concurrently — but each worker's own OS thread (or, on the async
+every worker `Agent` over **one shared `model_client`**, and `Parallel.run()` does
+execute those workers concurrently, but each worker's own OS thread (or, on the async
 surface, `asyncio.Task`) gets its own independent copy of the ContextVar, so one worker's
 override cannot clobber another's, and the override only ever answers for the specific client
-(and whatever it delegates to or from — see `_client_family`) it was installed for. Concurrent
+(and whatever it delegates to or from; see `_client_family`) it was installed for. Concurrent
 workers on a shared client deliver every event, correctly attributed and in causal order; see
 `tests/test_workflow_parallel.py::test_parallel_from_client_shared_events_sink_survives_concurrent_workers`
 (async mirror in `tests/test_aio_workflow_parallel.py`), which replaced an earlier test that
 pinned this as a known gap.
 
 **A client that is not part of the run's family never receives its sink**, on either surface
-and regardless of `concurrent_tool_calls` — for instance a fresh client a tool builds for
+and regardless of `concurrent_tool_calls`: for instance, a fresh client a tool builds for
 itself (the `make_subagent_tool` shape). Its own turns stay off the run's sink, and an
 explicit `events=` given to that client is delivered correctly (`_effective_sink` falls back
-to that client's own `self.events` once family membership fails, rather than an ambient
-override winning regardless of which client is asking — an earlier version of this mechanism
-had exactly that bug, folding a sub-agent's turns into its parent's sink under the parent's
-name while the sub-agent's own `RunStarted`/`RunFinished` never appeared).
+to that client's own `self.events` once family membership fails; an earlier version of this
+mechanism let an ambient override win regardless of which client was asking, folding a
+sub-agent's turns into its parent's sink under the parent's name while the sub-agent's own
+`RunStarted`/`RunFinished` never appeared).
 
 **`make_subagent_tool` and `make_async_subagent_tool` take that explicit `events=` directly,**
 so a delegated run's usage doesn't have to stay invisible:
@@ -330,7 +330,7 @@ whole turn's cost would otherwise silently under-count every delegation.
 the run's override was installed for (e.g. a tool that reuses `ctx.deps` holding that client).
 Sync dispatches a concurrent tool via a plain `ThreadPoolExecutor.submit()` (no context copy),
 so that thread's empty context makes the override invisible there even though the client
-matches — it falls back to that client's own `self.events`. Async dispatches via
+matches; it falls back to that client's own `self.events`. Async dispatches via
 `asyncio.TaskGroup.create_task`, which *always* copies the current context, so a reentrant
 call to the same client from inside a concurrently dispatched async tool **does** see the
 override there, attributed to the calling agent (the attribution wrapper stamps any event
@@ -338,13 +338,12 @@ that arrives without its own `agent`). Sequential tool dispatch (the default,
 `concurrent_tool_calls=False`) sees it on both surfaces, since no thread/task boundary is
 crossed at all.
 
-`self.events` set directly on a client (rather than through an `Agent`'s scoped `events=`)
-remains genuinely shared by design — there is no execution-context boundary to isolate a plain
-attribute assignment by.
+Unlike an `Agent`'s scoped `events=`, `self.events` set directly on a client remains shared by
+design: there is no execution-context boundary to isolate a plain attribute assignment by.
 
 **Abandoning a streamed run: close it.** `run(stream=True, events=sink)` holds the scope open
 across the generator's yields, so the scope is torn down when the generator finishes *or is
-closed*. A consumer that stops early — a UI's stop button — should close it:
+closed*. A consumer that stops early (a UI's stop button) should close it:
 
 ```python
 stream = await agent.run("...", stream=True, events=sink)
@@ -357,18 +356,18 @@ await stream.aclose()          # or: async with aclosing(stream) as stream: ...
 `aclose()` (sync: `stream.close()`, or just letting the generator go out of scope, which
 CPython finalizes immediately on the same thread) tears the scope down synchronously, right
 there. Merely *dropping* an async generator without closing it hands finalization to the event
-loop's asyncgen finalizer, which runs a few loop iterations later in a separate task — until it
+loop's asyncgen finalizer, which runs a few loop iterations later in a separate task. Until it
 does, the abandoned run's sink is still the active one, so a call issued in that window is
 reported to it. The window is bounded and self-healing (it is not the permanent leak a
 `Token`-based teardown produced), but `aclose()` removes it entirely.
 
 ## See also
 
-- [Manage context](manage-context.md) — `ContextCompacted` is the event this page didn't cover;
+- [Manage context](manage-context.md): `ContextCompacted` is the event this page didn't cover;
   it fires when what an agent's `compaction=` leaves out of its requests changes.
-- [Give a running agent an inbox](use-an-inbox.md) — the run behavior this page mentions but
+- [Give a running agent an inbox](use-an-inbox.md): the run behavior this page mentions but
   doesn't cover: `Agent.run(inbox=...)` drains a source of user messages at each round boundary,
-  so a host can message a run already in progress instead of queuing behind it.
-- [Compare models](compare-models.md) — `last_usage` and `extract_tool_calls` for after-the-fact
-  comparison across models, rather than a live sink.
-- [Gate tool calls](gate-tool-calls.md) — the `tool_approval` hook that produces `ToolDenied`.
+  so a host can message a run already in progress.
+- [Compare models](compare-models.md): `last_usage` and `extract_tool_calls` for after-the-fact
+  comparison across models.
+- [Gate tool calls](gate-tool-calls.md): the `tool_approval` hook that produces `ToolDenied`.

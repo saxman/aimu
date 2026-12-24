@@ -50,13 +50,13 @@ The `aimu.tools.builtin` module ships ready-made `@tool` functions grouped by do
 | `builtin.ALL_TOOLS` | All of the above **except** `execute_python` and `run_command` (isolation, not containment; opt in via `builtin.compute`) |
 
 `execute_python` runs code in a fresh subprocess (its own hard timeout, crash isolation,
-and no access to this process's environment variables -- but it does not confine the
+and no access to this process's environment variables, but it does not confine the
 filesystem or the network; see its docstring). `execute_python_in_process` is the
 explicit opt-in for trusted code where subprocess startup cost matters; it is not
 included in `builtin.compute` or `builtin.ALL_TOOLS`.
 
 `run_command` runs a command line through `/bin/sh -c` (`COMSPEC /c` on Windows), sharing
-`execute_python`'s subprocess supervisor rather than a separate implementation:
+`execute_python`'s subprocess supervisor:
 
 ```python
 run_command(command, cwd="", timeout=30)
@@ -69,11 +69,11 @@ with the answer on stdout and `git diff --exit-code` exits 1 to mean "yes, there
 suites, and imposing one on a shell child needs `preexec_fn`, which is neither portable nor safe
 alongside threads.
 
-**Not a security boundary.** This is isolation, not containment, one step sharper than
+**Not a security boundary.** It isolates the child without containing it, one step sharper than
 `execute_python`: the command reaches credentials sitting in files (a `.env`, `~/.aws/credentials`)
 as the calling user, and process signalling is unconfined, so `kill -9` against the host process is
 one command away. Gate it with `tool_approval` for untrusted callers and reach for a container when
-you need real containment.
+you need containment.
 
 Unlike `execute_python`, `run_command` is not added by `make_tools(allow_code_execution=True)`:
 that flag names *code* execution, and widening it would hand a shell to every caller already
@@ -114,9 +114,9 @@ variable reaches the child beyond its default allowlist.
 
 ## Scoping what an agent gets
 
-`builtin.fs` carries writes as well as reads, so handing over a group is a decision, not a
-default. `select` narrows one, and `builtin.unscoped` names the tools that can reach any target
-the running account can — the group to deny when an agent should stay inside its own work.
+`builtin.fs` carries writes as well as reads, so handing over a group should be a
+conscious choice. `select` narrows one, and `builtin.unscoped` names the tools that can reach any target
+the running account can: the group to deny when an agent should stay inside its own work.
 There is no `SAFE_TOOLS` complement, deliberately: safety is a property of a deployment rather
 than of a tool, and a list named for it would promise what it cannot deliver.
 
@@ -125,7 +125,7 @@ than of a tool, and a list named for it would promise what it cannot deliver.
 ## Tool factories
 
 Bind a tool to a specific resource (a memory store, a knowledge base) or policy (a command's
-environment allowlist) instead of a process-wide singleton.
+environment allowlist).
 
 ::: aimu.tools.builtin.make_collection_tools
 

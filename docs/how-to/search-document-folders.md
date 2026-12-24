@@ -41,7 +41,7 @@ store = DocumentStore(
 ```
 
 Suffixes match case-insensitively, with or without the leading dot. Any other file is not a candidate at all: it
-is not listed, not reported unreadable, not counted, and `write` refuses its path.
+is left out of listings, unreadable reports, and counts, and `write` refuses its path.
 
 Any query is accepted. Only its words reach the index, so punctuation or search syntax in a user's question never
 raises, and common English words are ignored.
@@ -68,7 +68,7 @@ store = DocumentStore(
 
 Vectors need the `[memory]` extra (`pip install "aimu[memory]"`, Python 3.14 only until `onnxruntime` ships
 Python 3.15 wheels) and, for an `hf:` model, the `[hf]` extra. They
-are imported on the first search, not at import, so a missing extra raises `ImportError` naming it there. Changing
+are imported lazily on the first search, so a missing extra raises `ImportError` naming it there. Changing
 the embedding model re-embeds the folder on its own.
 
 ## The first build runs in the background
@@ -115,7 +115,7 @@ A file that changed since it was last indexed is never returned with its old tex
 ## PDFs
 
 PDFs are read as Markdown with one `## Page N` heading per page, so passages from a paper cite `"page 3"`. They
-are read-only, and a scanned or password-protected PDF is reported as unreadable rather than indexed. See
+are read-only, and a scanned or password-protected PDF is reported as unreadable. See
 [Use document memory](use-document-memory.md).
 
 ## Search several folders
@@ -151,8 +151,8 @@ only for the collections named in `writable`, so an agent given read-only folder
 `descriptions` puts what each collection holds beside its name in `list_documents`' overview, which is where the
 model chooses a collection. A listing narrowed with `collection=` opens with that collection's own overview line,
 so the model sees its access either way. Its
-search ends with a note when an index is still building or has a problem (a file that failed to index is a
-problem, not progress, so it never reads as indexing still to finish), so an incomplete search does not read as
+search ends with a note when an index is still building or has a problem (a file that failed to index counts as a
+problem, so it never reads as indexing still to finish), so an incomplete search does not read as
 one that found nothing; a collection whose search fails is skipped and named in a note while the others' results
 come back (`search_collections(..., on_error=...)` does the same for your own code). `list_documents` lists from the
 folder's metadata (`DocumentStore.listing`), opening no file, and shows at most 200 paths per collection, then the
@@ -161,7 +161,7 @@ document; once a search has read it, an unreadable one is listed with its reason
 a file that exists but cannot be read. An agent carries either this set or `make_document_tools`', not both.
 
 If your folders can change while the agent runs (a user adding one mid-conversation), pass `stores`, and
-`descriptions` with it, as a function returning the current mapping instead of the mapping itself:
+`descriptions` with it, as a function that returns the current mapping:
 
 ```python
 agent.tools += make_collection_tools(lambda: dict(stores), descriptions=lambda: dict(described))
@@ -198,8 +198,8 @@ have seen before. `changed_before` bounds the other end; a window holding more t
 
 Where the "since" comes from matters more than the filter. If the agent has to remember when it last scanned,
 one forgotten note means rescanning everything or missing files, so have the host record each run's start time
-and put the previous one in the task's prompt. Use the start rather than the end, so a file edited during a scan
-is picked up by the next.
+and put the previous one in the task's prompt. With the start time, a file edited during a scan is picked up by
+the next.
 
 Your own code gets the same answer from `DocumentStore.inventory()`, a `DocumentInfo(path, changed, modified,
 size, unreadable)` per file, read from metadata alone. Compare `changed`, not `modified`, for the reason above.

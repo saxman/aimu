@@ -40,14 +40,14 @@ ceiling). A level string turns reasoning on **and** requests that specific effor
 
 One rule governs resolution: **validate the argument, never the model**.
 
-- An **invalid value** raises `ValueError` immediately, before any request is built. `thinking="xhigh"` raises rather than being silently accepted, because it is a plausible typo (Qwen's own effort ceiling is spelled exactly that way), and paying for full-effort reasoning while believing you had asked for something more modest is the wrong failure mode to allow silently.
+- An **invalid value** raises `ValueError` immediately, before any request is built. `thinking="xhigh"` raises because it is a plausible typo (Qwen's own effort ceiling is spelled exactly that way), and silently paying for full-effort reasoning while believing you had asked for something more modest is the wrong failure mode.
 - An **unsupported request against a specific model** logs a warning (deduplicated per client instance, so an agent loop does not repeat it every round) and the call proceeds anyway. This is what the `gemma4:12b` call above does: that model has no effort-level control, so `thinking="high"` still turns reasoning **on**, with a warning that the level itself was ignored.
 
 The asymmetry is deliberate: this rule is what lets one call site serve a mixed fleet of models
 without a model-specific branch. `thinking=False` on a model that has no reasoning to disable is
-the one case that is silent rather than warned, because the statement is already true.
+the one case that stays silent: the statement is already true.
 
-`thinking=False` is a no-op (warned, not applied) against **every** Gemini model: Google's API
+`thinking=False` is a no-op that logs a warning against **every** Gemini model: Google's API
 will not let Gemini 3 or Gemini 4 models disable reasoning at all, so each declares
 `thinking_optional=False`. The call proceeds at the model's default reasoning effort. If you need to confirm what
 actually happened, check `client.last_usage` after the call; the reasoning tokens are billed even
@@ -89,16 +89,16 @@ client.chat(
 )
 ```
 
-This stays a separate, Anthropic-specific parameter rather than folding into `thinking=`, since
-no other provider has an equivalent numeric knob to translate it to. On every other Anthropic
-model it is dropped with a warning naming `thinking=` as the replacement -- those models have no
+This stays a separate, Anthropic-specific parameter outside `thinking=`, since no other
+provider has an equivalent numeric knob to translate it to. On every other Anthropic
+model it is dropped with a warning naming `thinking=` as the replacement, since those models have no
 budget parameter at all.
 
 ## Anthropic: effort on the adaptive models
 
 Every Anthropic model except Haiku 4.5 uses the `ADAPTIVE` request shape and has no budget
 parameter at all, so `thinking_budget_tokens` is dropped there. A `thinking=` level travels as
-`output_config.effort` instead:
+`output_config.effort`:
 
 | `thinking=` | effort sent |
 | --- | --- |
@@ -120,7 +120,7 @@ client.chat("...", generate_kwargs={"output_config": {"effort": "max"}})
 ```
 
 A value you pass this way outranks one derived from `thinking=`, and is merged into any
-`output_config` already present rather than replacing it. One combination is refused by the API:
+`output_config` already present. One combination is refused by the API:
 Opus 5 and Haiku 5.5 reject disabled thinking above `high` effort, so `thinking=False` alongside an
 explicit `xhigh`/`max` lowers the effort to `high` and warns, rather than quietly re-enabling the
 reasoning you turned off.
@@ -128,18 +128,18 @@ reasoning you turned off.
 Turning thinking off is where the two styles differ on the wire. On the `ENABLED`-style models
 (Haiku 4.5 alone, now) an absent `thinking` parameter *is* off, so `thinking=False` sends
 nothing. The adaptive models reason by default when the parameter is absent, so AIMU sends an
-explicit `{"type": "disabled"}` there instead. Two exceptions:
+explicit `{"type": "disabled"}` there instead, with these exceptions:
 
 - `CLAUDE_SONNET_5_5` rejects `disabled`. Its lowest setting is `{"type": "between_tools"}`,
   which skips up-front thinking but can still think between tool calls. `thinking=False` sends
-  that and warns once that reasoning is reduced, not off. It shares the `high` effort ceiling above.
+  that and warns once that reasoning is only reduced. It shares the `high` effort ceiling above.
 - `CLAUDE_FABLE_5_2`, `CLAUDE_FABLE_5_1`, `CLAUDE_FABLE_5`, and `CLAUDE_OPUS_5_5` cannot be
   turned off at all (they declare `thinking_optional=False`). `thinking=False` warns and the call
   proceeds with reasoning on, as it does for any model that cannot honour the request. Lower the
   effort with `thinking="low"` instead.
 
 The adaptive models also reject `temperature`, `top_p`, and `top_k` outright, thinking or not, so
-those keys are dropped from every request to them -- including the `temperature` the Anthropic
+those keys are dropped from every request to them, including the `temperature` the Anthropic
 client's own defaults supply.
 
 ## On an agent
@@ -156,15 +156,14 @@ agent.run("Audit this quarter's numbers.")            # high, from the field
 agent.run("What is the file called again?", thinking=False)   # off, for this run only
 ```
 
-`None` means "use the field", so `thinking=False` on a run is a real override rather than an
-absent one. The effective value is applied to **every** model turn the run makes, not just the
-first: each tool round, the continuation nudge, and the forced tools-disabled wrap-up all carry
-it, so effort is uniform across a run instead of decaying after the opening turn. It reaches
-the `schema=` structured-output turn too.
+`None` means "use the field", so `thinking=False` on a run is a real override. The effective
+value is applied to **every** model turn the run makes: each tool round, the continuation nudge,
+and the forced tools-disabled wrap-up all carry it, so effort stays uniform across the whole
+run. It reaches the `schema=` structured-output turn too.
 
-Because the agent forwards the *argument* rather than a pre-resolved request, validation and the
-warn-once behavior stay where the model is known: the model client's own `chat()`. An agent whose
-model has no effort control warns once for the whole run, not once per round.
+Because the agent forwards the *argument* unresolved, validation and the warn-once behavior stay
+where the model is known: the model client's own `chat()`. An agent whose model has no effort
+control warns once for the whole run.
 
 The workflow classes (`Chain`, `Router`, `Parallel`, ...) take no `thinking=` argument, for the
 same reason they take no `tools=`: they compose sub-runners and have no single model turn to
@@ -175,7 +174,7 @@ apply it to. Configure it on the `Agent`s they wrap, or on the client itself.
 `make_subagent_tool()` / `make_async_subagent_tool()` in typed mode read a `"thinking"` key from
 each `agent_types` spec, alongside `"system_message"`, `"tools"`, and `"model"`, and set it as the
 spawned agent's field. This is the only route to a sub-agent's effort, since the spawn happens
-inside the tool rather than at a call site you control:
+inside the tool, where you have no call site to pass it at:
 
 ```python
 spawn = make_subagent_tool(
@@ -188,18 +187,16 @@ spawn = make_subagent_tool(
 )
 ```
 
-The key is read with `.get()`, so `False` is carried rather than swallowed. Note the asymmetry
-with `"model"`: an omitted `"model"` falls back to the model the factory was built with, while an
-omitted `"thinking"` leaves the spawned agent at `None` — the factory has no thinking tier to fall
-back to. A caller wanting one default across every spec should write the resolved value into each
-spec rather than expecting inheritance.
+The key is read with `.get()`, so an explicit `False` survives. Note the asymmetry with
+`"model"`: an omitted `"model"` falls back to the model the factory was built with, while an
+omitted `"thinking"` leaves the spawned agent at `None`: the factory has no thinking tier to fall
+back to. A caller wanting one default across every spec should write it into each one.
 
 A spec may also carry `"generate_kwargs"`, a dict assigned to the spawned client's
 `default_generate_kwargs`, so a roster can pair one specialist with a cold temperature and another
 with a long context window. The same asymmetry with `"model"` applies here too: an omitted
-`"generate_kwargs"` leaves the spawned client's defaults empty rather than inheriting anything,
-since this tier sits *above* the model card in the precedence chain and a filled-in default would
-shadow a card's own tuned profile.
+`"generate_kwargs"` leaves the spawned client's defaults empty, since this tier sits *above* the
+model card in the precedence chain and a filled-in default would shadow a card's own tuned profile.
 
 A spec's keys are a closed set (`system_message`, `tools`, `model`, `thinking`, `generate_kwargs`,
 `max_iterations`; the set is `aimu.tools.builtin.SUBAGENT_SPEC_KEYS`), and an
@@ -212,9 +209,9 @@ make_subagent_tool(model, agent_types={"r": {"system_message": "R.", "thinkng": 
 #             thinking, tools.
 ```
 
-This matters most for exactly the value this page is about. A misspelled effort key would otherwise
+This matters most for the value this page is about. A misspelled effort key would otherwise
 leave the spawned agent reasoning at its default, silently, while the caller believed it had asked
-for something else — the same failure mode `thinking="xhigh"` raises for rather than accepting.
+for something else: the same failure mode that makes `thinking="xhigh"` raise.
 
 One precedence note for `agent.as_model_client()`: a `thinking=` passed to that view's `chat()`
 is overridden by the agent's own `thinking` field, because the field is applied on the inner

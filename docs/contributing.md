@@ -87,7 +87,8 @@ cell-by-cell. For interactive execution, pick one:
   `python notebooks/convert.py to-qmd <stem>` to sync it back (the helper defends against the
   string-source newline mangling noted below).
 - **VS Code + Quarto extension.** Runs `.qmd` cells in the Jupyter *Interactive Window* (a side
-  panel, not inline). A `.vscode/settings.json` pins the `.venv` interpreter; rebind
+  panel, not inline). `.vscode/settings.json` pins the `.venv` interpreter and
+  `.vscode/extensions.json` recommends the extensions this needs; rebind
   "Quarto: Run Cell" (`Ctrl+Shift+Enter`) to `Shift+Enter` (`when: editorLangId == 'quarto'`)
   for Jupyter muscle memory.
 - **JupyterLab via jupytext** (in the `[notebooks]` extra). Run `jupyter lab` and open a `.qmd`
@@ -108,10 +109,10 @@ Conventions:
 
 ## Coding conventions
 
-- **Plain Python over framework primitives.** No `Runnable` protocol, no `BaseTool`, no LCEL `|`, no Pydantic for tool args. See [design principles](explanation/design-principles.md) for the full list of what's deliberately out of scope.
+- **Plain Python over framework primitives.** No `Runnable` protocol, no `BaseTool`, no LCEL `|`, no Pydantic for tool args. See [design principles](explanation/design-principles.md) for the full list of what's out of scope.
 - **OpenAI message dicts as the only data model.** No `Message` class. Provider-specific formats are adapted at request time, never persisted.
 - **Loud failures.** Bad input raises with an actionable message. Silent skips and `try/except: pass` are reviewed carefully.
-- **Legibility beats convenience.** AIMU exists so people can find out what models and systems can actually do, so the question a review asks is: *does this make a model's real behaviour more legible, or does it hide it?* A change that is more convenient but obscures what the model did (a silent fallback, a swallowed capability mismatch, a wrapper that hides the request) is working against the point, however clean it looks.
+- **Transparency beats convenience.** AIMU exists to help people explore what models and systems can do, so the question a review asks is: *does this make a model's real behaviour more visible, or does it hide it?* A change that is more convenient but obscures what the model did (a silent fallback, a swallowed capability mismatch, a wrapper that hides the request) works against that purpose.
 
 ## Adding a new provider
 
@@ -121,7 +122,7 @@ See [how-to: add or update a provider](how-to/add-new-provider.md) for the full 
 
 ## Adding a new model to an existing provider
 
-For the three **cloud** catalogs (`AnthropicModel`, `OpenAIModel`, `GeminiModel`), add a member with a `ModelSpec(id, tools=..., thinking=..., vision=...)` value directly. For every other (**local-runtime**) catalog, add the model's intrinsic facts to the shared `MODEL_FACTS` table in `aimu/models/_catalog.py` once (skip this if another local-runtime catalog already carries the name), then add `MODEL_NAME = Wire(id)` to the provider's `Model` enum -- capability flags resolve from `MODEL_FACTS` automatically, and an override of an intrinsic flag needs a `why=`. The `TOOL_MODELS` / `THINKING_MODELS` / `VISION_MODELS` lists derive automatically either way. See [how-to: add a new model](how-to/add-new-model.md).
+For the three **cloud** catalogs (`AnthropicModel`, `OpenAIModel`, `GeminiModel`), add a member with a `ModelSpec(id, tools=..., thinking=..., vision=...)` value directly. For every other (**local-runtime**) catalog, add the model's intrinsic facts to the shared `MODEL_FACTS` table in `aimu/models/_catalog.py` once (skip this if another local-runtime catalog already carries the name), then add `MODEL_NAME = Wire(id)` to the provider's `Model` enum; capability flags resolve from `MODEL_FACTS` automatically, and an override of an intrinsic flag needs a `why=`. The `TOOL_MODELS` / `THINKING_MODELS` / `VISION_MODELS` lists derive automatically either way. See [how-to: add a new model](how-to/add-new-model.md).
 
 ## Pull requests
 

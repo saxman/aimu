@@ -1,6 +1,6 @@
 # Gate tool calls (approval hook)
 
-An agent with tools can do real things: run skill scripts, `execute_python`, write files, call a
+An agent with tools can change things: run skill scripts, `execute_python`, write files, call a
 remote MCP service. The **tool-approval hook** lets you decide, per call, whether a tool may run.
 It's optional and off by default (everything is approved), so existing code is unchanged until you
 set a policy.
@@ -28,8 +28,8 @@ def confirm_risky(name: str, arguments: dict) -> bool:
 
 A bare `False` tells the model only that *something* was disallowed. It does not say what, so its
 most likely next move is the identical call, and it burns iterations discovering nothing. Return
-`Denied(reason)` instead and the reason reaches the model in the tool message, which is what lets it
-correct the argument rather than repeat it:
+`Denied(reason)` instead and the reason reaches the model in the tool message, which lets it
+correct the argument:
 
 ```python
 from urllib.parse import urlparse
@@ -50,11 +50,11 @@ def allowlist_hosts(name: str, arguments: dict) -> bool | aimu.Denied:
 The model then sees `Tool 'submit_json' was not approved: 'evil.example' is not allowed; permitted
 hosts are ['api.example.com', 'docs.example.com']`.
 
-This is the shape to reach for when you want an **argument-scoped** rule rather than a per-tool one.
+This is the shape to reach for when a rule depends on the **arguments**, beyond the tool name.
 Because the gate runs at dispatch, it covers every tool uniformly: built-ins, `@tool` functions, and
 MCP tools alike, including tools that expose no factory to configure.
 
-Three properties worth knowing:
+When you return a `Denied`:
 
 - `Denied` is **falsy**, so it substitutes for `False` anywhere you compose verdicts
   (`return cheap_check() and expensive_check()` behaves).
@@ -65,8 +65,8 @@ Three properties worth knowing:
 
 A reason is *not* a security boundary: it constrains the arguments the model chose, so what a tool
 does *after* dispatch is the tool's own business. Gate on what you can check here, and keep the
-tool's own limits in the tool — AIMU's own submit tools do exactly that, refusing to follow a
-[cross-host redirect](browse-and-submit-forms.md#redirects-stop-at-the-host-boundary) precisely
+tool's own limits in the tool. AIMU's own submit tools do that, refusing to follow a
+[cross-host redirect](browse-and-submit-forms.md#redirects-stop-at-the-host-boundary)
 because no dispatch-time policy could see one.
 
 ### Checking a path
@@ -96,11 +96,11 @@ def confine_writes(name: str, arguments: dict) -> bool | aimu.Denied:
 
 `resolve()` follows symlinks and collapses `..`. A relative path resolves against the process's
 working directory, which is also what the tool uses. Write the rule as an allowlist like this
-one: a path that slips past normalization then fails the check instead of passing it.
+one: a path that slips past normalization then fails the check.
 
 ## Use it
 
-Approval is part of the agent's tool-loop, so it lives on the `Agent` — a constructor field and a
+Approval is part of the agent's tool-loop, so it lives on the `Agent`: a constructor field and a
 per-run override, mirroring `deps=`. (Tools are only ever executed by an agent, so there is no
 bare-client approval path.)
 
@@ -133,7 +133,7 @@ agent = aio.Agent(aio.client("ollama:qwen3:8b"), tools=[my_tool], tool_approval=
 ```
 
 A sync agent requires a sync policy; handing it a coroutine raises a clear error pointing at the
-`aimu.aio` surface. An async policy may return `Denied(reason)` too — the awaited result is the
+`aimu.aio` surface. An async policy may return `Denied(reason)` too; the awaited result is the
 verdict, so it works the same as on the sync surface.
 
 ## Worked example

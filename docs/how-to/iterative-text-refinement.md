@@ -41,7 +41,7 @@ The epic family strips all of it away. The artifact is a string, the "generator"
 
 ## Three ways to run the same loop
 
-The same task is implemented three times on purpose, a concrete take on [agents vs workflows](../explanation/agents-vs-workflows.md):
+The same task is implemented three times as a concrete take on [agents vs workflows](../explanation/agents-vs-workflows.md):
 
 - **Code-directed** (`epic_loop.py`): you write the `for` loop. Flow is explicit and deterministic, and easiest to read, debug, and bound. Reach for this when the control flow is fixed and you want full visibility.
 - **Agent-directed** (`epic_agent.py`): you hand an [`Agent`](../reference/api/agents.md) two tools (`write_epic_sentence`, `judge_epicness`) and let its tool-calling loop decide when to call what. Reach for this when you want the model to own the control flow.
@@ -63,4 +63,4 @@ All three share every prompt and helper in `_epic_common.py`, so the difference 
 
 The same cooling schedule also drives the **proposer's** sampling temperature: the judge generates refinement directions at a high LLM temperature while hot (diverse) and a low one once cooled (conservative), via `_proposer_temperature`. Only proposals are annealed; the **judge that assigns the score stays cold**, since the score is the optimisation objective and must stay stable.
 
-The same honest caveats as the hotdog version apply: the coarse integer judge makes `Δ` almost always `0` or `±1` (blunting fine temperature control), and runs are short, so the practical win over the climber is local-optimum escape, not asymptotic convergence.
+The same caveats as the hotdog version apply: the coarse integer judge makes `Δ` almost always `0` or `±1` (blunting fine temperature control), and runs are short, so the practical win over the climber is local-optimum escape.

@@ -34,13 +34,13 @@ store.list_paths()
 # ['/handbook.md']
 ```
 
-Two rules govern what counts as a document:
+These rules decide what counts as a document:
 
 - **UTF-8 text and PDFs.** A PDF is converted to Markdown when read (one `## Page N` heading per page), so
   it can be read and searched like any document, but it is read-only: `write` and `edit` on a `.pdf` path
   raise `ValueError`. Any other non-text file, and a PDF with no text layer (scanned) or a password, is
-  skipped and logged at `WARNING` naming the file, so a document that will never appear says so instead of
-  vanishing. `store.unreadable()` returns `{path: reason}` for each, and `list_documents` shows the agent the
+  skipped and logged at `WARNING` naming the file, so you can see why a document never appears.
+  `store.unreadable()` returns `{path: reason}` for each, and `list_documents` shows the agent the
   same. For a non-text file, convert it to text (or Markdown) first; a scanned PDF needs OCR.
 - **Dot-files and dot-directories are ignored**, silently: `.DS_Store`, `.git/`, `.gitkeep` are
   not documents anyone placed there.
@@ -65,7 +65,7 @@ store.edit("/preferences.md", old_str="concise", new_str="detailed")
 `old_str` must match exactly once. Two matches raise and write nothing, rather than
 changing whichever came first: a partial edit is discovered later, by whoever reads the
 document, which is the worst time to discover it. Include surrounding text to make the
-match unique. If you really do mean the first of several, say so where it can be seen:
+match unique. If you do mean the first of several, say so where it can be seen:
 
 ```python
 store.write(path, store.read(path).replace(old_str, new_str, 1))
@@ -127,7 +127,7 @@ agent.tools += make_document_tools(store)
 
 Because these tool names are distinct from `make_memory_tools`' (`store_memory` etc.), one agent can carry both: a `SemanticMemoryStore` for facts and a `DocumentStore` for documents. These are the in-process counterpart to the `aimu.memory.document_mcp` server below.
 
-**Reach for `edit_document` rather than `save_document` to change part of a document.**
+**To change part of a document, use `edit_document`.**
 `read_document` returns a *window* of a long document and `save_document` replaces the whole
 thing, so the read-modify-save round-trip would delete everything outside the window. It is
 refused: `save_document` will not replace a document whose current text it has not shown the
@@ -138,7 +138,7 @@ A full read grants permission to replace; a truncated read takes it back; creati
 document needs no read at all; and a document changed out-of-band after the read no longer
 matches, so the permission lapses. The tracking is per `make_document_tools(...)` call and
 in-process, so two agents over one store each answer for what they have read. A programmatic
-caller is unaffected -- `store.write()` has no such guard, because the caller holds the
+caller is unaffected: `store.write()` has no such guard, because the caller holds the
 document and the tools exist to keep a *model* from discarding text it has never seen.
 
 `save_document` also refuses to replace a file that is in the folder but cannot be read (not UTF-8,
@@ -152,7 +152,7 @@ a path with nothing there, which `store.read` cannot, since it raises `KeyError`
 DOCUMENT_STORE_PATH=./doc_store python -m aimu.memory.document_mcp
 ```
 
-Registers `memory_list`, `memory_search`, `memory_read`, `memory_write`, `memory_edit`, `memory_delete` — AIMU's own names and parameters. They are **not** wire-compatible with Anthropic's memory tool (whose commands are `view` / `create` / `str_replace` / `insert` / `delete` / `rename`) or with its Managed Agents memory stores (id-addressed, and reached inside a session as a mounted filesystem). Unlike the in-process tools above, these raise rather than returning a message on a miss.
+Registers `memory_list`, `memory_search`, `memory_read`, `memory_write`, `memory_edit`, `memory_delete`. These are AIMU's own names and parameters. They are **not** wire-compatible with Anthropic's memory tool (whose commands are `view` / `create` / `str_replace` / `insert` / `delete` / `rename`) or with its Managed Agents memory stores (id-addressed, and reached inside a session as a mounted filesystem). Unlike the in-process tools above, these raise rather than returning a message on a miss.
 
 ## When to pick this vs semantic memory
 

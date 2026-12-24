@@ -15,9 +15,9 @@ once and every provider, modality, agent, and workflow behaves the same way:
 
 There is no `Message` class, no `Runnable` protocol, no graph DSL. Conversation state is a plain
 `list[dict]` in OpenAI format. Everything below is a consequence of keeping these interfaces small
-and composable — see [Design principles](design-principles.md).
+and composable. See [Design principles](design-principles.md).
 
-Fitting in your head is the point, not a nicety. You can follow any request from your call site to
+The library is meant to fit in your head. You can follow any request from your call site to
 the provider payload, so when a run does something unexpected you can tell whether the model did it
 or the library did.
 
@@ -41,26 +41,26 @@ flowchart TB
   TL -->|chat(tools=…), dispatch, repeat| B
 ```
 
-The three most load-bearing ideas — the single-turn client, the tool-loop engine, and the `Runner`
-interface — each get a section below.
+The three core ideas (the single-turn client, the tool-loop engine, and the `Runner`
+interface) each get a section below.
 
 ## A tool-using turn: three layers
 
 Tool calling is split into three layers with one responsibility each. This is the part most worth
 understanding, because it is where the "the client is a pure adapter" principle pays off.
 
-1. **Model client — a pure provider adapter.** `chat()` is a **single model turn**: it advertises
+1. **Model client: a pure provider adapter.** `chat()` is a **single model turn**: it advertises
    the `tools=` it was handed, issues one request, and when the model asks for a tool it calls
    `self._record_tool_calls(...)` to *parse and store* the call on the assistant message. It does
    **not** execute tools and keeps **no** persistent tool registry, approval policy, or deps.
-2. **Tool-loop engine — the internal middle layer** (`_ToolLoop` / `_AsyncToolLoop`, in
+2. **Tool-loop engine: the internal middle layer** (`_ToolLoop` / `_AsyncToolLoop`, in
    `aimu.agents._tool_loop` / `aimu.aio._tool_loop`). It owns the *iterative tool-calling logic*:
    dispatch the pending calls (one by-name lookup), enforce the approval policy, inject
    `ToolContext(deps)`, coerce arguments, run them (concurrently when `concurrent_tool_calls`),
-   append the `role:"tool"` results, and call the client again — repeating until a turn makes no
+   append the `role:"tool"` results, and call the client again, repeating until a turn makes no
    tool calls (bounded by `max_rounds`), then the optional `final_answer_prompt` wrap-up. It is
    **not** public API; the ladder stays `chat()` → `Agent` → workflows.
-3. **`Agent` — autonomy and composition.** It holds the tool configuration (`tools`, `deps`,
+3. **`Agent`: autonomy and composition.** It holds the tool configuration (`tools`, `deps`,
    `tool_approval`, `concurrent_tool_calls`) plus per-run `run(tools=/deps=/tool_approval=)`
    overrides, composes a `_ToolLoop` per run (`_make_tool_loop`), and adds identity, the `Runner`
    interface, `restore()`, and the `schema=` short-circuit.
@@ -108,12 +108,12 @@ class BaseModelClient(ABC):
     def reset(system_message="__keep__") -> None
 ```
 
-`chat()` and `generate()` are **concrete** on the base — they apply the `include=` stream filter and
+`chat()` and `generate()` are **concrete** on the base: they apply the `include=` stream filter and
 the `schema=` structured-output path, then delegate to abstract `_chat()` / `_generate()` which each
 provider implements. A cross-cutting feature (streaming filters, structured output, vision/audio
-input normalization) lands in one place and works everywhere. The I/O-free helpers — the
+input normalization) lands in one place and works everywhere. The I/O-free helpers (the
 `system_message` lifecycle, `reset()`, tool-spec collection, tool-call recording
-(`_record_tool_calls`), and structured-request resolution (`_structured_request`) — live in the
+(`_record_tool_calls`), and structured-request resolution (`_structured_request`) live in the
 shared `_ChatStateMixin` ([`_internal/chat_state.py`](../reference/api/models.md)), inherited by
 both the sync and async bases.
 
@@ -139,7 +139,7 @@ provider registry, instantiates the matching concrete client, and delegates ever
 keeping your code provider-agnostic. Provider classes (`OllamaClient`, `AnthropicClient`, …) remain
 importable but are not the recommended surface.
 
-Each provider lists its models as a `Model` enum whose members carry a `ModelSpec` — a frozen
+Each provider lists its models as a `Model` enum whose members carry a `ModelSpec`, a frozen
 dataclass of the id string plus capability flags (`tools`, `thinking`, `vision`, `audio`,
 `structured_output`, optional `generation_kwargs`). Equality/hash use the id only, so a spec can
 hold a dict and still be an enum value. Members expose `.value` (the id), `.spec`, mirrored
@@ -171,10 +171,10 @@ flowchart LR
   S["<b>Shared machinery</b><br/>_internal/factory · _base/*Spec + *Model enum · StreamChunk"]
 ```
 
-The non-text base ABCs do **not** subclass `BaseModelClient` — the contracts are disjoint. `chat()`,
+The non-text base ABCs do **not** subclass `BaseModelClient`; the contracts are disjoint. `chat()`,
 `messages`, `system_message`, `tools`, and the chat `StreamChunk` phases are meaningless for
 stateless text-to-image or text-to-vector. Forcing the modalities into one class would bleed
-irrelevant fields into every user's code. What they share is *shape*, not implementation: the same
+irrelevant fields into every user's code. What they share is *shape*: the same
 factory-plus-concretes pattern, the same `provider:id` string format, and the same per-provider
 extras (`[hf]` covers HF across modalities; `[google]` is image-only since text-side Gemini uses the
 OpenAI-compat endpoint).
@@ -197,7 +197,7 @@ class Runner(ABC):
 ```
 
 There is a single `Runner` ABC. The autonomous-vs-code-controlled split survives as a
-*categorisation of concrete classes*, not a type hierarchy:
+*categorisation of concrete classes*:
 
 - **Autonomous** (the LLM directs flow): `Agent` loops until the model stops calling tools;
   `SkillAgent` adds filesystem-discovered skills; `OrchestratorAgent` wraps worker runners as tools
@@ -208,9 +208,9 @@ There is a single `Runner` ABC. The autonomous-vs-code-controlled split survives
   revise), `PlanExecuteEvaluator` (plan→execute-with-tools→score→replan).
 
 All concretes are exported from `aimu.agents`. This is the *Building Effective Agents* taxonomy made
-concrete — see [Agents vs workflows](agents-vs-workflows.md).
+concrete. See [Agents vs workflows](agents-vs-workflows.md).
 
-## Composition seams
+## Composition adapters
 
 Because everything speaks a uniform interface, the pieces substitute for one another through a
 handful of adapters. This is where "composability through uniform interfaces" cashes out:
@@ -224,12 +224,12 @@ handful of adapters. This is where "composability through uniform interfaces" ca
 | `RemoteAgent` (A2A) | a remote agent over HTTP | a local `Runner` | compose a remote agent as a tool / worker / step |
 
 `RemoteAgent` is the agent-level analog of `MCPClient`: MCP shares *tools* over the wire, A2A shares
-whole *agents*. Both are optional adapters at the boundary, not core abstractions — see
+whole *agents*. Both are optional adapters at the boundary; see
 [A2A vs MCP](a2a-vs-mcp.md).
 
 ## Resilience and structured output
 
-Two features compose *over* `BaseModelClient` rather than adding class trees:
+Two features compose *over* `BaseModelClient`:
 
 - **`FallbackClient`** wraps an ordered list of clients and fails over on error, preserving
   conversation state across the switch; when all fail it raises `FallbackExhaustedError` (with
@@ -245,14 +245,14 @@ Two features compose *over* `BaseModelClient` rather than adding class trees:
 ## Two surfaces, one shape (sync and async)
 
 Everything above is the **sync** surface. AIMU ships an opt-in **async** surface under `aimu.aio`
-that mirrors it one-for-one — same class names, same `Runner` decision tree, same `StreamChunk`.
+that mirrors it one-for-one: same class names, same `Runner` decision tree, same `StreamChunk`.
 
 ```
 aimu.{chat, client, Agent, Chain, …}        # sync (default)
 aimu.aio.{chat, client, Agent, Chain, …}    # async (opt-in)
 ```
 
-The two surfaces **share** the state mechanics and pure logic rather than duplicating them:
+The two surfaces **share** the state mechanics and pure logic:
 `_ChatStateMixin`, the `_base/*` spec/enum types, the `_internal/*` helpers (streaming, JSON,
 structured, usage, image/audio I/O), the `_AgentLoopMixin`, `_FallbackStateMixin`, the tool-loop's
 `async`-free construction and helpers (`_BaseToolLoop`, subclassed by both `_ToolLoop` and
@@ -261,7 +261,7 @@ structured, usage, image/audio I/O), the `_AgentLoopMixin`, `_FallbackStateMixin
 `last_turn_called_tools`. What is **duplicated by necessity** is only the `await` points: the
 `_chat`/`_generate` bodies, the `_ToolLoop` vs `_AsyncToolLoop` loop drivers and dispatch, the
 concurrency primitive (`asyncio.TaskGroup` vs `ThreadPoolExecutor`), and the streaming return type
-(`AsyncIterator[StreamChunk]` vs `Iterator[StreamChunk]` — a deliberate asymmetry).
+(`AsyncIterator[StreamChunk]` vs `Iterator[StreamChunk]`, a deliberate asymmetry).
 
 The async surface also carries a few **async-only** primitives for always-on assistants: the
 `Channel` transport (`CLIChannel`, `WebChannel`), the `Scheduler` for proactive triggers,
@@ -273,7 +273,7 @@ alike. See [Async design](async-design.md).
 ## Streaming: one chunk type everywhere
 
 `StreamChunk(phase, content, agent=None, iteration=0)` is the single chunk type yielded by every
-streaming path — `client.chat()`, `Agent.run()`, every workflow `run()`, image/audio generation,
+streaming path: `client.chat()`, `Agent.run()`, every workflow `run()`, image/audio generation,
 and streaming tools. Earlier versions had separate `AgentChunk` / `ChainChunk`; both collapsed into
 `StreamChunk`. The `agent` and `iteration` fields are populated by agents/workflows and default to
 `None` / `0` for plain chats. See [StreamChunk model](streamchunk-model.md) and the
@@ -290,7 +290,7 @@ and streaming tools. Earlier versions had separate `AgentChunk` / `ChainChunk`; 
 | `aimu.tools` | `@tool` decorator, `MCPClient`, `ToolContext` (deps), approval hook, `builtin.*` groups |
 | `aimu.skills` | `AgentSkill`, `SkillManager` (discovery), runtime authoring, skills MCP server |
 | `aimu.memory` | `MemoryStore` ABC, `SemanticMemoryStore`, `DocumentStore`, MCP servers |
-| `aimu.rag` | `ingest` / `retrieve` / `format_context` / `split_text` / `rerank` — plain functions over `MemoryStore` |
+| `aimu.rag` | `ingest` / `retrieve` / `format_context` / `split_text` / `rerank`: plain functions over `MemoryStore` |
 | `aimu.sessions` | Multi-user `SessionStore` (`InMemory` / `TinyDB`) keyed by `channel:sender`, `Session`, `SessionLocks` |
 | `aimu.history` | `ConversationManager` (single-conversation TinyDB persistence) |
 | `aimu.prompts` | Versioned `PromptCatalog`, `PromptTuner` + concrete tuners, `Scorer` |
@@ -299,11 +299,11 @@ and streaming tools. Earlier versions had separate `AgentChunk` / `ChainChunk`; 
 A few subsystems are newer than the client/agent core and worth calling out:
 
 - **`aimu.sessions`** generalizes the single-conversation `ConversationManager` to many users/chats
-  in one process, keyed by `channel:sender`. It reuses the `reset()` + `restore()` per-turn seam so
+  in one process, keyed by `channel:sender`. It reuses the per-turn `reset()` + `restore()` cycle so
   agents never share a live `messages` list.
-- **`aimu.rag`** is deliberately *functions*, not a `Retriever`/`Splitter` class tree — the retriever
+- **`aimu.rag`** is deliberately *functions*, not a `Retriever`/`Splitter` class tree; the retriever
   interface already exists as `MemoryStore.search()`. RAG is a workflow you compose
-  (`ingest` → `retrieve` → `format_context` → `chat`), not a new abstraction.
+  (`ingest` → `retrieve` → `format_context` → `chat`).
 - **`aimu.skills`** discovers `SKILL.md` files and can *author* new skills (and runnable scripts) at
   run time; `SkillAgent` surfaces them through its tool list mid-run.
 
@@ -313,7 +313,7 @@ cannot currently share an environment with `[hf]`), and piecewise installs degra
 
 ## See also
 
-- [Design principles](design-principles.md): what AIMU deliberately doesn't do, and why.
+- [Design principles](design-principles.md): what AIMU doesn't do, and why.
 - [Agents vs workflows](agents-vs-workflows.md): the taxonomy and when to pick which.
 - [Tool integration](tool-integration.md): the `@tool` and MCP routes, dispatch, and failure modes.
 - [StreamChunk model](streamchunk-model.md): why one chunk type.

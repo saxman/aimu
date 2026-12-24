@@ -38,7 +38,7 @@ remote = RemoteAgent.connect("http://localhost:9000")
 print(remote.run("Summarise the latest on small language models."))
 ```
 
-To serve an arbitrary `Runner` (a workflow, a custom agent) rather than a plain `Agent`, call `aimu.agents.serve_a2a(runner, port=9000)` from your own script instead of this CLI.
+This CLI serves only a plain `Agent`. To serve an arbitrary `Runner` (a workflow, a custom agent), call `aimu.agents.serve_a2a(runner, port=9000)` from your own script.
 
 ## Semantic memory server
 
@@ -67,7 +67,7 @@ Wraps `DocumentStore` with path-addressed memory tools (AIMU's own names and par
 - `memory_search(query)`
 - `memory_read(path)`
 - `memory_write(path, content)`
-- `memory_edit(path, old_str, new_str)` — `old_str` must match exactly once; zero or many raises and writes nothing
+- `memory_edit(path, old_str, new_str)`: `old_str` must match exactly once; zero or many raises and writes nothing
 - `memory_delete(path)`
 
 Reads `DOCUMENT_STORE_PATH` (default: in-memory).

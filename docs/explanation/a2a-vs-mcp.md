@@ -1,6 +1,6 @@
 # A2A vs MCP: agents over the wire, tools over the wire
 
-AIMU speaks two cross-process protocols, and they are complementary, not competing:
+AIMU speaks two cross-process protocols, and they are complementary:
 
 | | **MCP** (Model Context Protocol) | **A2A** (Agent2Agent) |
 |---|---|---|
@@ -37,10 +37,10 @@ A2A lives behind the `a2a` extra (`pip install 'aimu[a2a]'`) and adapts entirely
 
 ## Sync and async, mirroring the MCP split
 
-`aimu.agents.a2a.RemoteAgent` (sync) drives the async `a2a-sdk` client through an anyio blocking portal, the same mechanism `aimu.tools.MCPClient` uses, so synchronous code never has to touch `await`. `aimu.aio.a2a.RemoteAgent` (async) uses the SDK client natively (no portal), exactly as `aimu.aio.MCPClient` uses FastMCP's async `Client` directly. Real incremental streaming (`message/stream` → `StreamChunk`s) is available on the async surface; the sync surface returns the full response as a single `GENERATING` chunk.
+`aimu.agents.a2a.RemoteAgent` (sync) drives the async `a2a-sdk` client through an anyio blocking portal, the same mechanism `aimu.tools.MCPClient` uses, so synchronous code never has to touch `await`. `aimu.aio.a2a.RemoteAgent` (async) uses the SDK client natively (no portal), the same way `aimu.aio.MCPClient` uses FastMCP's async `Client` directly. Real incremental streaming (`message/stream` → `StreamChunk`s) is available on the async surface; the sync surface returns the full response as a single `GENERATING` chunk.
 
 ## Known limitations / notes
 
 - **Streaming is approximate.** The map from A2A SSE status/artifact events to AIMU `StreamChunk` phases is lossy; the bundled server emits a single final message rather than incremental task-status updates.
 - **`RemoteAgent.messages`** is best-effort: it records the local `(user, assistant)` exchange, not the remote agent's internal transcript, which A2A keeps opaque by design.
-- **SDK version pin.** AIMU pins `a2a-sdk` to the `0.3.x` line, whose pydantic-native API matches the broader A2A ecosystem and reference samples. The `1.x` line is a protobuf/gRPC transport rework with a still-churning surface; migrating to it is a tracked follow-up, not a blocker for interop today.
+- **SDK version pin.** AIMU pins `a2a-sdk` to the `0.3.x` line, whose pydantic-native API matches the broader A2A ecosystem and reference samples. The `1.x` line is a protobuf/gRPC transport rework with a still-churning surface; migrating to it is a tracked follow-up, and interop works today without it.

@@ -2,11 +2,11 @@
 
 `make_subagent_tool` gives an agent a `spawn_subagent` tool: at runtime the LLM decides to delegate an independent subtask to a **fresh sub-agent with its own isolated context**, and can spawn several to run **in parallel**. This is AIMU's answer to the dynamic sub-agent pattern (as in Claude Code's `Task` tool).
 
-It is the *dynamic complement* to [`OrchestratorAgent`](build-orchestrator.md): an orchestrator dispatches to a **fixed roster** of workers you wire up in Python; `spawn_subagent` hands the LLM one tool and lets it decide **how many** sub-agents to spawn and with what tasks. Both reduce to `subagent.run(task)` under the hood — the difference is who decides the roster.
+It is the *dynamic complement* to [`OrchestratorAgent`](build-orchestrator.md): an orchestrator dispatches to a **fixed roster** of workers you wire up in Python; `spawn_subagent` hands the LLM one tool and lets it decide **how many** sub-agents to spawn and with what tasks. Both reduce to `subagent.run(task)` under the hood; the difference is who decides the roster.
 
 ## Generic sub-agents
 
-Pass a model (enum, `"provider:model_id"` string, or a client to clone from). Each spawn builds a fresh `ModelClient` — its own message history, so concurrent spawns share no state.
+Pass a model (enum, `"provider:model_id"` string, or a client to clone from). Each spawn builds a fresh `ModelClient` with its own message history, so concurrent spawns share no state.
 
 ```python
 import aimu
@@ -24,7 +24,7 @@ agent = Agent(
 print(agent.run("Compare GDP growth of France, Japan, and Brazil since 2019."))
 ```
 
-The tool the model sees is `spawn_subagent(task: str) -> str`. Give each sub-agent a complete, self-contained task — it has no view of the parent conversation.
+The tool the model sees is `spawn_subagent(task: str) -> str`. Give each sub-agent a complete, self-contained task. It has no view of the parent conversation.
 
 ## Typed sub-agents (a registry of specialists)
 
@@ -45,15 +45,15 @@ spawn = make_subagent_tool(
 agent = Agent(client, "Delegate to researcher then writer.", tools=[spawn], concurrent_tool_calls=True)
 ```
 
-An unknown `agent_type` is returned to the model as a tool result (so it self-corrects), not raised. Programmer errors (`max_depth < 1`, an empty `agent_types`, a type missing `system_message`, a spec carrying a key outside the six above, a `max_iterations` that is not an int >= 1, a factory `compaction` that is not callable, an `inbox=` that is not an `Inbox`, a `timeout` that is not a positive number, or a `build_agent` that is not callable or comes with arguments it would ignore) raise `ValueError` at `make_subagent_tool(...)` call time.
+An unknown `agent_type` is returned to the model as a tool result, so it can self-correct. Programmer errors (`max_depth < 1`, an empty `agent_types`, a type missing `system_message`, a spec carrying a key outside the six above, a `max_iterations` that is not an int >= 1, a factory `compaction` that is not callable, an `inbox=` that is not an `Inbox`, a `timeout` that is not a positive number, or a `build_agent` that is not callable or comes with arguments it would ignore) raise `ValueError` at `make_subagent_tool(...)` call time.
 
-The spec key set is closed on purpose, because an ignored key reads exactly like an applied one: a misspelled `thinkng` or a hopeful `temperature` would leave the spawned agent at its default with nothing raised anywhere. Note the split in who is expected to recover: a bad *spec key* is the programmer's mistake and raises, while a bad *`agent_type`* is the model's and comes back as a tool result it can retry from.
+The spec key set is closed because an ignored key looks the same as an applied one: a misspelled `thinkng` or a hopeful `temperature` would leave the spawned agent at its default with nothing raised anywhere. Note the split in who is expected to recover: a bad *spec key* is the programmer's mistake and raises, while a bad *`agent_type`* is the model's and comes back as a tool result it can retry from.
 
 ## Build each worker yourself
 
-When a worker needs something a spec has no key for (a different gate or inbox per type, tool groups, an `Agent` subclass such as `SkillAgent`), pass `build_agent`, a `(agent_type, client) -> Agent` called once per spawn. AIMU still builds the client, from the spec's `model` and `generate_kwargs`, and still runs the returned agent exactly as it runs its own worker (run ids, round-cap note, overflow handling). The full contract, including which other arguments must stay at their defaults, is in the [`make_subagent_tool` docstring](../reference/api/tools.md). Three things in it fail silently, so they are worth stating here:
+When a worker needs something a spec has no key for (a different gate or inbox per type, tool groups, an `Agent` subclass such as `SkillAgent`), pass `build_agent`, a `(agent_type, client) -> Agent` called once per spawn. AIMU still builds the client, from the spec's `model` and `generate_kwargs`, and still runs the returned agent the same way it runs its own worker (run ids, round-cap note, overflow handling). The full contract, including which other arguments must stay at their defaults, is in the [`make_subagent_tool` docstring](../reference/api/tools.md). These parts of it fail silently:
 
-- **Return a new agent on every call.** A builder that caches one `Agent` per type hands two concurrent spawns of that type the same client and the same history, which is exactly the sharing a spawn exists to avoid.
+- **Return a new agent on every call.** A builder that caches one `Agent` per type hands two concurrent spawns of that type the same client and the same history, which is the sharing a spawn exists to avoid.
 - **The agent's `name` is the run's identity.** It becomes the run id (`new_run_id(agent.name)`), the observer's `spawn_id`, and the label the inbox reader opens under. AIMU names its own workers `subagent-<agent_type>`, and the examples here do the same so a host sees the same ids either way.
 - **Which sink the run reports to.** The factory's `events=` wins when set; otherwise the run reports to a sink you set on the built agent (`Agent(events=...)`).
 
@@ -89,15 +89,15 @@ Parallelism is free and rides the existing `concurrent_tool_calls` machinery: gi
 
 Caveats:
 
-- Genuine overlap is for **cloud** models (each sub-agent makes independent network requests). A single **local** model serializes on the GIL/CUDA, and concurrent in-process client construction touches the shared weight cache — warm it once or spawn serially for HuggingFace/LlamaCpp.
+- Concurrent spawns overlap only for **cloud** models (each sub-agent makes independent network requests). A single **local** model serializes on the GIL/CUDA, and concurrent in-process client construction touches the shared weight cache; warm it once or spawn serially for HuggingFace/LlamaCpp.
 - Provider rate limits are the practical ceiling (same as `Parallel` / `ResearchReportAgent`).
 - A `deps` object shared across concurrent spawns must be thread-safe/async-safe.
 
 ## When a sub-agent runs out of context
 
-A sub-agent starts from the task string alone, so what fills its window is the output of the tools *it* called. Two things follow.
+A sub-agent starts from the task string alone, so what fills its window is the output of the tools *it* called.
 
-**Give a long-running worker a compaction** and every request a spawned agent sends is compacted, exactly as [`Agent(compaction=...)`](manage-context.md) does: the worker's own history stays whole, and only what each of its requests carries is compacted. The parent's requests are never touched; this reaches the child's only.
+**Give a long-running worker a compaction** and every request a spawned agent sends is compacted, the same way [`Agent(compaction=...)`](manage-context.md) does: the worker's own history stays whole, and only what each of its requests carries is compacted. The parent's requests are never touched; this reaches the child's only.
 
 ```python
 from aimu.context import compaction
@@ -112,9 +112,9 @@ spawn = make_subagent_tool(
 
 The mask replaces the worker's oldest page fetches with notes first, keeping the calls; the trim drops whole messages only if that is not enough. Each spawned worker is an `Agent` with that compaction, so it carries `get_message` and can read a masked page back from its own history, which exists nowhere else. The worker's task is the first message after its system prompt, so both strategies' default `keep_first=1` keeps it however much is compacted. Before that default, the task was the first message dropped, and a worker carried on without knowing what it had been asked.
 
-That bounds growth **spread over many rounds**, which is the common shape. It cannot save a worker from a *single* tool result too large for the window: `trim_messages` will not drop the most recent group without orphaning the call it answers, so a tool that can return megabytes has to cap itself. The built-in `get_web_content` and `read_file` both cap what one call returns for this reason. Their `offset` is a separate thing and does not help here: it lets a model read past the cap deliberately, so a tool's own advice about paging is what has to stay honest about cost.
+That bounds growth **spread over many rounds**, which is the common shape. It cannot save a worker from a *single* tool result too large for the window: `trim_messages` will not drop the most recent group without orphaning the call it answers, so a tool that can return megabytes has to cap itself. The built-in `get_web_content` and `read_file` both cap what one call returns for this reason. Their `offset` is a separate thing and does not help here: it lets a model read past the cap deliberately, so a tool's own advice about paging is what has to stay accurate about cost.
 
-**A child that overflows anyway comes back as a tool result, not an exception**, and the result names the sub-agent's own window as the one that filled. This is not cosmetic. Every provider composes `ContextOverflowError` for whoever built the client, so the message ends "shorten the conversation, advertise fewer tools, or compact history first". Uncaught, the tool loop hands that to the **parent** model verbatim as ``Tool 'spawn_subagent' raised an error: ...``, where "the conversation" reads as the parent's own. A delegating assistant that read it that way told its user the conversation had grown too long to spawn another worker and stopped delegating, while the real cause was one oversized tool result inside one child. The provider's sentence is still included as evidence, and explicitly disclaimed.
+**A child that overflows anyway comes back as a tool result, not an exception**, and the result names the sub-agent's own window as the one that filled. Every provider composes `ContextOverflowError` for whoever built the client, so the message ends "shorten the conversation, advertise fewer tools, or compact history first". Uncaught, the tool loop hands that to the **parent** model verbatim as ``Tool 'spawn_subagent' raised an error: ...``, where "the conversation" reads as the parent's own. A delegating assistant that read it that way told its user the conversation had grown too long to spawn another worker and stopped delegating, while the real cause was one oversized tool result inside one child. The provider's sentence is still included as evidence, and explicitly disclaimed.
 
 Only `ContextOverflowError` is converted. Any other failure inside a spawn still propagates to the caller. With an `observer` attached (async, see below), the observer's `finished` callback still receives the exception, so a front end's spawn card is still marked failed: display keeps the error, and only the model gets the explanation.
 
@@ -130,7 +130,7 @@ The tool learns how the worker ended from the worker's own `RunFinished` (`ended
 
 ## Bound recursion with `max_depth`
 
-`max_depth` (default `1`) counts the caller's agent as level 1, so by default spawned sub-agents get **no** spawn tool of their own — a safe anti-fan-out default. Raise it to let sub-agents spawn their own:
+`max_depth` (default `1`) counts the caller's agent as level 1, so by default spawned sub-agents get **no** spawn tool of their own, a safe anti-fan-out default. Raise it to let sub-agents spawn their own:
 
 ```python
 spawn = make_subagent_tool(model, max_depth=2)   # sub-agents may spawn one more level, no deeper
@@ -152,7 +152,7 @@ spawn = make_subagent_tool(model, timeout=600)
 
 ## Gate a sub-agent's tools
 
-`tool_approval` forwards an approval gate to every spawned sub-agent (and, with `max_depth > 1`, to the sub-agents they spawn). It is the same hook `Agent` accepts — a callable `(name, arguments) -> bool | Denied` (may be a coroutine) run before each tool call; returning `False` skips the call and feeds the model a refusal, and returning `Denied(reason)` does the same while telling the model why (useful here, since a sub-agent refused without a reason will often just try again). Use it so a delegated sub-agent does not run a sensitive tool unattended:
+`tool_approval` forwards an approval gate to every spawned sub-agent (and, with `max_depth > 1`, to the sub-agents they spawn). It is the same hook `Agent` accepts: a callable `(name, arguments) -> bool | Denied` (may be a coroutine) run before each tool call; returning `False` skips the call and feeds the model a refusal, and returning `Denied(reason)` does the same while telling the model why (useful here, since a sub-agent refused without a reason will often just try again). Use it so a delegated sub-agent does not run a sensitive tool unattended:
 
 ```python
 from aimu.tools.builtin import make_subagent_tool, web, compute
@@ -202,18 +202,18 @@ class PrintingObserver:  # structurally satisfies SubagentObserver; no inheritan
 spawn = make_async_subagent_tool("anthropic:claude-sonnet-4-6", observer=PrintingObserver())
 ```
 
-`spawn_id` is stable across all three callbacks for one spawn and unique per spawn, so a front end can key a display panel per sub-agent even when several run concurrently. `finished` always fires, including on cancellation, with whatever text had accumulated and the exception (if any) that ended the run. An observer is display-only: if a callback raises, the failure is logged and swallowed rather than aborting the spawn it was reporting on, and that holds for a callback whose signature no longer matches as much as for one that raises in its body. Nested spawns (`max_depth > 1`) inherit the same observer automatically.
+`spawn_id` is stable across all three callbacks for one spawn and unique per spawn, so a front end can key a display panel per sub-agent even when several run concurrently. `finished` always fires, including on cancellation, with whatever text had accumulated and the exception (if any) that ended the run. An observer is display-only: if a callback raises, the failure is logged and swallowed, and that holds for a callback whose signature no longer matches as much as for one that raises in its body. Nested spawns (`max_depth > 1`) inherit the same observer automatically.
 
-Attaching an observer is not purely additive, though: an observed spawn runs the child through the provider's **streaming** request path, where an unobserved spawn uses the non-streaming one. The returned answer is the same either way (the accumulator resets on each loop iteration, so it is the final answer rather than every intermediate response concatenated), but any provider behavior that differs between its two request paths applies to observed spawns.
+Attaching an observer is not purely additive, though: an observed spawn runs the child through the provider's **streaming** request path, where an unobserved spawn uses the non-streaming one. The returned answer is the same either way (the accumulator resets on each loop iteration, so it holds only the final answer), but any provider behavior that differs between its two request paths applies to observed spawns.
 
 ## Tracing a spawn
 
-Every event of a child run carries its own `run_id` and a `parent_run_id` naming the run that spawned it, so a host reading an event sink can rebuild the delegation tree even when several children of one type run at once. A spawn tool learns its caller's run from `ToolContext.run_id`; a spawn called directly, with no context, simply has no parent. On the async surface the observer's `spawn_id` is that same `run_id` (`subagent-<type>-<8 hex>` on the typed shape, `subagent-<8 hex>` on the generic one, when the agent is named `subagent-<type>` or `subagent` as AIMU names its own workers; a builder that names its agent otherwise gets that name in the id, since the run id is built from `agent.name`), so a host keyed on `spawn_id` reads the same value off every event of the child's run.
+Every event of a child run carries its own `run_id` and a `parent_run_id` naming the run that spawned it, so a host reading an event sink can rebuild the delegation tree even when several children of one type run at once. A spawn tool learns its caller's run from `ToolContext.run_id`; a spawn called directly, with no context, has no parent. On the async surface the observer's `spawn_id` is that same `run_id` (`subagent-<type>-<8 hex>` on the typed shape, `subagent-<8 hex>` on the generic one, when the agent is named `subagent-<type>` or `subagent` as AIMU names its own workers; a builder that names its agent otherwise gets that name in the id, since the run id is built from `agent.name`), so a host keyed on `spawn_id` reads the same value off every event of the child's run.
 
 ## When to use this vs `OrchestratorAgent`
 
-- **`OrchestratorAgent`** — you know the specialist roster up front and want named, hand-wired workers (possibly workflows or remote agents). See [Build an orchestrator](build-orchestrator.md).
-- **`make_subagent_tool`** — the model should decide the fan-out at runtime: how many sub-agents, what each one does. Typed mode still lets you constrain *which kinds* of specialist it may spawn.
+- **`OrchestratorAgent`**: you know the specialist roster up front and want named, hand-wired workers (possibly workflows or remote agents). See [Build an orchestrator](build-orchestrator.md).
+- **`make_subagent_tool`**: the model should decide the fan-out at runtime: how many sub-agents, what each one does. Typed mode still lets you constrain *which kinds* of specialist it may spawn.
 
 Streaming a spawned sub-agent's tokens through the parent stream is intentionally **not** supported: it would disable the concurrent-dispatch path and interleave concurrent sub-agents' output. `spawn_subagent` returns the sub-agent's final answer; use `observer=` (async only, see above) to watch a spawn's progress without that interleaving.
 

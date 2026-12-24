@@ -233,7 +233,7 @@ agent = Agent(
 response = agent.run("Please make me a watercolor of a fox in a snowy forest.")
 ```
 
-The tool uses a lazy module-level singleton: the first call constructs an image client from `AIMU_IMAGE_MODEL`, and subsequent calls reuse it. There is no default -- the tool raises if the variable is unset, rather than downloading weights you did not ask for.
+The tool uses a lazy module-level singleton: the first call constructs an image client from `AIMU_IMAGE_MODEL`, and subsequent calls reuse it. There is no default: the tool raises if the variable is unset, so it never downloads weights you did not ask for.
 
 ### Per-agent override: `make_image_tool`
 
@@ -253,7 +253,7 @@ agent = Agent(text_client, tools=[fast_tool])
 
 ### Refining a generated image: `reference_image`
 
-The tool takes an optional `reference_image`, so an agent can iterate on its own output: generate an image, then call the tool again with the path it returned and a prompt describing the change ("make the sky stormier"). The call becomes image-to-image, exactly as `client.generate(reference_image=...)` does (see [Image-to-image](#image-to-image)).
+The tool takes an optional `reference_image`, so an agent can iterate on its own output: generate an image, then call the tool again with the path it returned and a prompt describing the change ("make the sky stormier"). The call becomes image-to-image, the same way `client.generate(reference_image=...)` does (see [Image-to-image](#image-to-image)).
 
 ```python
 agent = Agent(text_client, tools=[make_image_tool(image_client("gemini:nano-banana"))])
@@ -291,7 +291,7 @@ async def make_two():
     return a, b
 ```
 
-Async `generate()` routes through `asyncio.to_thread` so the event loop stays free during inference. On a single GPU, sibling `gather`-ed HF calls don't truly overlap on the device (CUDA streams + the GIL serialise), but the event loop stays free for other coroutines.
+Async `generate()` routes through `asyncio.to_thread` so the event loop stays free during inference. On a single GPU, sibling `gather`-ed HF calls don't overlap on the device (CUDA streams + the GIL serialise), but the event loop stays free for other coroutines.
 
 For Gemini, the cloud SDK could be called natively async; that is kept as a follow-up for shape consistency with the in-process wrap pattern.
 

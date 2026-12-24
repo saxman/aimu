@@ -1,6 +1,6 @@
 # Workflows
 
-In ~15 minutes you'll build the three load-bearing code-controlled patterns: **Chain**, **Router**, and **Parallel**. Each has a one-line `.from_client(client, ...)` factory.
+In ~15 minutes you'll build the three core code-controlled patterns: **Chain**, **Router**, and **Parallel**. Each has a one-line `.from_client(client, ...)` factory.
 
 If you've done [First agent with tools](02-first-agent-with-tools.md), you've already used the *autonomous* path, where the LLM decides what tools to call. Workflows are the opposite: the LLM is invoked at points *you* control. You pick which is right for a given problem.
 
@@ -145,7 +145,7 @@ The `messages` property merges sub-agent message dicts recursively, so you can s
 You've now seen all four workflow patterns plus the autonomous `Agent`. Pick the right one per task; mix freely.
 
 - **[Streaming](04-streaming.md)**: the full `StreamChunk` API across chats, agents, and workflows.
-- **[Vision & audio input](05-vision-and-audio.md)**: the last tutorial — images and audio in.
+- **[Vision & audio input](05-vision-and-audio.md)**: the last tutorial: images and audio in.
 - **[How-to: build an orchestrator](../how-to/build-orchestrator.md)**: when you want an LLM to dispatch to other agents *autonomously* via tools (a different pattern from `Router`, which dispatches in code).
 - **[Explanation: agents vs workflows](../explanation/agents-vs-workflows.md)**: the design argument.
 - Notebook [09 - Workflows](https://github.com/saxman/aimu/blob/main/notebooks/09-workflows.qmd): interactive versions of every example here.

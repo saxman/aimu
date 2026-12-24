@@ -72,7 +72,7 @@ def letter_counter(word: str, letter: str) -> int:
     return word.lower().count(letter.lower())
 ```
 
-Three things to notice:
+How `@tool` treats the function:
 
 1. **Type hints are required** for every parameter (or a default value). Missing both raises `ToolSignatureError`.
 2. **The first paragraph of the docstring becomes the tool description.** Be specific: this is what the model reads to decide whether to call it.
@@ -120,7 +120,7 @@ This is OpenAI's message format; there's no proprietary wrapper.
 
 ## 5. Stream the agent
 
-Pass `stream=True` to watch the loop live — each `StreamChunk` carries the agent name, the loop
+Pass `stream=True` to watch the loop live: each `StreamChunk` carries the agent name, the loop
 iteration, and `TOOL_CALLING` chunks as tools fire:
 
 ```python

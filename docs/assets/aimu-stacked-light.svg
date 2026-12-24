@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="240" height="220" viewBox="0 0 240 220" role="img" aria-label="AIMU: AI Modeling Utilities">
-  <title>AIMU: AI Modeling Utilities</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="220" viewBox="0 0 240 220" role="img" aria-label="AIMU: AI Model Utilities">
+  <title>AIMU: AI Model Utilities</title>
   <!-- mark, centered -->
   <g transform="translate(73, 16)">
     <rect x="36" y="0"  width="22" height="22" rx="5" fill="#4f46e5"/>
@@ -11,5 +11,5 @@
   </g>
   <!-- wordmark -->
   <text x="120" y="166" text-anchor="middle" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="44" font-weight="600" letter-spacing="1" fill="#0f172a">AIMU</text>
-  <text x="120" y="190" text-anchor="middle" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="14" font-weight="400" letter-spacing="0.5" fill="#475569">AI Modeling Utilities</text>
+  <text x="120" y="190" text-anchor="middle" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="14" font-weight="400" letter-spacing="0.5" fill="#475569">AI Model Utilities</text>
 </svg>

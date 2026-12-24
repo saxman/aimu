@@ -10,7 +10,7 @@ The full, runnable code lives in five scripts that share one helper module:
 - `examples/image-refinement/hotdog_agent.py`: **an `Agent` directs the loop** via tool calls (autonomous).
 - `examples/image-refinement/hotdog_evaluator.py`: **`EvaluatorOptimizer` directs the loop** (the library workflow class, composing a generator + critic agent).
 - `examples/image-refinement/hotdog_anneal.py`: **simulated annealing**: generalises the climber, accepting worse images early (high temperature) to escape local optima, cooling to greedy.
-- `examples/image-refinement/hotdog_img2img.py`: **image-to-image refinement**: each iteration starts from the current best image rather than pure noise, combining hill-climbing with strength annealing (high `strength` early to explore, low `strength` late to polish).
+- `examples/image-refinement/hotdog_img2img.py`: **image-to-image refinement**: each iteration starts from the current best image, combining hill-climbing with strength annealing (high `strength` early to explore, low `strength` late to polish).
 - `examples/image-refinement/_hotdog_common.py`: shared prompts and helpers used by all of them.
 
 ```bash
@@ -27,7 +27,7 @@ python examples/image-refinement/hotdog_img2img.py --initial-strength 0.85 --fin
 
 ## Three ways to run the same loop
 
-The same task is implemented three times on purpose; it's a concrete take on [agents vs workflows](../explanation/agents-vs-workflows.md):
+The same task is implemented three times as a concrete take on [agents vs workflows](../explanation/agents-vs-workflows.md):
 
 - **Code-directed** (`hotdog_loop.py`): you write the `for` loop. Flow is explicit and deterministic, the easiest to read, debug, and bound. Reach for this when the control flow is fixed and you want full visibility. Supports `--strategy greedy` (always accept) and `--strategy climbing` (keep best, revert on regression); the two differ only in their acceptance policy.
 - **Agent-directed** (`hotdog_agent.py`): you hand an [`Agent`](../reference/api/agents.md) three tools (`generate_hotdog_image`, `evaluate_hotness`, `summarize_description`) and let its tool-calling loop decide when to call what. Reach for this when you want the model to own the control flow, or as a stepping stone to more open-ended behaviour.
@@ -37,7 +37,7 @@ All three produce the same artifacts and share every prompt and helper, so the d
 
 ## Search strategy: greedy → hill-climbing → simulated annealing
 
-`--strategy greedy` (the default) and the agent script are **greedy**: each round they accept whatever prompt the critic proposes and move on, even if the new image scored *lower* than a previous one. That's simple and often fine, but the "best" image can be somewhere in the middle of the run rather than at the end.
+`--strategy greedy` (the default) and the agent script are **greedy**: each round they accept whatever prompt the critic proposes and move on, even if the new image scored *lower* than a previous one. That's simple and often fine, but the last image is not always the best one.
 
 `--strategy climbing` borrows the strategy from [`aimu.prompts`](tune-prompts.md) tuning: **best-state caching + revert when a step doesn't beat the best**:
 
@@ -62,14 +62,14 @@ Note the *opposite* direction (using prompt tuning to find a reusable image prom
 
 ### Image-to-image: refining in image space, not prompt space
 
-All five scripts above refine by updating the *prompt* and regenerating from pure noise, so the image can change completely between rounds (different composition, different colours, different character). `hotdog_img2img.py` takes a different axis: it uses [image-to-image generation](generate-images.md#image-to-image) so each round starts from the current best image rather than Gaussian noise.
+All five scripts above refine by updating the *prompt* and regenerating from pure noise, so the image can change completely between rounds (different composition, different colours, different character). `hotdog_img2img.py` takes a different axis: it uses [image-to-image generation](generate-images.md#image-to-image) so each round starts from the current best image.
 
 The `strength` parameter controls how far each round can stray from the reference:
 
 - **High strength (≈0.8)**: the reference is a loose constraint; large changes are possible. Used early in the run to explore: push lighting, texture, and heat intensity while preserving rough composition.
 - **Low strength (≈0.3)**: the reference is a tight constraint; only fine adjustments get through. Used late to polish what's already working without blowing up the composition.
 
-The script anneals `strength` **linearly** from `--initial-strength` to `--final-strength` over the run, and combines this with hill-climbing: it always refines from the *best* image seen so far, not just the most recent. A rejected round leaves the reference unchanged.
+The script anneals `strength` **linearly** from `--initial-strength` to `--final-strength` over the run, and combines this with hill-climbing: it always refines from the *best* image seen so far. A rejected round leaves the reference unchanged.
 
 Compared with the prompt-refinement scripts, img2img preserves things that are already good (framing, a specific sear pattern, a particular colour palette) at the cost of constraining the search: if the reference is pulling in the wrong direction, low strength slows the escape. The tradeoff is deliberate: "make this hotter, don't change the composition" vs "try a completely different take".
 
@@ -133,11 +133,11 @@ agent = Agent(
 agent.run("Begin the hotdog heating experiment. Start with 'a hot hotdog'.")
 ```
 
-The agent stops on its own once the critic returns `DONE` (it simply stops calling tools). `--max-iterations 0` removes the hard cap so the *critic* decides when to stop.
+The agent stops on its own once the critic returns `DONE` (it stops calling tools). `--max-iterations 0` removes the hard cap so the *critic* decides when to stop.
 
 ### Workflow-class loop ([`EvaluatorOptimizer`](../reference/api/agents.md))
 
-The hand-written loop *is* generate → evaluate → revise, which is exactly what `EvaluatorOptimizer` automates. So the same task drops onto the workflow class by composing two agents: a **generator** holding `generate_hotdog_image`, and an **evaluator** holding `evaluate_hotness`. The workflow stops when `pass_keyword` shows up in the critic's reply.
+The hand-written loop *is* generate → evaluate → revise, which is what `EvaluatorOptimizer` automates. So the same task drops onto the workflow class by composing two agents: a **generator** holding `generate_hotdog_image`, and an **evaluator** holding `evaluate_hotness`. The workflow stops when `pass_keyword` shows up in the critic's reply.
 
 ```python
 from aimu.agents import Agent, EvaluatorOptimizer
@@ -168,7 +168,7 @@ This is [prompt chaining](../explanation/agents-vs-workflows.md): step N's outpu
 
 ### Keeping it to one subject
 
-Diffusion models drift toward "more of a good thing." Two levers keep it to a single hotdog:
+Diffusion models drift toward "more of a good thing." These levers keep it to a single hotdog:
 
 - **Positive anchor**: every prompt is prefixed with `"a single hotdog, one sausage in one bun, solo, centered, close-up shot"`. Stating the subject and framing is the reliable lever for count.
 - **Negative prompt**: `"multiple, two, several, pile, platter, ..."` discourages plurality. It deliberately omits the word *hotdog* (a CLIP negative suppresses the *concept*, so "no hotdogs" removes the subject entirely).
@@ -182,7 +182,7 @@ Nothing in any script pins a GPU or sets a dtype. `HuggingFaceImageClient` measu
 Every script writes results in a `finally` block, so an interrupted run still produces output:
 
 - `summary.txt`: the constant model inputs (negative prompt, evaluator/summarizer instructions) plus a per-iteration trace of exactly what was sent.
-- `collage.png`: a near-square grid of every generated image, in order. It scans the saved files rather than the trace, so even an image generated just before you hit Ctrl-C is included.
+- `collage.png`: a near-square grid of every generated image, in order. It is built from the saved files, so even an image generated just before you hit Ctrl-C is included.
 
 ### Quieting the benign CLIP warning, but only when it's benign
 

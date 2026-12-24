@@ -1,17 +1,17 @@
 <div align="center" markdown>
 
-![AIMU](assets/aimu-horizontal-light.svg#only-light){ width="400" }
-![AIMU](assets/aimu-horizontal-dark.svg#only-dark){ width="400" }
+![AIMU](assets/aimu-horizontal-light.svg#only-light){ width="371" }
+![AIMU](assets/aimu-horizontal-dark.svg#only-dark){ width="371" }
 
 </div>
 
 # AIMU
 
-**AI Modeling Utilities**: a Python library for finding out what generative AI models and systems are actually capable of, and understanding how they work while you do it.
+**AI Model Utilities**: a Python library for exploring what generative AI models and systems can do and how they work.
 
-AIMU gives you one provider-agnostic interface to [local and cloud models](reference/model-matrix.md) across text, images, audio, and speech, so trying a task on a different model is a string change and the difference you observe is the models' and not your harness's. Language models are the primary building block, with the same interface extending to image generation, audio generation, and text-to-speech. Agents and code-controlled workflows are separated but interchangeable, tool integration is structural rather than a plugin, semantic and document memory drop in, and a prompt-tuning loop optimises prompts against labelled data without ML machinery.
+AIMU gives you one provider-agnostic interface to [local and cloud models](reference/model-matrix.md) across text, images, audio, and speech, so trying a task on a different model is a string change and any difference you observe comes from the models. Language models are the primary building block, with the same interface extending to image generation, audio generation, and text-to-speech. Agents and code-controlled workflows are separated but interchangeable, tool integration is built into the core, semantic and document memory drop in, and a prompt-tuning loop optimises prompts against labelled data without ML machinery.
 
-It is all plain Python you can read, so when a run surprises you, you can tell whether the surprise was the model's or the library's. See [design principles](explanation/design-principles.md) for why that constraint drives everything else.
+It is all plain Python you can read, so when a run surprises you, you can tell whether the cause is the model or the library. See [design principles](explanation/design-principles.md) for why that constraint drives everything else.
 
 ---
 
@@ -44,9 +44,9 @@ That's the full mental model: a `chat()` function for one-shots, a `client()` fa
 New here? Work through it in this order: the [tutorials](tutorials/index.md) get you to a working
 agent in about 15 minutes, the
 [notebooks](https://github.com/saxman/aimu/tree/main/notebooks) add one subsystem at a time, and the
-[examples](examples.md) solve the same task several ways so you can compare approaches rather than
-just read about them. Already oriented? [Compare models](how-to/compare-models.md) is the shortest
-path to seeing what a model can actually do.
+[examples](examples.md) solve the same task several ways so you can compare approaches.
+Already oriented? [Compare models](how-to/compare-models.md) is the shortest
+path to seeing what a model can do.
 
 <div class="grid cards" markdown>
 
@@ -64,7 +64,7 @@ path to seeing what a model can actually do.
 
 -   :material-lightbulb: **[Explanation](explanation/index.md)**
 
-    The *why*. Architecture, design principles, the agent/workflow taxonomy, and what AIMU deliberately doesn't do.
+    The *why*. Architecture, design principles, the agent/workflow taxonomy, and what AIMU doesn't do, and why.
 
 </div>
 
@@ -76,7 +76,7 @@ path to seeing what a model can actually do.
 - **Text-to-audio**: `aimu.audio_client()` and `aimu.generate_audio()` for music and sound generation (not TTS). HuggingFace MusicGen, AudioLDM2, and Stable Audio Open. See [how-to: generate audio](how-to/generate-audio.md).
 - **Text-to-speech**: `aimu.speech_client()` and `aimu.generate_speech()` for TTS. HuggingFace MMS-TTS/BARK locally; OpenAI tts-1/tts-1-hd in the cloud. Live sentence-by-sentence narration in the Streamlit chatbot. See [how-to: generate speech](how-to/generate-speech.md).
 - **Agents and workflows**: `Agent` for autonomous tool-using loops; `Chain` / `Router` / `Parallel` / `EvaluatorOptimizer` for code-controlled patterns from Anthropic's *Building Effective Agents*.
-- **An inbox for a run in progress**: `Agent(inbox=...)` delivers a user message to a run that is already going, at the next round boundary, instead of queueing it behind the whole run. One mailbox can serve a roster of spawned sub-agents, routed by the name each run opens its reader under. See [how-to: give a running agent an inbox](how-to/use-an-inbox.md).
+- **An inbox for a run in progress**: `Agent(inbox=...)` delivers a user message to a run that is already going, at the next round boundary. One mailbox can serve a roster of spawned sub-agents, routed by the name each run opens its reader under. See [how-to: give a running agent an inbox](how-to/use-an-inbox.md).
 - **Tools**: `@tool` decorator for plain Python functions, plus a synchronous `MCPClient` wrapper for cross-process tools.
 - **Skills**: filesystem-discovered `SKILL.md` files that auto-inject capabilities into a `SkillAgent`.
 - **Memory**: semantic facts (ChromaDB, `aimu[memory]`), path-based documents (Anthropic Memory API, no extra needed), and conversation history (TinyDB).

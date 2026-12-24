@@ -1,6 +1,6 @@
 # Context management
 
-A model sees what is in the request and nothing else. On every turn AIMU builds the request from the conversation, `client.messages`, a plain `list[dict]` in OpenAI format, along with the system message and the advertised tool schemas. Context management is deciding what that request holds. This page explains the choices involved, what each one costs the model, and why AIMU leaves them in your hands rather than picking a policy for you.
+A model sees what is in the request and nothing else. On every turn AIMU builds the request from the conversation, `client.messages`, a plain `list[dict]` in OpenAI format, along with the system message and the advertised tool schemas. Context management is deciding what that request holds. This page explains the choices involved, what each one costs the model, and why AIMU leaves them in your hands.
 
 For the functions themselves (`count_tokens`, and `aimu.context.compaction`'s strategies and ready-made compactions for `Agent(compaction=)`), see [Manage context](../how-to/manage-context.md). This page is the *why* behind that one.
 
@@ -35,11 +35,11 @@ The messages are not the only thing competing for the context window. A request 
 
 AIMU's own bookkeeping keys on messages (`timestamp`, `thinking`, `provenance`) are stripped before every request and cost nothing. That includes earlier turns' reasoning, which is recorded on the message but never sent back (see [Thinking and the model context](thinking-and-context.md)).
 
-This is why a compaction budget is a *share* of the window, not the window itself. A budget equal to the window leaves no room for the system message, the tools, or the answer.
+This is why a compaction budget is a *share* of the window: a budget equal to the window leaves no room for the system message, the tools, or the answer.
 
 ## Three places to manage it
 
-**At the source.** A tool decides how much text it returns. The built-in readers window their output (`read_file`, `read_document`, `get_web_content`, and `get_webpage_html` return a slice and tell the model which `offset=` reads the next one), and `search_documents` returns excerpts rather than whole documents. This is the only lever for a single oversized result: no compaction can leave out the most recent tool result without orphaning the call it answers, so a tool that returns a 200,000-character page has to cap it itself.
+**At the source.** A tool decides how much text it returns. The built-in readers window their output (`read_file`, `read_document`, `get_web_content`, and `get_webpage_html` return a slice and tell the model which `offset=` reads the next one), and `search_documents` returns excerpts. This is the only lever for a single oversized result: no compaction can leave out the most recent tool result without orphaning the call it answers, so a tool that returns a 200,000-character page has to cap it itself.
 
 **In the request.** `compaction=` decides what each request sends. This is where growth that builds up over many turns is handled, without touching the history.
 
@@ -47,11 +47,11 @@ This is why a compaction budget is a *share* of the window, not the window itsel
 
 ## What each strategy costs
 
-Every compaction leaves out something the model could otherwise see. The strategies differ in *what* they leave out, and the difference shows up in the model's behavior, not in an error. That the history keeps it does not help the model: what is not in the request does not exist for it.
+Every compaction leaves out something the model could otherwise see. The strategies differ in *what* they leave out, and the difference shows up in the model's behavior, not in an error. That the history keeps it does not help the model, which sees only the request.
 
 ### Masking keeps the record and drops the bulk
 
-`mask_messages` keeps every message where it is and replaces old content with a note naming the message: "[Message 12, the result of fetch, is not shown here, to save context. get_message(12) returns it in full.]". The call that produced a masked result is still there, with its URL or path, so the model knows what it already did, though not what it saw, and a re-fetch becomes a deliberate choice rather than an unknowing one. That is the best-evidenced technique for agents that read a lot: replacing old tool output with a placeholder while keeping the calls matched or beat summarizing it in most of the configurations a SWE-bench study tried, at about half the cost, and it is what Anthropic's server-side context editing, Claude Code, and OpenHands do in one form or another.
+`mask_messages` keeps every message where it is and replaces old content with a note naming the message: "[Message 12, the result of fetch, is not shown here, to save context. get_message(12) returns it in full.]". The call that produced a masked result is still there, with its URL or path, so the model knows what it already did, though not what it saw, and a re-fetch becomes a deliberate choice. That is the best-evidenced technique for agents that read a lot: replacing old tool output with a placeholder while keeping the calls matched or beat summarizing it in most of the configurations a SWE-bench study tried, at about half the cost, and it is what Anthropic's server-side context editing, Claude Code, and OpenHands do in one form or another.
 
 It masks the content cheapest to lose first, in `MASK_ORDER`: tool results (usually the bulk, and the call stays beside each), then images (large, and they come back exactly), then assistant text, then user text, since the dialogue is what the model reasons from. Oldest first within each kind, and it stops as soon as the request fits. The task, the system messages, and the most recent messages are never masked.
 
@@ -61,7 +61,7 @@ The cost is that a note still costs tokens, twenty or so with its message's stru
 
 ### Trimming forgets that the model acted
 
-`trim_messages` leaves out the oldest messages until the request fits. It never splits an `assistant` message carrying `tool_calls` from the `tool` messages answering it, because every provider rejects a tool result with no call (or a call with no result), and that orphaned shape is exactly what a naive `messages[-n:]` slice produces. The pair goes as one unit.
+`trim_messages` leaves out the oldest messages until the request fits. It never splits an `assistant` message carrying `tool_calls` from the `tool` messages answering it, because every provider rejects a tool result with no call (or a call with no result), and that orphaned shape is what a naive `messages[-n:]` slice produces. The pair goes as one unit.
 
 The consequence: when a tool result is trimmed, the *call* goes with it. The model loses not only what it read but the fact that it read anything. A worker that fetched a page twelve turns ago, and whose requests have since stopped carrying that exchange, has no record of the URL. If the page still looks relevant to the task, fetching it again is the reasonable move from where the model stands. Repeated fetches under trimming are the model behaving correctly on an incomplete record, not a model bug.
 
@@ -79,31 +79,31 @@ The costs: one extra model call each time it runs, plus the summarizer's own jud
 
 As a `compaction=` the first cost dominates. A compaction runs on every request, over the whole history, so `lambda msgs: summarize_messages(client, msgs)` calls the summarizer before every model turn, and each call summarizes a longer stretch than the last. Summarizing suits a deliberate, permanent edit you make by hand, `client.messages = summarize_messages(client, client.messages)`, at a point you choose. As a per-request compaction it needs a cache of summaries keyed by the stretch they cover, which AIMU does not ship (issue #19); masking or trimming needs none.
 
-That judgment would apply to the task too, so `summarize_messages` takes the same `keep_first=1` default as `trim_messages` and keeps the first message verbatim instead of summarizing it. The summarizer is still shown that message, labeled as background it should not summarize. Without it, the summarizer cannot tell which tool results the task depends on: it is asked to keep what a continuation will need, and need is relative to the goal. Kept out of view, the task's context goes missing from the summary; in one run the summarizer listed "the location" as an open question because the city was named only in the task. The cost of showing it is a longer summarization prompt and a summary that tends to restate the task briefly, despite the label.
+That judgment would apply to the task too, so `summarize_messages` takes the same `keep_first=1` default as `trim_messages` and keeps the first message verbatim. The summarizer is still shown that message, labeled as background it should not summarize. Without it, the summarizer cannot tell which tool results the task depends on: it is asked to keep what a continuation will need, and need is relative to the goal. Kept out of view, the task's context goes missing from the summary; in one run the summarizer listed "the location" as an open question because the city was named only in the task. The cost of showing it is a longer summarization prompt and a summary that tends to restate the task briefly, despite the label.
 
 ## What a request leaves out is announced
 
-When a request leaves out a message the previous request of the same agent sent, the loop emits a [`ContextCompacted`](../reference/api/events.md) event carrying copies of those messages (`dropped`), and logs a `WARNING` whether or not a sink is attached. The history still has them, but the model is working from less than the conversation holds, which is exactly the kind of silent change [principle 6](design-principles.md) rules out. A request that sends one the previous request left out reports it as `restored`, logged at `INFO`, since nothing was lost. A compaction that raises stops the run rather than being skipped.
+When a request leaves out a message the previous request of the same agent sent, the loop emits a [`ContextCompacted`](../reference/api/events.md) event carrying copies of those messages (`dropped`), and logs a `WARNING` whether or not a sink is attached. The history still has them, but the model is working from less than the conversation holds, which is the kind of silent change [principle 6](design-principles.md) rules out. A request that sends one the previous request left out reports it as `restored`, logged at `INFO`, since nothing was lost. A compaction that raises stops the run rather than being skipped.
 
 Only a change is announced. Once a conversation is over its budget, every request is compacted, and each one leaves out the same old messages the last one did, plus perhaps one more. Announcing every request would put a warning on every turn of every long conversation and teach people to ignore it, so a request that leaves out exactly what the previous one did says nothing, and one that leaves out one more message reports that one. The agent remembers what its last request left out across runs, so a conversation that has been over budget for an hour does not re-announce its first omissions on each new run.
 
-How AIMU tells "left out" from "sent" matters for masking. The loop compares the history and the request **by content**, not by object identity, so a callable that rebuilds every dict without removing anything correctly reports nothing. The flip side is that a *shortened* message counts as left out: its original content is not in the request. A mask therefore reports each masked message in `ContextCompacted.dropped`, with its original content, even though a note for it was sent. The note itself is in `client.last_request`, which is where to read exactly what the model was working from.
+How AIMU tells "left out" from "sent" matters for masking. The loop compares the history and the request **by content**, so a callable that rebuilds every dict without removing anything correctly reports nothing. The flip side is that a *shortened* message counts as left out: its original content is not in the request. A mask therefore reports each masked message in `ContextCompacted.dropped`, with its original content, even though a note for it was sent. The note itself is in `client.last_request`, which is where to read exactly what the model was working from.
 
-The event's `before_tokens` and `after_tokens` are AIMU's own estimate (`len(text) // 4`) of the history and of what was sent, not whatever your callable counted to decide. Read them as orientation, not as the number that drove the decision.
+The event's `before_tokens` and `after_tokens` are AIMU's own estimate (`len(text) // 4`) of the history and of what was sent; whatever your callable counted to decide plays no part. Read them as orientation only.
 
 ## Telling the model what a request leaves out
 
 `ContextCompacted` tells *you* what a request left out. The model needs telling too, or a compacted conversation reads to it as one that never contained what is missing, and it will answer "we never discussed that" about something it was shown an hour ago. Nothing raises; the answer is just wrong.
 
-What it needs telling is a fact about the request it is reading, not about an event. A compaction runs again on every request, over the whole history, so the model never experiences a compaction happening: each request is a fresh view, and nothing from an earlier request's view survives into the next. So the telling is built by the compaction, into the request, every time, and never stored. A note written into the history would describe the request it was made for and go on describing it after the strategy or the conversation had moved on.
+What it needs telling is a fact about the request it is reading. A compaction runs again on every request, over the whole history, so the model never experiences a compaction happening: each request is a fresh view, and nothing from an earlier request's view survives into the next. So the telling is built by the compaction, into the request, every time, and never stored. A note written into the history would describe the request it was made for and go on describing it after the strategy or the conversation had moved on.
 
 **The note goes where the content was.** A mask replaces a message's content with a note naming that message, so each note sits exactly where the missing content sat, in the message it replaced. That placement is what makes every other question disappear. No message is added, so a note needs no role of its own, the request keeps the history's shape, and no chat template sees two user turns in a row that the history did not already have. The strategy that left the content out is the one that writes the note, so nothing downstream (the client, the loop, the provider adapter) has to know a note exists.
 
-A single note at the point where a trim cut was considered and set aside for that reason: a trim removes whole messages, so a note there would have to be a new message, with a role to choose and a neighbour it might collide with, and it could only say "something is missing here" rather than which message and how to get it. Trimming stays silent, and runs behind a mask, where it only drops messages the mask has already reduced to notes.
+A single note at the point where a trim cut was considered and set aside for that reason: a trim removes whole messages, so a note there would have to be a new message, with a role to choose and a neighbour it might collide with, and it could only say "something is missing here", without naming which message or how to get it. Trimming stays silent, and runs behind a mask, where it only drops messages the mask has already reduced to notes.
 
 **Each note names the way back.** A note that only says something is missing tells the model to be careful; a note that says how to get it back lets the model act. The default note names `get_message(<index>)`, which returns the message from the agent's own history in full, in windows for a long one, with its images. It reads the history the compaction never touched, so recovery is exact: unlike repeating a fetch, it cannot return a page that has changed since.
 
-**`get_message` comes with any compaction.** An agent run with a compaction carries the tool without listing it. The alternative, notes that name a tool only some agents hold, would send any agent without it into a refusal at the moment it most needs the content back, and the tool reads nothing the agent was not already shown, so carrying it widens nothing the agent could reach. A compaction and its way back are one decision: choosing to send less is choosing to give the model a route to the rest.
+**`get_message` comes with any compaction.** An agent run with a compaction carries the tool without listing it. The alternative, notes that name a tool only some agents hold, would send any agent without it into a refusal at the moment it most needs the content back, and the tool reads nothing the agent was not already shown, so carrying it widens nothing the agent could reach.
 
 Two cautions hold whatever the wording. Keep notes factual: an instruction strong enough to make the model recall everything it is told about refills the window it was compacted to fit. And expect smaller models to use the way back less readily than larger ones; a model that answers from the note instead of reading the message is the failure to look for when choosing a budget.
 
@@ -111,7 +111,7 @@ Two cautions hold whatever the wording. Keep notes factual: an instruction stron
 
 `trim_messages` stops as soon as the request fits. Once the history reaches the budget, each new message pushes it over again and the next request leaves out one more group. From then on every request starts at a different message, and that has a cost: **no reuse of a cached prefix.** Many inference servers, local and cloud, reuse their computation for the start of a request they have already seen. Trimming changes the request right after the system message, so on every request the server reprocesses everything after that point. On Anthropic with `cache_prompt=True`, which caches the conversation as well as the system prompt and tools, trimming forfeits the conversation's share of the cache the same way; only the system prompt and tools stay cached.
 
-The remedy is to move the cut rarely: leave out more than the budget strictly requires, in whole steps, so the request starts at the same message for many turns before the cut moves again. Because a compaction is a function of the history, "rarely" has to be computed from the history rather than remembered, and rounding the amount left out up to a whole step does exactly that:
+The remedy is to move the cut rarely: leave out more than the budget strictly requires, in whole steps, so the request starts at the same message for many turns before the cut moves again. Because a compaction is a function of the history, "rarely" has to be computed from the history (a compaction remembers nothing between requests), and rounding the amount left out up to a whole step does that:
 
 ```python
 def trim_in_steps(messages, window=32768):
@@ -123,7 +123,7 @@ def trim_in_steps(messages, window=32768):
     return aimu.trim_messages(messages, max_tokens=total - over)
 ```
 
-While the history grows within one step, `over` stays the same, so the same oldest messages are left out and the request's start does not move. In a check of 120 growing requests against a 2,000-token window, the start moved 9 times rather than on nearly every request, and no request exceeded the budget.
+While the history grows within one step, `over` stays the same, so the same oldest messages are left out and the request's start does not move. In a check of 120 growing requests against a 2,000-token window, the start moved 9 times (plain trimming moves it on nearly every request), and no request exceeded the budget.
 
 Masking is gentler on a cache than trimming. A request changes from the first message that is masked differently from the last request, and since masking goes oldest first within each kind, a newly masked message usually sits later in the conversation than the ones already masked, so more of the start is reused. It still changes the request once per newly masked message.
 
@@ -133,10 +133,10 @@ Because a compaction never rewrites the history, the question is no longer whose
 
 AIMU does not make this choice for you. `compaction=` defaults to `None` on every agent, so an agent that does not opt in sends its whole history on every request.
 
-## What AIMU deliberately doesn't do
+## What AIMU doesn't do, and why
 
-- **No hidden context policy.** A compaction does run inside the request path, and that would make the most consequential edit to what the model sees the hardest one to observe if it were invisible. It is not: it is a function you wrote and passed, what it left out is announced when that changes, and the request it produced is on `client.last_request`. AIMU adds the timing (every request of the run, including the forced wrap-up), the announcement, and the `get_message` tool that makes a note's way back real, and nothing else.
-- **No default compaction.** Automatically choosing what a model forgets would change its behavior in ways that show up as "the model got worse" rather than as an error.
+- **No hidden context policy.** A compaction does run inside the request path, and that would make the most consequential edit to what the model sees the hardest one to observe if it were invisible. It is not: it is a function you wrote and passed, what it left out is announced when that changes, and the request it produced is on `client.last_request`. AIMU adds the timing (every request of the run, including the forced wrap-up), the announcement, and the `get_message` tool that a note points the model to, and nothing else.
+- **No default compaction.** Automatically choosing what a model forgets would change its behavior in ways that show up only as "the model got worse".
 - **No exact pre-request token count.** An exact count needs the provider's own tokenizer, which is not available before the request. `count_tokens` is a stated estimate; the exact number arrives afterwards, on `client.last_usage`.
 
 ## See also

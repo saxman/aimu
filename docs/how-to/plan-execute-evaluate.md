@@ -6,7 +6,7 @@ This is the right pattern when:
 
 - The task has measurable success criteria you can express as text.
 - Single-shot prompting isn't reliable enough, so you want the system to recognise failure and try a different approach.
-- You want to keep evaluation honest by using a separate (often stronger) judge model.
+- You want to keep evaluation independent by using a separate (often stronger) judge model.
 
 ## Quick start
 

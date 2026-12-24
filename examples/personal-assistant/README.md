@@ -6,7 +6,7 @@ A reference single-user personal assistant in the style of
 It shows how the library composes into an always-on assistant without the library itself
 becoming an application.
 
-This is a deliberately **minimal teaching reference**. It wires a small, fixed set of built-in
+This is a **minimal teaching reference**. It wires a small, fixed set of built-in
 tools and leaves configurable surfaces (selectable tool groups, remote MCP servers, persistent
 memory) out of the example to keep it readable. AIMU still ships those capabilities; the how-to
 guides show how to add them: [built-in tools](../../docs/how-to/add-custom-tool.md),
@@ -53,7 +53,7 @@ python examples/personal-assistant/web_assistant.py \
 
 This is a small [Starlette](https://www.starlette.io/) server plus AIMU's `WebChannel`
 (`aimu.aio.WebChannel`, a `Channel` over the browser socket). The `Assistant` loop is **unchanged**: only the
-channel differs, the whole point of the `Channel` ABC. Replies stream token-by-token, the model's
+channel differs, which is what the `Channel` ABC is for. Replies stream token-by-token, the model's
 reasoning and tool calls render as distinct blocks as they happen, and proactive scheduler messages
 arrive in the browser unprompted (something a request/response UI like Streamlit/Gradio can't do
 without polling). `--host` / `--port` accept the usual flags; single-user, so a second simultaneous
@@ -97,12 +97,12 @@ in your working directory: skills under `skills/` and history in `history.json`.
 
 ## Security
 
-Authored skill scripts run as **real subprocesses with your user privileges, no sandbox**, exactly
-like OpenClaw and Hermes Agent. Real capability is the point of a personal assistant, but it means a
+Authored skill scripts run as **real subprocesses with your user privileges, no sandbox**, as
+in OpenClaw and Hermes Agent. Running code is what makes a personal assistant useful, but it means a
 prompt-injected or mistaken model can run arbitrary code on your machine. Only run this with a model
 and inputs you trust. The daemon prints a notice to this effect on startup. AIMU has no containment
-story for untrusted code -- `builtin.execute_python` isn't one either, it just stops accidents, not a
-deliberate escape attempt. There is no in-library sandbox to fall back on; the two real options are
+story for untrusted code. `builtin.execute_python` isn't one either; it just stops accidents, not a
+deliberate escape attempt. There is no in-library sandbox to fall back on; the two options are
 gating with the `tool_approval` hook below, or shelling out to an external sandbox (container, VM,
 throwaway account) that AIMU doesn't provide. Script execution also blocks the event loop for up to
 its 30-second timeout.
@@ -116,7 +116,7 @@ confirmation in the terminal before authoring a script. Change which tools are g
 
 - **Single user.** A *personal* assistant serves one person, so there is no multi-user session
   keying; `ConversationManager` holds one conversation.
-- **Scheduler is in-memory.** Jobs are Python callables registered in code, not durable across
-  restarts. Durable cron-like scheduling belongs in a wrapper above the library.
+- **Scheduler is in-memory.** Jobs are Python callables registered in code, and they are lost on
+  restart. Durable cron-like scheduling belongs in a wrapper above the library.
 - **Intentionally minimal.** Selectable tool groups, remote MCP, and persistent memory are left to a
   full application built on AIMU; the how-to guides linked above show how to wire each.

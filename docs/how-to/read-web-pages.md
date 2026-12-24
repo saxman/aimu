@@ -57,20 +57,20 @@ Ochre sea stars prey on mussels and can survive several hours out of water.
 Read more with read_page("page-29b5c273cc20", offset=N); search with find_in_page("page-29b5c273cc20", "text").
 ```
 
-Four things to notice:
+In this output:
 
 - **Everything after the header is the page's own text.** Nothing was summarized or reworded, so
   whatever the agent quotes, the page said.
 - **The first passage matched on the word "out" alone.** The default ranker is BM25, which scores
   shared words and knows nothing about meaning. It ignores common English words ("the", "is",
   "of"; the list is `aimu.rag.bm25.STOPWORDS`), so a passage sharing only those with the question
-  is never shown, but any other shared word counts. Passages appear in page order, not score order,
-  so the strong match here is the second one.
+  is never shown, but any other shared word counts. Passages appear in page order, so the strong
+  match here is the second one.
 - **The outline and offsets say what was left out.** The *Zones* section did not come back, and the
   outline shows where it is and how long it is.
 - **The handle names this copy of the page.** It is a digest of the URL and the text, so fetching
-  the same page again returns the same handle, and a page that changed in between gets a new one
-  rather than overwriting the copy an earlier answer came from.
+  the same page again returns the same handle, and a page that changed in between gets a new one,
+  leaving the copy an earlier answer came from intact.
 
 Without a `question`, or when no passage shares a word with it (common words aside), `fetch_page` returns the opening of the
 page instead (6,000 characters by default) and says which of the two happened.
@@ -79,7 +79,7 @@ page instead (6,000 characters by default) and says which of the two happened.
 
 Ranking matches words, so a passage that answers the question in different words can be missed. The
 `fetch_page` description tells the model to look further before concluding a page does not say
-something. It has two ways to do that:
+something. It does that with `read_page` or `find_in_page`:
 
 ```text
 read_page("page-29b5c273cc20", offset=95, max_chars=400)   # the Zones section, from the outline

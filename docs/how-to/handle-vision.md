@@ -97,7 +97,7 @@ A tool can hand the model an image by returning `ToolResult(text, images=[...])`
 | Ollama (native API) | The tool message's own `images=[<bare base64>]` field |
 | OpenAI / Gemini / OpenAI-compatible, llama-cpp, HuggingFace | A tool message carries text only in this format, so the tool message keeps its text and the images move into one `user` message right after the run of tool results, each group introduced by `Returned by the <tool> call above:` |
 
-The last row is an approximation the format forces: the model sees the images as a user turn, labelled with the tool that returned them, rather than as part of the tool's answer.
+The last row is an approximation the format forces: the images reach the model as a separate user turn, labelled with the tool that returned them.
 
 ## See also
 

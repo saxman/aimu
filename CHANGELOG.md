@@ -45,6 +45,14 @@
   `generate()` is unchanged. `client.messages` is never modified: the marker goes on a copy of the block, and a
   block that already carries its own `cache_control` keeps it.
 
+- **Fix** **`client.last_usage` counts cached tokens on Anthropic.** `input_tokens` is now the whole prompt, as it
+  already was on OpenAI-compatible providers, and `total_tokens` follows from it. Anthropic reports only the
+  uncached remainder under that name, so with `cache_prompt=True` a long agent request could read as two input
+  tokens. `ModelTurnFinished.usage` and the counts in `TruncatedTurnError` come from the same place and are
+  corrected with it. `cache_creation_input_tokens` and `cache_read_input_tokens` are unchanged, and are now a
+  breakdown of `input_tokens`. **Code that adds them to `input_tokens`, to count or price a request, must stop:**
+  the input billed at the ordinary rate is `input_tokens` minus the two. Nothing changes without caching.
+
 ### Memory
 
 - **`DocumentStore.inventory(prefix=None)`** returns a `DocumentInfo(path, changed, modified, size, unreadable)`

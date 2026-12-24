@@ -52,13 +52,13 @@ await agent.run("continue where we left off")
 ## Wiring `/stop` into an app
 
 To cancel a turn *while it is running*, the app must keep reading input concurrently with the turn,
-so run each turn as a background `RunHandle` rather than awaiting it inline. The
-[personal-assistant example](build-personal-assistant.md) does exactly this: its serve loop starts
+so run each turn as a background `RunHandle`. The
+[personal-assistant example](build-personal-assistant.md) does this: its serve loop starts
 each turn as a `RunHandle`, and a `/stop` message cancels the current one (which then reports
 "(stopped)" and persists its partial state, while the daemon keeps serving).
 
 ## See also
 
 - [Build a personal assistant](build-personal-assistant.md): the `/stop` demo in context
-- [Give a running agent an inbox](use-an-inbox.md): redirect a run instead of stopping it
+- [Give a running agent an inbox](use-an-inbox.md): redirect a run while it keeps its context
 - [Use async (`aio`)](use-async.md): the async surface this lives on

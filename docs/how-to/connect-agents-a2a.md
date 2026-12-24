@@ -23,7 +23,7 @@ print(remote.run("Summarise the news"))  # round-trips to the remote agent
 remote.close()                            # tear down the connection (or let it be GC'd)
 ```
 
-Because `RemoteAgent` *is a* `Runner`, the remote agent composes exactly like a local one, with no A2A-specific wiring:
+Because `RemoteAgent` *is a* `Runner`, the remote agent composes the same way a local one does, with no A2A-specific wiring:
 
 ```python
 from aimu.agents import Agent, Chain, OrchestratorAgent
@@ -99,7 +99,7 @@ except A2AConnectionError as exc:
 
 ## Notes and limitations
 
-- **Streaming is approximate.** The map from A2A SSE events to `StreamChunk` phases is lossy; the bundled server emits a single final message rather than incremental task-status updates. The sync `RemoteAgent` returns the full response as one `GENERATING` chunk; real incremental streaming is on the async surface.
+- **Streaming is approximate.** The map from A2A SSE events to `StreamChunk` phases is lossy; the bundled server emits a single final message. The sync `RemoteAgent` returns the full response as one `GENERATING` chunk; real incremental streaming is on the async surface.
 - **`RemoteAgent.messages`** records the local `(user, assistant)` exchange, not the remote agent's internal transcript (A2A keeps that opaque by design).
 - **SDK pin.** AIMU pins `a2a-sdk` to the `0.3.x` line (pydantic-native API); the protobuf `1.x` line is a tracked future migration.
 

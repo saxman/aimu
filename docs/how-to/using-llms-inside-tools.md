@@ -58,7 +58,7 @@ separate cache entries and load weights independently.
 ## Checkpointing long-running experiments
 
 For long agent runs (many iterations, hours of processing), save the live message state
-periodically so a failed run can resume rather than restart from zero.
+periodically so a failed run can resume where it left off.
 
 ### Saving state
 

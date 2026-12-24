@@ -422,7 +422,8 @@ class ModelClient(BaseModelClient):
     def last_usage(self) -> Optional[dict]:
         """Token usage of the most recent non-streaming response, or ``None``.
 
-        Shape: ``{"input_tokens", "output_tokens", "total_tokens"}``. ``None`` after a
+        Shape: ``{"input_tokens", "output_tokens", "total_tokens"}``, where ``input_tokens`` is the
+        whole prompt, including any part served from a prompt cache. ``None`` after a
         streaming call or when the provider/server did not report usage.
         """
         return self._client.last_usage

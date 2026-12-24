@@ -31,9 +31,9 @@ chunk.is_speech_progress()  # True for SPEECH_GENERATING
 chunk.is_done()             # True for DONE
 ```
 
-These avoid sprinkling phase comparisons through your code. Each is named for its phase and not for
-one of the kinds that phase can carry, which is why `is_continuing()` is also true of the forced
-wrap-up, a round that tells the model to *stop* calling tools.
+These avoid sprinkling phase comparisons through your code. Each is named for its phase as a
+whole, covering every kind that phase can carry, which is why `is_continuing()` is also true of the
+forced wrap-up, a round that tells the model to *stop* calling tools.
 
 ## Typical sequences
 
@@ -52,15 +52,15 @@ wrap-up, a round that tells the model to *stop* calling tools.
 `TOOL_REQUESTED` exists because `TOOL_CALLING` arrives only once a call returns: a tool that takes a
 minute would otherwise leave a streamed caller showing nothing for that minute. A round's calls are all
 announced first, before approval, so a refused call has an announcement too (its `TOOL_CALLING`
-carries the refusal). Pair the two by `id`, not by position: with `concurrent_tool_calls=True` the
+carries the refusal). Pair the two by `id`: with `concurrent_tool_calls=True` the
 results arrive together after every call has run.
 
-`chunk.iteration` tells you the round number moved, not who moved it: a tool round, a nudge after an
-empty turn, and the forced wrap-up all advance it identically. `CONTINUING` is what separates the
-last two from the first (see [why it needs its own
+`chunk.iteration` tells you the round number moved. It does not say who moved it: a tool round, a
+nudge after an empty turn, and the forced wrap-up all advance it identically. `CONTINUING` is what
+separates the last two from the first (see [why it needs its own
 phase](../explanation/streamchunk-model.md#why-continuing-needs-its-own-phase)). `INBOX` is a
 third case `iteration` alone cannot tell apart from a tool round: the words are a host's, delivered
-between rounds a run was already going to make, not the loop's own and not the model's.
+between rounds a run was already going to make.
 
 ## Async surface
 
@@ -84,7 +84,7 @@ them on `chunk.phase` in your own loop if you do not want them.
 
 ## See also
 
-- [Explanation: StreamChunk model](../explanation/streamchunk-model.md): why one chunk type instead of three
+- [Explanation: StreamChunk model](../explanation/streamchunk-model.md): why there is a single chunk type
 - [How-to: stream output](../how-to/stream-output.md): practical patterns
 - [How-to: generate images](../how-to/generate-images.md): `IMAGE_GENERATING` chunks
 - [How-to: generate audio](../how-to/generate-audio.md): `AUDIO_GENERATING` chunks

@@ -3,7 +3,7 @@
 To make a new model usable with `ModelClient`, add a member to that provider's `Model` enum. What the member's value looks like depends on which kind of catalog it is:
 
 - **Cloud catalogs** (`AnthropicModel`, `OpenAIModel`, `GeminiModel`): each hosted model ships under exactly one provider, so the member's value is a plain `ModelSpec` carrying the model id and every capability flag directly. See [Basic case](#basic-case) below.
-- **Local-runtime catalogs** (`OllamaModel`, `HuggingFaceModel`, `LlamaCppModel`, and the seven `*OpenAIModel` local-server catalogs): the same weights are often reachable through several of these, so a model's *intrinsic* capabilities (`tools`/`thinking`/`vision`, the thinking-control fields, and card sampling profiles) are declared exactly once, in a shared `MODEL_FACTS` table, keyed on the cross-provider enum-member name. Each catalog's member value is a `Wire(id)` -- just the wire id that runtime's server accepts -- which resolves against `MODEL_FACTS` at class-construction time. See [Local-runtime catalogs](#local-runtime-catalogs) below.
+- **Local-runtime catalogs** (`OllamaModel`, `HuggingFaceModel`, `LlamaCppModel`, and the seven `*OpenAIModel` local-server catalogs): the same weights are often reachable through several of these, so a model's *intrinsic* capabilities (`tools`/`thinking`/`vision`, the thinking-control fields, and card sampling profiles) are declared exactly once, in a shared `MODEL_FACTS` table, keyed on the cross-provider enum-member name. Each catalog's member value is a `Wire(id)` (just the wire id that runtime's server accepts), which resolves against `MODEL_FACTS` at class-construction time. See [Local-runtime catalogs](#local-runtime-catalogs) below.
 
 !!! note "AIMU ships curated models only"
     Every modality requires the model to be a member of its provider enum (or a hand-built spec, see [Custom models](#custom-models)). Passing an arbitrary `"provider:some/unknown-repo"` string **raises** `ValueError`, rather than silently fabricating a spec with guessed capabilities. Capability flags (tools/thinking/vision, `pipeline_class`, `supports_negative_prompt`, voice/step defaults, and so on) can't be inferred reliably from a repo name, and a wrong guess causes hard-to-debug runtime failures. So the catalog is intentional: to use a new model, add it to the enum here.
@@ -17,11 +17,11 @@ One model is often reachable through several local-runtime providers (Qwen3 8B r
 
 ### Keep capability flags consistent across providers
 
-For local-runtime catalogs, this is now **structural** rather than something you have to remember: the *intrinsic* capability flags (`tools`, `thinking`, `vision`, `thinking_levels`, `thinking_optional`) live once in `MODEL_FACTS` (`aimu/models/_catalog.py`), keyed on the enum-member name, and every catalog's `Wire(id)` resolves against that same entry. Adding `QWEN_3_8B` to a new local-runtime catalog with `Wire("qwen3-8b")` picks up `thinking=True` automatically; there is no separate flag to restate or forget. `tests/test_model_catalog_consistency.py::test_every_local_runtime_member_has_a_wire` fails the suite if a local-runtime catalog member is left as a bare `ModelSpec` instead (which would silently exempt it from this guarantee).
+For local-runtime catalogs, this is now **structural**, so there is nothing to remember: the *intrinsic* capability flags (`tools`, `thinking`, `vision`, `thinking_levels`, `thinking_optional`) live once in `MODEL_FACTS` (`aimu/models/_catalog.py`), keyed on the enum-member name, and every catalog's `Wire(id)` resolves against that same entry. Adding `QWEN_3_8B` to a new local-runtime catalog with `Wire("qwen3-8b")` picks up `thinking=True` automatically; there is no separate flag to restate or forget. `tests/test_model_catalog_consistency.py::test_every_local_runtime_member_has_a_wire` fails the suite if a local-runtime catalog member is left as a bare `ModelSpec` (which would silently exempt it from this guarantee).
 
-Two flags stay **outside** `MODEL_FACTS` and are declared per catalog, because they genuinely describe the **serving path**, not the model:
+Two flags stay **outside** `MODEL_FACTS` and are declared per catalog, because they describe the **serving path**:
 
-- **`structured_output`**: Ollama grammar-enforces JSON for any model, so every `OllamaModel` member sets it; a raw vLLM/HF server does not. Declare it directly on the `Wire`, e.g. `Wire("qwen3:8b", structured_output=True)` -- no `why=` needed, since a serving-path flag doesn't contradict a fact.
+- **`structured_output`**: Ollama grammar-enforces JSON for any model, so every `OllamaModel` member sets it; a raw vLLM/HF server does not. Declare it directly on the `Wire`, e.g. `Wire("qwen3:8b", structured_output=True)`; no `why=` needed, since a serving-path flag doesn't contradict a fact.
 - **`audio`**: some models (e.g. Gemma 4) support audio natively, but only certain serving paths expose audio input (the in-process HuggingFace client does; the OpenAI-compat server catalogs leave it `False` by design). Same syntax: `Wire(id, audio=True)`.
 
 An *intrinsic* flag may still legitimately differ when a specific serving path cannot expose the capability, even though the model has it. Two live examples:
@@ -29,7 +29,7 @@ An *intrinsic* flag may still legitimately differ when a specific serving path c
 - `PHI_4_MINI_3_8B` has `tools=True` as its intrinsic fact (its chat template is trained for function calling) but `tools=False` on the in-process HuggingFace client, which parses tool calls via a per-model `ToolCallFormat` and has none assigned for it. Ollama and the OpenAI-compat servers parse tool calls server-side, so they keep `tools=True`.
 - `GEMMA_4_12B` has `vision=False` on LlamaCpp (the default GGUF path loads no `mmproj` projector; vision needs one passed via `chat_handler=`) but `vision=True` on every other provider.
 
-When you introduce a divergence like these, override the flag on that catalog's `Wire` with a `why=` naming what the serving path can (or can't) deliver relative to the shared fact -- e.g. `PHI_4_MINI_3_8B`'s intrinsic fact is `tools=True`, so the HuggingFace catalog overrides it: `Wire("microsoft/Phi-4-mini-instruct", why="HF in-process client has no tool-call parse path for this model", tools=False)`. `Wire` **enforces this at import time**: overriding an intrinsic flag without `why=` raises `ValueError` before the module even finishes loading, so a silent capability mismatch can't ship. `tests/test_model_catalog_consistency.py::test_overrides_are_explained` additionally pins the exact set of overrides in `EXPECTED_OVERRIDES`, so a new one is a reviewed, deliberate addition to that set rather than something that just starts passing.
+When you introduce a divergence like these, override the flag on that catalog's `Wire` with a `why=` naming what the serving path can (or can't) deliver relative to the shared fact. For example, `PHI_4_MINI_3_8B`'s intrinsic fact is `tools=True`, so the HuggingFace catalog overrides it: `Wire("microsoft/Phi-4-mini-instruct", why="HF in-process client has no tool-call parse path for this model", tools=False)`. `Wire` **enforces this at import time**: overriding an intrinsic flag without `why=` raises `ValueError` before the module even finishes loading, so a silent capability mismatch can't ship. `tests/test_model_catalog_consistency.py::test_overrides_are_explained` additionally pins the exact set of overrides in `EXPECTED_OVERRIDES`, so each new one is a reviewed, deliberate addition to that set.
 
 ## Basic case
 
@@ -53,7 +53,7 @@ A bare `ModelSpec` defaults the Anthropic reasoning request to `ThinkingStyle.EN
 
 `OllamaModel`, `HuggingFaceModel`, `LlamaCppModel`, and the seven `*OpenAIModel` local-server catalogs (`OllamaOpenAIModel`, `LMStudioOpenAIModel`, `VLLMOpenAIModel`, `SGLangOpenAIModel`, `HFOpenAIModel`, `LlamaServerOpenAIModel`, `OMLXOpenAIModel`) don't carry a `ModelSpec` directly. Instead, each member is a `Wire(id)` that resolves against the shared `MODEL_FACTS` table (`aimu/models/_catalog.py`), keyed on the cross-provider enum-member name. Adding a model to one of these catalogs is a two-step process:
 
-**1. Add the model's intrinsic facts to `MODEL_FACTS`, once** -- skip this step if another local-runtime catalog already carries the same enum-member name (the facts already exist):
+**1. Add the model's intrinsic facts to `MODEL_FACTS`, once**. Skip this step if another local-runtime catalog already carries the same enum-member name (the facts already exist):
 
 ```python
 # aimu/models/_catalog.py
@@ -67,7 +67,7 @@ MODEL_FACTS: dict[str, ModelFacts] = {
 }
 ```
 
-**2. Add a `Wire(id)` to the provider catalog** -- just the wire id that runtime's server accepts; the capability flags and sampling profile resolve from `MODEL_FACTS` automatically:
+**2. Add a `Wire(id)` to the provider catalog**: just the wire id that runtime's server accepts; the capability flags and sampling profile resolve from `MODEL_FACTS` automatically:
 
 ```python
 # aimu/models/providers/ollama.py
@@ -81,7 +81,7 @@ Only pass a keyword to `Wire` when this serving path can't deliver an intrinsic 
 
 ## With custom generation kwargs
 
-Some models work best with specific sampling parameters. `generation_kwargs` is an intrinsic property of the weights (the card's tuned sampling row), so on a **local-runtime catalog** it belongs in `MODEL_FACTS`, not on the individual `Wire`s -- every catalog serving that name picks it up automatically:
+Some models work best with specific sampling parameters. `generation_kwargs` is an intrinsic property of the weights (the card's tuned sampling row), so on a **local-runtime catalog** it belongs in `MODEL_FACTS` (not on each catalog's `Wire`), where every catalog serving that name picks it up automatically:
 
 ```python
 # aimu/models/_catalog.py
@@ -113,11 +113,11 @@ replacement. Four tiers apply, lowest precedence first, identically on every pro
 | Tier | Source | Set by |
 |------|--------|--------|
 | 1 | `Client.DEFAULT_GENERATE_KWARGS` | the library, for parameters nobody else sets (`max_tokens`) |
-| 2 | `ModelSpec.generation_kwargs` (or `nonthinking_generation_kwargs`) | **you, here** -- via `MODEL_FACTS` on a local-runtime catalog, or directly on a cloud catalog's `ModelSpec` |
+| 2 | `ModelSpec.generation_kwargs` (or `nonthinking_generation_kwargs`) | **you, here**, via `MODEL_FACTS` on a local-runtime catalog, or directly on a cloud catalog's `ModelSpec` |
 | 3 | `client.default_generate_kwargs` | the user, for every call on that client instance |
 | 4 | `chat(generate_kwargs={...})` | the user, for one call |
 
-Tier 1 sits *under* your profile deliberately, so the library's own `temperature=0.1` cannot
+Tier 1 sits *under* your profile so the library's own `temperature=0.1` cannot
 quietly beat a card's tuned value. Tiers 3 and 4 sit over it because they are explicit
 instructions from the caller. The chain is applied by `_resolve_generate_kwargs()` (shared via `_GenerateKwargsMixin`, backed
 by `merge_generate_kwargs()` in `aimu/models/_internal/generate_kwargs.py`),
@@ -175,7 +175,7 @@ and [Add or update a provider](add-new-provider.md) for the reserved-key contrac
 
 ## HuggingFace provider-specific extras
 
-`HuggingFaceModel` is a local-runtime catalog, so its members are `Wire`s like any other -- but it also carries extra positional values for the tool-call response format and a thinking-template flag:
+`HuggingFaceModel` is a local-runtime catalog, so its members are `Wire`s like any other, but it also carries extra positional values for the tool-call response format and a thinking-template flag:
 
 ```python
 # aimu/models/providers/hf/text.py
@@ -193,7 +193,7 @@ class HuggingFaceModel(Model):
     )
 ```
 
-`tools=True`/`thinking=True` for both still come from their `MODEL_FACTS["QWEN_3_8B"]` / `MODEL_FACTS["QWEN_3_5_9B"]` entries, exactly as in any other local-runtime catalog; `Wire` here just happens to sit inside a 2- or 3-tuple instead of standing alone as the whole member value.
+`tools=True`/`thinking=True` for both still come from their `MODEL_FACTS["QWEN_3_8B"]` / `MODEL_FACTS["QWEN_3_5_9B"]` entries, as in any other local-runtime catalog; `Wire` here sits inside a 2- or 3-tuple alongside the extras.
 
 Pick `ToolCallFormat.XML` / `JSON_OBJECT` / `JSON_ARRAY` / `BRACKETED` / `NA` based on how the base model emits tool calls. See existing entries in `aimu/models/providers/hf/text.py` for examples per model family.
 
@@ -286,7 +286,7 @@ Because these specs carry behaviour the runtime depends on (e.g. `pipeline_class
 
 ## Custom models
 
-For a one-off model not worth adding to the catalog, construct the spec yourself and pass the object (not a string) to the client. This is an explicit, deliberate escape hatch where you supply every capability flag:
+For a one-off model not worth adding to the catalog, construct the spec yourself and pass the object (not a string) to the client. This is an explicit escape hatch where you supply every capability flag:
 
 ```python
 from aimu.models import ImageClient
@@ -296,7 +296,7 @@ spec = HuggingFaceImageSpec("my-org/my-diffusion-model", pipeline_class="StableD
 client = ImageClient(spec)   # accepted: you've stated the capabilities explicitly
 ```
 
-If the model is genuinely best-of-class, prefer adding it to the enum so everyone benefits.
+If the model is best-of-class, prefer adding it to the enum so everyone benefits.
 
 ## Verify
 

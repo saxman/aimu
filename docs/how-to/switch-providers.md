@@ -2,7 +2,7 @@
 
 Every AIMU client implements the same `BaseModelClient` interface, so swapping backends is a one-line change. `ModelClient` is the factory; it accepts either a `Model` enum member or a `"provider:model_id"` string.
 
-That is worth more than the refactoring convenience: it is what makes comparing models cheap. Run the same task on three providers and the only thing that varied is the model, so the difference you see is the models' and not your harness's. [Compare models](compare-models.md) is that loop end to end.
+That is worth more than the refactoring convenience: it is what makes comparing models cheap. Run the same task on three providers and the only thing that varied is the model. [Compare models](compare-models.md) is that loop end to end.
 
 ## Use a model string
 
@@ -27,7 +27,7 @@ client = aimu.client("vllm:Qwen/Qwen3-8B@http://gpu-box:8000/v1")
 client = aimu.client("ollama:qwen3.5:9b@http://gpu-box:11434")
 ```
 
-This is the string-form equivalent of a constructor kwarg (see [Pass provider-specific kwargs](#pass-provider-specific-kwargs)); use whichever fits how the model is configured. Each provider takes its own SDK's spelling — `base_url=` for the OpenAI-compatible providers, `host=` for the native `ollama` one:
+This is the string-form equivalent of a constructor kwarg (see [Pass provider-specific kwargs](#pass-provider-specific-kwargs)); use whichever fits how the model is configured. Each provider takes its own SDK's spelling: `base_url=` for the OpenAI-compatible providers, `host=` for the native `ollama` one:
 
 ```python
 client = aimu.client("vllm:Qwen/Qwen3-8B", base_url="http://gpu-box:8000/v1")
@@ -50,7 +50,7 @@ Constructing a client does not download the model. `pull=True` on the client, or
 
 ### Local discovery stays env-driven
 
-`host=` and `base_url=` configure *one client*. They are invisible to the local-availability probes behind [`aimu.available_text_models()`](../reference/provider-matrix.md), the omitted-`model` default, and ambiguous bare-name resolution — those run before any client exists, so they read `OLLAMA_HOST` (else `127.0.0.1:11434`) for Ollama and each OpenAI-compatible provider's *default* `base_url` for the local servers. Export `OLLAMA_HOST` when you want discovery to see a remote server too:
+`host=` and `base_url=` configure *one client*. They are invisible to the local-availability probes behind [`aimu.available_text_models()`](../reference/provider-matrix.md), the omitted-`model` default, and ambiguous bare-name resolution. Those run before any client exists, so they read `OLLAMA_HOST` (else `127.0.0.1:11434`) for Ollama and each OpenAI-compatible provider's *default* `base_url` for the local servers. Export `OLLAMA_HOST` when you want discovery to see a remote server too:
 
 ```bash
 export OLLAMA_HOST=http://gpu-box:11434
@@ -73,9 +73,9 @@ client = aimu.client("openai-compat:my-model@http://gpu-box:9000/v1;tools")
 Notes:
 
 - `@<endpoint>` is accepted by the local providers (`ollama`, `llamaserver`, `lmstudio`, `vllm`, `hf-openai`, `sglang`, `ollama-openai`, `omlx`) and the generic `openai-compat` prefix. Passing it to a cloud or in-process provider raises `ValueError`.
-- **Ad-hoc ids are narrower than endpoints.** The native `ollama` provider accepts an endpoint but stays catalog-only: its ids are registry tags whose capabilities AIMU knows, so `ollama:some-unknown-tag` raises rather than becoming an ad-hoc model. The ad-hoc form is for providers whose ids are user-chosen (a GGUF filename, an oMLX directory name, an LM Studio loaded-model key).
+- **Ad-hoc ids are narrower than endpoints.** The native `ollama` provider accepts an endpoint but stays catalog-only: its ids are registry tags whose capabilities AIMU knows, so `ollama:some-unknown-tag` raises. The ad-hoc form is for providers whose ids are user-chosen (a GGUF filename, an oMLX directory name, an LM Studio loaded-model key).
 - The generic `openai-compat` prefix always requires `@<base_url>` (it has no default) and always takes an ad-hoc id.
-- Flags apply only to ad-hoc ids, and an omitted flag defaults to `False`, so declare `;tools` (etc.) for the capabilities your model actually has. Passing flags with a catalog id raises `ValueError` — the catalog already declares its capabilities.
+- Flags apply only to ad-hoc ids, and an omitted flag defaults to `False`, so declare `;tools` (etc.) for the capabilities your model actually has. Passing flags with a catalog id raises `ValueError`, since the catalog already declares its capabilities.
 - No authentication is added; the endpoint is assumed unauthenticated (`api_key` is unset).
 
 ## Use an enum member
@@ -133,7 +133,7 @@ export AIMU_LANGUAGE_MODEL="ollama:qwen3.5:9b@http://gpu-box:11434"
 
 That pins the client only. Discovery stays endpoint-blind, so export `OLLAMA_HOST=http://gpu-box:11434` alongside it when `available_text_models()` should see the remote server's models as well.
 
-To inspect or choose among what's available instead of taking the auto-pick:
+To inspect what's available, or choose from it yourself:
 
 ```python
 aimu.available_text_models()            # list[Model]: locally loadable models, provider-priority order
@@ -184,10 +184,10 @@ aimu.client("ollama:qwen4:35b-a3b")
 **`hf` and `llamacpp` are not MLX paths.** `HuggingFaceClient` is torch/`transformers` and
 `LlamaCppClient` is GGML/GGUF; neither can load MLX's quantized safetensors layout. `mlx-community`
 models are hosted on the HuggingFace Hub but only mlx-lm/mlx-vlm can execute them, so AIMU reaches
-MLX through servers rather than an in-process client.
+MLX only through servers.
 
 oMLX ids are **`--model-dir` subdirectory names**, so the catalog can only ever be a convention.
-For any other layout, declare the model ad hoc — flags default to `False`, so spell them out:
+For any other layout, declare the model ad hoc; flags default to `False`, so spell them out:
 
 ```python
 aimu.client("omlx:my-own-conversion-4bit;tools,thinking,vision")
@@ -238,7 +238,7 @@ client = aimu.client("vllm:Qwen/Qwen3-8B", timeout=30, max_retries=5)
 
 These are SDK-native (the `anthropic` and `openai` SDKs implement timeout + retry), so the names and behavior match those SDKs exactly. Unset values fall back to each SDK's defaults.
 
-Two caveats:
+Not every provider takes both:
 
 - **Ollama** (native provider) supports `timeout` but has no request-retry; passing `max_retries` raises `ValueError`. Use the `ollama-openai` provider (which routes through the OpenAI SDK) if you need retries against Ollama.
 - **In-process providers** (`hf:`, `llamacpp:`) run locally with no HTTP request, so they don't accept `timeout` / `max_retries` (passing them raises `TypeError`).
@@ -272,7 +272,7 @@ agent = Agent(client, "You are a helpful assistant.", tools=[...])   # resilient
 
 Notes:
 
-- **What triggers failover.** By default any `Exception`. Narrow it with `retry_on=` (e.g. `FallbackClient([...], retry_on=(TimeoutError, ConnectionError))`) so permanent errors surface immediately instead of being masked.
+- **What triggers failover.** By default any `Exception`. Narrow it with `retry_on=` (e.g. `FallbackClient([...], retry_on=(TimeoutError, ConnectionError))`) so permanent errors surface immediately.
 - **Capabilities** (`is_thinking_model`, `model`, etc.) reflect the **first** client, so use capability-compatible clients in one set.
 - **Streaming** fails over only before the first chunk is emitted; an error mid-stream propagates rather than replaying.
 - **Async:** `aio.AsyncFallbackClient` is the one-for-one async twin.
@@ -301,7 +301,7 @@ agent.run("Second question")   # reads back everything the first run sent
 - **Below the minimum size** the API doesn't cache, and raises no error. The minimum depends on the model: 512 tokens on the 5.x models, more on older ones.
 - **Compaction breaks the prefix.** A compaction that changes an earlier message makes everything after that point a cache miss, so a trim that moves on every request rewrites the cache on every request. Each rewrite is billed at the 1.25x write rate and nothing is read back, so in that case the flag costs more than leaving it off. A change to the advertised tools (a forced final answer with tools disabled, a tool group loading) misses the same way, once. See [Compacting at the budget changes every request](../explanation/context-management.md#compacting-at-the-budget-changes-every-request).
 - **Very long single requests.** Anthropic looks back about 20 positions from a breakpoint for a cached prefix, so one request that adds more than about 20 content blocks (many images, say) can miss the cache once. Parallel tool calls and their results each count as one position, so wide tool turns are not affected.
-- **Observe it.** When the response reports caching, `client.last_usage` includes `cache_creation_input_tokens` (tokens written to the cache) and `cache_read_input_tokens` (tokens read from it).
+- **Observe it.** When the response reports caching, `client.last_usage` includes `cache_creation_input_tokens` (tokens written to the cache) and `cache_read_input_tokens` (tokens read from it). Both are part of `input_tokens`, which counts the whole prompt as it does on every provider; the input billed at the ordinary rate is `input_tokens` minus the two.
 
 ## Failure modes
 

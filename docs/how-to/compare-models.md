@@ -1,17 +1,17 @@
 # Compare models
 
-Finding out what a model can actually do means running it against something and looking at what
+Finding out what a model can do means running it against something and looking at what
 came back, then running a different model against the same thing. This guide is the loop: what a
 model claims it can do, what it produces, what it cost, and how to scale that from one prompt to a
 dataset.
 
-Everything here works because a provider swap is a string change, so the difference you observe is
-the models' and not your harness's.
+Everything here works because a provider swap is a string change, so any difference you observe comes
+from the models.
 
 ## 1. What does this model claim it can do?
 
-Capabilities are declared on the model spec, not discovered at runtime, so you can read them before
-spending a token. Any client exposes the enum member it was built from:
+Capabilities are declared on the model spec, so you can read them before spending a token. Any
+client exposes the enum member it was built from:
 
 ```python
 import aimu
@@ -41,13 +41,13 @@ aimu.resolve_model_enum("QWEN_3_8B")                 # searches every installed 
 aimu.resolve_model_enum("anthropic:claude-sonnet-4-6")
 ```
 
-When a bare name ships under several providers, AIMU picks one that's available locally and says so
-at `WARNING` level rather than choosing silently. Pin the provider with a full
-`"provider:model_id"` string when the choice matters, which for a comparison it usually does.
+When a bare name ships under several providers, AIMU picks one that's available locally and logs the
+choice at `WARNING` level. Pin the provider with a full `"provider:model_id"` string when the choice
+matters, which for a comparison it usually does.
 
-A claim AIMU doesn't ship a spec for raises rather than running with guessed capabilities. That is
-deliberate: a wrong guess about tool support or a context window shows up as a confusing failure
-three layers down. See [add a new model](add-new-model.md) to register one, or the
+A claim AIMU doesn't ship a spec for raises. AIMU never guesses capabilities, because a wrong guess
+about tool support or a context window shows up as a confusing failure three layers down. See
+[add a new model](add-new-model.md) to register one, or the
 [model matrix](../reference/model-matrix.md) for the full table.
 
 To see what you can run right now without downloading anything:
@@ -98,15 +98,15 @@ client.last_usage
 ```
 
 Streaming populates it too, but only once the stream is fully consumed; reading it mid-stream gives
-`None`. AIMU reports tokens and not dollars, deliberately: a price table would be stale within
-weeks, and the token counts are the part that doesn't change.
+`None`. AIMU reports tokens only: a price table would be stale within weeks, and the token counts
+are the part that doesn't change.
 
 ## 4. What did each one actually do?
 
-An answer string hides the interesting part. Two ways to see the work.
+An answer string hides the interesting part. You can see the work as it happens or afterwards.
 
-**Watch it happen.** A streamed run is labelled by phase, so reasoning, tool calls, and output are
-separable rather than concatenated:
+**Watch it happen.** A streamed run is labelled by phase, so reasoning, tool calls, and output
+stay separable:
 
 ```python
 for chunk in client.chat("How many r's in strawberry?", stream=True):
@@ -143,9 +143,9 @@ for effort in [False, "low", "high"]:
     print(effort, client.last_usage["output_tokens"], reply)
 ```
 
-A model that can't honour the request warns and answers anyway rather than raising, so this loop
-survives being pointed at a different model. Which models can actually be steered is the ◆ column
-in the [model matrix](../reference/model-matrix.md); the mechanics are in
+A model that can't honour the request warns and answers anyway, so this loop survives being pointed
+at a different model. Which models can be steered is the ◆ column in the
+[model matrix](../reference/model-matrix.md); the mechanics are in
 [control thinking effort](control-thinking.md).
 
 ## 6. Scale it to a dataset
@@ -193,10 +193,9 @@ results = benchmark.run({
 })
 ```
 
-That is the comparison worth running: not just which model is better, but whether the scaffolding
-you built around it earned its keep. See [benchmark models](benchmark-models.md) for the harness in
-detail and [integrate DeepEval](integrate-deepeval.md) for metric-based scoring instead of a
-free-text judge.
+That is the comparison worth running: it tells you whether the scaffolding you built around it
+earned its keep. See [benchmark models](benchmark-models.md) for the harness in detail and
+[integrate DeepEval](integrate-deepeval.md) for metric-based scoring.
 
 ## When a model isn't reachable
 

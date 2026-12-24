@@ -12,7 +12,7 @@ its own README with run commands.
 | [personal-assistant/](https://github.com/saxman/aimu/tree/main/examples/personal-assistant) | An always-on, single-user assistant (OpenClaw / Hermes style) assembled from AIMU primitives: a `CLIChannel`, a `Scheduler` for proactive reminders, and a `SkillAgent` that authors its own skills. | [Build a personal assistant](how-to/build-personal-assistant.md) |
 | [skills/](https://github.com/saxman/aimu/tree/main/examples/skills) | Demo `SKILL.md` skills (`haiku-poet`, `unit-converter`) for `SkillAgent` discovery, exposed as `aimu.paths.skills`. | [Use skills](how-to/use-skills.md) |
 
-The text-refinement and image-refinement families are deliberately the **same task in two
+The text-refinement and image-refinement families are the **same task in two
 modalities**. Read them side by side: the difference between *who drives the loop* (code vs. agent
 vs. workflow) and *which search strategy* wins (greedy vs. hill-climbing vs. annealing) is
 independent of whether the artifact is a string or an image, a concrete take on

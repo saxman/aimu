@@ -2,7 +2,7 @@
 
 AIMU follows the taxonomy from *[Building Effective Agents](https://www.anthropic.com/engineering/building-effective-agents)*. The split between autonomous agents and code-controlled workflows is the most important conceptual divide in the library, and worth understanding before you build anything non-trivial.
 
-In code, every runnable unit implements the single `Runner` ABC and is exported from `aimu.agents`. The agent-vs-workflow split is a *conceptual category* over concrete classes, not a type hierarchy: `Agent` / `SkillAgent` / `OrchestratorAgent` are agent-shaped; `Chain` / `Router` / `Parallel` / `EvaluatorOptimizer` / `PlanExecuteEvaluator` are workflow-shaped. The distinction lives in the docs.
+In code, every runnable unit implements the single `Runner` ABC and is exported from `aimu.agents`. The agent-vs-workflow split is a *conceptual category* over concrete classes: `Agent` / `SkillAgent` / `OrchestratorAgent` are agent-shaped; `Chain` / `Router` / `Parallel` / `EvaluatorOptimizer` / `PlanExecuteEvaluator` are workflow-shaped. The distinction lives in the docs.
 
 ## The distinction
 
@@ -32,13 +32,13 @@ Rules of thumb:
 
 ## Why the split matters
 
-The taxonomy isn't just nomenclature. It's a question about *who controls the loop*.
+The taxonomy is a question about *who controls the loop*.
 
 Autonomous agents are powerful but expensive: every step the model decides is a round-trip, with full message history. They're also harder to reason about. When something goes wrong, you have to trace through what the model decided, not what your code did.
 
-Workflows are constrained but predictable. Each step has a known purpose. Failures are localised. Latency is bounded by the number of steps in the code, not by however many tool rounds the model wants.
+Workflows are constrained but predictable. Each step has a known purpose. Failures are localised. Latency is bounded by the number of steps in the code.
 
-For most production systems, workflows do more of the work than people expect. Autonomous agents are best at the *leaves*, at points where the task genuinely is "use these tools to figure out what to do next".
+For most production systems, workflows do more of the work than people expect. Autonomous agents are best at the *leaves*, at points where the task is "use these tools to figure out what to do next".
 
 ## In AIMU
 
@@ -68,7 +68,7 @@ Use `OrchestratorAgent.assemble(client, system_message, workers=[...])` for the 
 
 ### Static orchestration vs dynamic spawning
 
-`OrchestratorAgent` wires a **fixed roster** of workers up front — the orchestrator LLM only chooses *among* them. When you instead want the LLM to decide the roster at runtime — how many sub-agents to launch and what each one does — give it a `spawn_subagent` tool built by [`make_subagent_tool`](../how-to/spawn-subagents.md). Each spawn is a fresh `Agent` with its own isolated context, and several spawned in one turn run in parallel (via `concurrent_tool_calls`).
+`OrchestratorAgent` wires a **fixed roster** of workers up front: the orchestrator LLM only chooses *among* them. When you instead want the LLM to decide the roster at runtime (how many sub-agents to launch and what each one does), give it a `spawn_subagent` tool built by [`make_subagent_tool`](../how-to/spawn-subagents.md). Each spawn is a fresh `Agent` with its own isolated context, and several spawned in one turn run in parallel (via `concurrent_tool_calls`).
 
 Both reduce to `subagent.run(task)`; the difference is *who decides the roster*. Static orchestration when the specialists are known; dynamic spawning when the fan-out is data-dependent. Typed mode (`agent_types=`) is the middle ground: the LLM picks *how many* and *which kind*, but only from specialist types you defined.
 

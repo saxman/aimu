@@ -1,10 +1,10 @@
 # Vision & audio input
 
-In ~10 minutes you'll send images — and audio — to a capable model, from a single `chat()` call up
+In ~10 minutes you'll send images (and audio) to a capable model, from a single `chat()` call up
 through agents and workflows.
 
-This is the last tutorial; it fills in the remaining *input modalities*. (For output modalities —
-generating images, speech, or music — see the how-to guides.)
+This is the last tutorial; it fills in the remaining *input modalities*. (For output modalities, i.e.
+generating images, speech, or music, see the how-to guides.)
 
 ## Setup
 
@@ -39,7 +39,7 @@ Multiple images? Just add to the list:
 client.chat("Compare these.", images=["a.png", "b.png"])
 ```
 
-For a one-shot "look once and answer" call that *doesn't* keep history, use `generate(images=...)` —
+For a one-shot "look once and answer" call that *doesn't* keep history, use `generate(images=...)`,
 the stateless sibling of `chat()`:
 
 ```python
@@ -52,7 +52,7 @@ request time. See [how-to: handle vision](../how-to/handle-vision.md) for the pe
 ## 2. Send audio
 
 Audio input mirrors images one-for-one. Pass `audio=[...]` to an **audio-capable** model (OpenAI
-GPT-4o / GPT-4.1, Google Gemini 2.x, or HuggingFace Gemma 4 — note the Ollama build of Gemma 4 is
+GPT-4o / GPT-4.1, Google Gemini 2.x, or HuggingFace Gemma 4; note the Ollama build of Gemma 4 is
 vision-only), with the same input forms (file path, bytes, `https://` URL, or a `data:audio/...`
 URL):
 
@@ -81,7 +81,7 @@ agent = Agent(client, "You are a helpful image analyst.", name="vision-bot")
 print(agent.run("Describe the scene, then list any text you can read.", images=["./photo.jpg"]))
 ```
 
-(Streaming works here too — the same `stream=True` iterator from the
+(Streaming works here too, with the same `stream=True` iterator from the
 [Streaming tutorial](04-streaming.md).)
 
 ## 4. Images through workflows
@@ -117,7 +117,7 @@ You've completed the tutorials. You now know:
 - The full `StreamChunk` streaming API.
 - Vision and audio input into chats, agents, and workflows.
 
-For specific tasks, browse the [how-to guides](../how-to/index.md) — including
+For specific tasks, browse the [how-to guides](../how-to/index.md), including
 [generating images](../how-to/generate-images.md), [speech](../how-to/generate-speech.md), and
 [transcription](../how-to/transcribe-audio.md). For the design intent behind any of this, see the
 [explanation pages](../explanation/index.md).
