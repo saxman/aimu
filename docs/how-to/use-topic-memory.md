@@ -40,7 +40,7 @@ Give memory a store of its own. In a folder with longer documents, a few short f
 | `remember(topic, fact)` | Adds an entry dated today, and creates the topic if it is new. Skips a fact the topic already holds word for word. |
 | `search_topics(query, n_results=5)` | Finds entries across every topic, each with its topic and date. |
 | `read_topic(topic, max_lines=2000, offset=1)` | Reads a whole topic. An unknown name returns the list of topics. |
-| `edit_topic(topic, old_text, new_text)` | Replaces text inside one entry and dates it today. An empty `new_text` removes the text, and an entry left empty is removed. |
+| `edit_topic(topic, old_text, new_text)` | Replaces text inside one entry and dates it today. An empty `new_text` removes the text, and an entry left empty is removed. If the entry now says the same as another, only the edited one is kept. |
 
 The names differ from those of `make_memory_tools` and `make_document_tools`, so one agent can hold all three.
 
@@ -90,7 +90,7 @@ from aimu.memory import list_topics
 system_message = f"You remember things about these topics: {', '.join(list_topics(store))}."
 ```
 
-It leaves out a file whose name is not a topic name (lowercase letters, digits, and hyphens). The tools still reach such a file.
+It leaves out a file whose name is not a topic name (lowercase letters, digits, and hyphens). The tools still reach such a file: `Travel Plans.md` answers to `travel-plans`.
 
 ## Bring in facts from elsewhere
 

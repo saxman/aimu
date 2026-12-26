@@ -33,7 +33,7 @@ UNDATED = "Undated"
 
 _ENTRY_TITLE = re.compile(rf"\d{{4}}-\d{{2}}-\d{{2}}|{UNDATED}")
 # What would make a one-line fact something other than a paragraph: a heading marker or a code fence.
-_LEADING_MARKUP = re.compile(r"(?:#{1,6}\s+|`{3,}|~{3,})+")
+_LEADING_MARKUP = re.compile(r"(?:#{1,6}\s+|(?:`{3,}|~{3,})\s*)+")
 
 
 class _Heading(NamedTuple):
@@ -127,36 +127,53 @@ def add_entry(text: Optional[str], topic: str, fact: str, date: str) -> Optional
 def edit_entry(text: str, old_text: str, new_text: str, date: str) -> Optional[str]:
     """*text* with one occurrence of *old_text* replaced and its entry headed *date*.
 
-    An entry left empty is removed. Returns None when that leaves nothing but the file's title.
+    An *old_text* that is the whole of one entry means that entry, even where a longer one also holds it. An
+    entry left empty is removed, and so is any other entry the edited one now repeats: two that say the same
+    could never be told apart by a later edit. Returns None when nothing but the file's title is left.
 
     Raises:
         ValueError: If *old_text* does not occur exactly once, wholly inside one entry's text, or the edit
             would add, remove, or hide a heading, which would change where entries begin and end.
     """
-    if not old_text:
+    if not old_text.strip():
         raise ValueError("old_text is empty, so nothing was changed.")
-    occurrences = text.count(old_text)
-    if occurrences != 1:
-        raise ValueError(
-            f"old_text appears {occurrences} times in this topic and must appear exactly once, so nothing was "
-            "changed. Copy it exactly, with enough surrounding text to make it unique."
-        )
-    start = text.index(old_text)
+    entries = _entries(text)
+    whole = [entry for entry in entries if text[entry.body : entry.end].strip() == old_text.strip()]
+    if whole:
+        entry, old_text = whole[0], old_text.strip()
+        start = text.index(old_text, entry.body)
+    else:
+        occurrences = text.count(old_text)
+        if occurrences != 1:
+            raise ValueError(
+                f"old_text appears {occurrences} times in this topic and must appear exactly once, so nothing was "
+                "changed. Copy it exactly, with enough surrounding text to make it unique."
+            )
+        start = text.index(old_text)
+        inside = [entry for entry in entries if entry.body <= start and start + len(old_text) <= entry.end]
+        if not inside:
+            raise ValueError(
+                "old_text must lie inside one entry's text, not a heading, several entries, or the user's own notes "
+                "outside the entries. Nothing was changed."
+            )
+        entry = inside[0]
     end = start + len(old_text)
-    entry = next((entry for entry in _entries(text) if entry.body <= start and end <= entry.end), None)
-    if entry is None:
-        raise ValueError(
-            "old_text must lie inside one entry's text, not a heading, several entries, or the user's own notes "
-            "outside the entries. Nothing was changed."
-        )
-    edited = text[:start] + new_text + text[end:]
-    if [heading[:2] for heading in _headings(edited)] != [heading[:2] for heading in _headings(text)]:
+    if [h[:2] for h in _headings(text[:start] + new_text + text[end:])] != [h[:2] for h in _headings(text)]:
         raise ValueError("The edit would add, remove, or hide a heading, so nothing was changed.")
-    body = edited[entry.body : entry.end + len(new_text) - len(old_text)]
-    replacement = f"## {date}\n{body}" if body.strip() else ""
-    result = f"{(text[: entry.start] + replacement + text[entry.end :]).rstrip()}\n"
+    body = text[entry.body : start] + new_text + text[end : entry.end]
+    repeats = {_one_line(body)} - {""}
+    if whole:
+        repeats.add(_one_line(old_text))
+    result = text
+    for other in reversed(entries):
+        if other == entry:
+            result = result[: other.start] + (f"## {date}\n{body}" if body.strip() else "") + result[other.end :]
+        elif _one_line(text[other.body : other.end]) in repeats:
+            result = result[: other.start] + result[other.end :]
+    result = f"{result.rstrip()}\n"
     headings = list(_headings(result))
-    only_title = len(headings) == 1 and headings[0].level == 1 and headings[0].end == len(result)
+    title = headings[0] if len(headings) == 1 and headings[0].level == 1 else None
+    only_title = title is not None and not (result[: title.start] + result[title.end :]).strip()
     return None if only_title or not result.strip() else result
 
 

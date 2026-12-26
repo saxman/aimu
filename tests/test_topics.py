@@ -116,3 +116,44 @@ def test_list_topics_names_only_valid_top_level_topics(tmp_path):
 def test_render_topic_leaves_out_facts_that_come_to_nothing():
     """One unusable memory must not stop the rest from being brought in."""
     assert render_topic("imported", ["", "```", "a", "a"]) == "# imported\n\n## Undated\na\n"
+
+
+@pytest.mark.parametrize("above", ["My own notes.\n\n", "---\ntags: [trips]\n---\n\n"])
+def test_removing_the_last_entry_keeps_text_above_the_title(above):
+    left = edit_entry(f"{above}# travel\n\n## 2026-01-02\nLikes trains.\n", "Likes trains.", "", LATER)
+    assert left == f"{above}# travel\n"
+
+
+@pytest.mark.parametrize(
+    ("fact", "stored"),
+    [
+        ("```\n## Router reset\nHold the button.\n```", "Router reset Hold the button. ```"),
+        ("```\n```\nx", "x"),
+        ("```\n## 2020-01-01", "2020-01-01"),
+    ],
+)
+def test_markup_after_a_leading_fence_cannot_start_a_section(fact, stored):
+    text = add_entry(None, "home", fact, DAY)
+    assert text == f"# home\n\n## {DAY}\n{stored}\n"
+    assert add_entry(text, "home", fact, LATER) is None
+    assert add_entry(text, "home", "Has a cat.", LATER).count("\n## ") == 2
+
+
+def test_an_edit_that_repeats_another_entry_leaves_one_with_the_new_date():
+    text = render_topic("home", ["Lives in Oslo.", "Has a cat.", "Lives in Bergen."], DAY)
+    assert edit_entry(text, "Oslo", "Bergen", LATER) == (
+        f"# home\n\n## {LATER}\nLives in Bergen.\n\n## {DAY}\nHas a cat.\n"
+    )
+
+
+def test_old_text_that_is_one_whole_entry_wins_over_a_longer_entry_holding_it():
+    text = render_topic("family", ["The user's sister Ana is a nurse.", "Ana is a nurse."], DAY)
+    assert edit_entry(text, "Ana is a nurse.", "Ana is a doctor.", LATER) == (
+        f"# family\n\n## {DAY}\nThe user's sister Ana is a nurse.\n\n## {LATER}\nAna is a doctor.\n"
+    )
+
+
+def test_identical_entries_typed_by_hand_are_edited_as_one():
+    text = f"# home\n\n## {DAY}\nLives in Bergen.\n\n## {LATER}\nLives in Bergen.\n"
+    assert edit_entry(text, "Lives in Bergen.", "Lives in Lund.", LATER) == f"# home\n\n## {LATER}\nLives in Lund.\n"
+    assert edit_entry(text, "Lives in Bergen.", "", LATER) is None

@@ -651,13 +651,20 @@ class DocumentStore(MemoryStore):
         Raises:
             ValueError: If a file is at *path* but cannot be read, or for any reason :meth:`write` raises.
         """
-        try:
-            current = self.read(path)
-        except KeyError:
-            reason = self.unreadable_reason(path)
-            if reason:
-                raise ValueError(f"{path} cannot be read ({reason}), so nothing was written.") from None
-            current = None
+        current = None
+        # Twice, because a read can fail in passing (a cloud-synced file, a changed permission). Only a file
+        # that is not there may count as no document: change would otherwise write over text it never saw.
+        for _ in range(2):
+            try:
+                current = self.read(path)
+                break
+            except KeyError:
+                reason = self.unreadable_reason(path)
+                if reason:
+                    raise ValueError(f"{path} cannot be read ({reason}), so nothing was written.") from None
+        else:
+            if self._persist_path and os.path.lexists(self._abs_path(self._normalize(path))):
+                raise ValueError(f"{path} could not be read, so nothing was written. Try again.")
         changed = change(current)
         if changed is None:
             self.delete(path)

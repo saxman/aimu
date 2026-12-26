@@ -2444,16 +2444,31 @@ def make_topic_memory_tools(store: DocumentStore) -> list:
         return {path[1:-3]: path for path in (*listing.paths, *listing.unreadable) if path.endswith(".md")}
 
     def find(topic: str) -> tuple[str, str | None]:
-        """*topic*'s name and its path, or None if there is no such file yet. Raises ValueError for a bad name.
+        """*topic*'s name and its path, or None if there is no such file yet.
+
+        A file a person named "Travel Plans.md" answers to "travel-plans" too, so the topic is not started again
+        beside it. Raises ValueError for a bad name, and LookupError for one that several such files answer to.
 
         Matched against the listing, never by asking the disk: a disk that ignores case would answer to
         "Travel" with travel.md, and the index would then hold one file under two paths.
         """
         held = files()
         name = topic.strip().removeprefix("/").removesuffix(".md")
-        if name not in held:
-            name = normalize_topic(name)
-        return name, held.get(name)
+        if name in held:
+            return name, held[name]
+        name = normalize_topic(name)
+        if name in held:
+            return name, held[name]
+        alike = sorted(other for other in held if normalized(other) == name)
+        if len(alike) > 1:
+            raise LookupError(f"Several files could be {name!r}: {', '.join(alike)}. Use one of those names as it is.")
+        return (alike[0], held[alike[0]]) if alike else (name, None)
+
+    def normalized(name: str) -> str | None:
+        try:
+            return normalize_topic(name)
+        except ValueError:
+            return None
 
     def missing(topic: str) -> str:
         names = ", ".join(sorted(files()))
@@ -2483,7 +2498,7 @@ def make_topic_memory_tools(store: DocumentStore) -> list:
         """
         try:
             name, path = find(topic)
-        except ValueError as exc:
+        except (ValueError, LookupError) as exc:
             return str(exc)
         others = sorted(files())
         close = []
@@ -2552,6 +2567,8 @@ def make_topic_memory_tools(store: DocumentStore) -> list:
             name, path = find(topic)
         except ValueError:
             return missing(topic)
+        except LookupError as exc:
+            return str(exc)
         if path is None:
             return missing(topic)
         try:
@@ -2578,6 +2595,8 @@ def make_topic_memory_tools(store: DocumentStore) -> list:
             name, path = find(topic)
         except ValueError:
             return missing(topic)
+        except LookupError as exc:
+            return str(exc)
         if path is None:
             return missing(topic)
         left = True

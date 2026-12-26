@@ -463,3 +463,32 @@ def test_rewrite_refuses_a_file_it_cannot_read(tmp_path):
     with pytest.raises(ValueError, match="/a.md"):
         store.rewrite("/a.md", lambda text: "new")
     assert (tmp_path / "a.md").read_bytes() == b"\xff\xfe\x00bad"
+
+
+def test_rewrite_does_not_take_a_passing_read_failure_for_a_missing_file(tmp_path, monkeypatch):
+    store = DocumentStore(persist_path=str(tmp_path))
+    store.write("/a.md", "kept")
+    real, calls = store.read, []
+
+    def fails_once(path):
+        calls.append(path)
+        if len(calls) == 1:
+            raise KeyError(path)
+        return real(path)
+
+    monkeypatch.setattr(store, "read", fails_once)
+    store.rewrite("/a.md", lambda text: f"{text} and new")
+    assert real("/a.md") == "kept and new"
+
+
+def test_rewrite_refuses_a_file_that_is_there_but_keeps_failing_to_read(tmp_path, monkeypatch):
+    store = DocumentStore(persist_path=str(tmp_path))
+    store.write("/a.md", "kept")
+
+    def fails(path):
+        raise KeyError(path)
+
+    monkeypatch.setattr(store, "read", fails)
+    with pytest.raises(ValueError, match="nothing was written"):
+        store.rewrite("/a.md", lambda text: "new")
+    assert (tmp_path / "a.md").read_text() == "kept"

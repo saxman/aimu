@@ -165,3 +165,26 @@ def test_an_unreadable_topic_is_named_and_left_alone(tmp_path):
     ):
         assert "home" in reply and "cannot be read" in reply
     assert (tmp_path / "home.md").read_bytes() == bad
+
+
+def test_a_hand_named_file_is_reached_by_its_topic_name(store, tools):
+    store.write("/Travel Plans.md", "# Trips\n\n## 2026-01-02\nLikes trains.\n")
+    assert "Likes trains." in tools["read_topic"]("travel-plans")
+    assert tools["remember"]("travel plans", "The user avoids red-eye flights.").startswith(
+        "Remembered in Travel Plans."
+    )
+    assert tools["edit_topic"]("Travel plans", "trains", "ferries") == "Edited Travel Plans."
+    assert store.list_paths() == ["/Travel Plans.md"]
+
+
+def test_a_name_two_hand_named_files_share_is_not_guessed(store, tools):
+    store.write("/Home Network.md", "a")
+    store.write("/home_network.md", "b")
+    for reply in (
+        tools["read_topic"]("home-network"),
+        tools["remember"]("home-network", "The router is in the hall."),
+        tools["edit_topic"]("home-network", "a", "c"),
+    ):
+        assert "Home Network, home_network" in reply
+    assert tools["read_topic"]("Home Network") == "a"
+    assert len(store.list_paths()) == 2
