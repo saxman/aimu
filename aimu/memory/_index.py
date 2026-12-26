@@ -45,7 +45,7 @@ import weakref
 from dataclasses import dataclass
 from typing import Any, Callable, Literal, Mapping
 
-from aimu.memory._chroma import close_client, forget_system, open_client
+from aimu.memory._chroma import close_client, embedding_identity, forget_system, open_client
 from aimu.rag.bm25 import STOPWORDS
 from aimu.rag.fusion import reciprocal_rank_fusion
 from aimu.rag.splitter import split_text
@@ -265,18 +265,6 @@ def _vectors_path(index_path: str) -> str:
     return os.path.join(index_path, "vectors")
 
 
-def _embedding_identity(embedder: Any | None) -> str | None:
-    """What the index records as its embedding model: the model's id, and its output width when known.
-
-    The width is part of it because one model can be truncated to several (Matryoshka models, through
-    ``dimensions=``), and vectors of two widths cannot share a collection.
-    """
-    if embedder is None:
-        return None
-    dimensions = getattr(embedder, "dimensions", None)
-    return embedder.spec.id if dimensions is None else f"{embedder.spec.id} ({dimensions} dimensions)"
-
-
 def _is_corrupt(exc: sqlite3.DatabaseError) -> bool:
     """Whether *exc* says the database file itself is damaged, not merely busy or unreachable.
 
@@ -472,7 +460,7 @@ class PassageIndex:
         included: raised from the embedder, it is the model's provider missing, not chromadb.
         """
         try:
-            wanted = _embedding_identity(self._embedder)
+            wanted = embedding_identity(self._embedder)
         except Exception as exc:
             self._record_embedder_failure(exc)
             return None, None

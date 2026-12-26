@@ -65,3 +65,15 @@ def forget_system(path: str) -> None:
     refcounts = getattr(SharedSystemClient, "_identifier_to_refcount", None)
     if isinstance(refcounts, dict):
         refcounts.pop(path, None)
+
+
+def embedding_identity(embedder: Any | None) -> str | None:
+    """What a store records as its embedding model: the model's id, and its output width when known.
+
+    The width is part of it because one model can be truncated to several (Matryoshka models, through
+    ``dimensions=``), and vectors of two widths cannot share a collection.
+    """
+    if embedder is None:
+        return None
+    dimensions = getattr(embedder, "dimensions", None)
+    return embedder.spec.id if dimensions is None else f"{embedder.spec.id} ({dimensions} dimensions)"

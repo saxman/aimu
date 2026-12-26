@@ -35,6 +35,26 @@ store.search("x")    # RuntimeError: the store is closed
 
 A closed store cannot be used again. A persistent store's facts stay on disk, so construct a new `SemanticMemoryStore` at the same `persist_path` to keep using them. A store that is garbage-collected without `close()` is released then, but a host that builds a store per connection or per test should close each one. `close()` is declared on `MemoryStore`, so a host can close any store without checking its type.
 
+## Change the embedding model
+
+Facts are embedded with ChromaDB's built-in model unless you pass `embedding_client=`. A persistent store records which model it was built with, because vectors from two models cannot be compared: a search across them returns the wrong facts, often with no error. Opening the store with another model raises `ValueError`.
+
+To change models, pass `reembed=True`:
+
+```python
+store = SemanticMemoryStore(
+    persist_path="./memory_store",
+    embedding_client=aimu.embedding_client("ollama:nomic-embed-text"),
+    reembed=True,
+)
+```
+
+This embeds every stored fact again, then replaces the old vectors. If embedding fails partway, the store is unchanged. With a hosted model, every fact is sent to its provider. Once the recorded model matches, `reembed=True` does nothing, so it is safe to leave on. Close any other store on the same path first.
+
+A `max_distance` chosen for one model will not suit another, so check yours after a change.
+
+A store written before AIMU recorded the model is checked the first time you open it, by embedding one stored fact and comparing it with its saved vector. If you ever opened that store with two different models, pass `reembed=True` the first time: one fact cannot show a mixture.
+
 ## Distance cutoff
 
 `max_distance` filters out matches below the cosine-similarity threshold. Distance ranges from `0` (identical) to `2` (maximally dissimilar); useful range is roughly 0.3–0.6:

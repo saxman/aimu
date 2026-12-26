@@ -130,13 +130,13 @@ store.store("Paul works at Google")
 store.search("employment")
 ```
 
-A custom embedding model is not persisted in the collection config, so reopen a persistent
-store with the same `embedding_client=`.
+A persistent store records its model and refuses to open with another one. See
+[Change the embedding model](use-semantic-memory.md#change-the-embedding-model).
 
 The store embeds stored facts with `input_type="document"` and searches with
 `input_type="query"`, so a retrieval-tuned model gets its prefixes without extra wiring. A
 persistent collection built before AIMU did this, with a model that declares prefixes, holds
-unprefixed vectors: rebuild it.
+unprefixed vectors: open it once with `reembed=True`.
 
 EmbeddingGemma 2 loads only its 270M-parameter text encoder by default (the checkpoint also
 carries vision and audio encoders that `embed()` cannot use), and refuses float16, which it

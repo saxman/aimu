@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- **`SemanticMemoryStore` records its embedding model, and refuses to open with another one.** Vectors from two
+  models cannot be compared. When their widths matched, a store reopened with a different `embedding_client=`
+  returned the wrong facts with no error, and saved new facts beside the old ones with the new model's vectors. A
+  mismatch now raises `ValueError` naming both models.
+- **`SemanticMemoryStore(reembed=True)` changes a store's model.** It embeds every stored fact again and replaces the
+  old vectors only once all of them have succeeded, so a failure leaves the store as it was. It is off by default
+  because it sends every fact to the new model, which may be hosted.
+- **Stores written by earlier versions** have no model recorded. The first time one is opened, one stored fact is
+  embedded and compared with its saved vector; a match is recorded, and anything else is refused. A store built with
+  the default model is recognized without embedding anything. If you ever opened a store with two models, pass
+  `reembed=True` once to repair it: the check looks at one fact and can miss a mixture.
+
 ## v0.49.0 (2026-12-25): topic memory, editable memories, documents changed since a date, and conversation caching on Anthropic
 
 ### Topic memory

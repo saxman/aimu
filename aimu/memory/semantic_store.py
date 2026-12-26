@@ -7,6 +7,8 @@ by semantic topic (e.g. "work", "family life") or by exact subject.
 
 from __future__ import annotations
 
+import logging
+import math
 import threading
 import uuid
 import weakref
@@ -19,8 +21,26 @@ except ImportError as exc:  # pragma: no cover - exercised via tests/test_option
         raise
     raise ImportError("SemanticMemoryStore requires the [memory] extra (chromadb): pip install 'aimu[memory]'") from exc
 
-from aimu.memory._chroma import close_client, open_client
+from aimu.memory._chroma import close_client, embedding_identity, open_client
 from aimu.memory.base import MemoryStore, synchronized
+
+logger = logging.getLogger(__name__)
+
+# The collection metadata key naming the model a persistent store's vectors came from.
+_MODEL_KEY = "aimu:embedding_model"
+# The model behind Chroma's built-in embedding function, which is what embedding_client=None uses.
+_DEFAULT_MODEL = "all-MiniLM-L6-v2 (Chroma's default)"
+_REEMBED_BATCH_SIZE = 32
+# One model embeds one text to nearly the same vector each time. Hosted models and different hardware vary in
+# the last digits; another model lands nowhere near.
+_SAME_MODEL_SIMILARITY = 0.99
+
+
+def _cosine_similarity(first: Any, second: Any) -> float:
+    if len(first) != len(second):
+        return 0.0
+    norms = math.sqrt(sum(float(x) ** 2 for x in first)) * math.sqrt(sum(float(x) ** 2 for x in second))
+    return sum(float(x) * float(y) for x, y in zip(first, second)) / norms if norms else 0.0
 
 
 class _EmbeddingClientFunction(chromadb.EmbeddingFunction):
@@ -50,8 +70,7 @@ class _EmbeddingClientFunction(chromadb.EmbeddingFunction):
     def get_config(self) -> Any:
         # The wrapped live client isn't serialisable. Returning the NotImplemented sentinel
         # is ChromaDB's signal to skip embedding-function config persistence (avoids a
-        # per-call deprecation warning). Reopen a persistent store with the same
-        # embedding_client= (documented on SemanticMemoryStore).
+        # per-call deprecation warning). SemanticMemoryStore records the model itself.
         return NotImplemented
 
 
@@ -86,9 +105,22 @@ class SemanticMemoryStore(MemoryStore):
         embedding_client: Optional AIMU embedding client (e.g. from
             ``aimu.embedding_client("openai:text-embedding-3-small")``) to embed facts.
             When ``None`` (default), ChromaDB's built-in default embedding model is used,
-            preserving the original behaviour exactly. A custom embedding model is not
-            persisted in the collection config, so reopen a persistent store with the same
-            ``embedding_client=``.
+            preserving the original behaviour exactly. A persistent store records which model
+            embedded its facts, since vectors from two models cannot be compared, and opening
+            it with another raises ``ValueError``.
+        reembed: Allow a persistent store to change models: embed every stored fact again with
+            this one, then replace the old vectors. Off by default, because it sends every fact
+            to the model, which may be a hosted one. Nothing is replaced until every fact has
+            embedded, and it does nothing when the recorded model already matches. A store
+            written before the model was recorded is always embedded again. Close every other
+            store on the same path first.
+
+    Raises:
+        ValueError: The store at *persist_path* holds facts embedded by another model, and
+            *reembed* is False.
+
+    A store written by an earlier version has no model recorded. The first time it is opened, one
+    stored fact is embedded and compared with its saved vector to tell whether the model is the same.
 
     Examples:
         >>> store = SemanticMemoryStore()
@@ -107,6 +139,7 @@ class SemanticMemoryStore(MemoryStore):
         collection_name: str = "memories",
         persist_path: Optional[str] = None,
         embedding_client: Optional[Any] = None,
+        reembed: bool = False,
     ):
         path = persist_path or None
         # Every in-memory client in a process shares one Chroma system, so under the caller's name alone every
@@ -114,15 +147,13 @@ class SemanticMemoryStore(MemoryStore):
         private_collection = None if path else f"{collection_name}-{uuid.uuid4().hex}"
         self._client = open_client(chromadb, path)
 
-        collection_kwargs: dict[str, Any] = {
-            "name": private_collection or collection_name,
-            "metadata": {"hnsw:space": "cosine"},
-        }
-        if embedding_client is not None:
-            collection_kwargs["embedding_function"] = _EmbeddingClientFunction(embedding_client)
-
+        self._embedding_function = _EmbeddingClientFunction(embedding_client) if embedding_client is not None else None
         try:
-            self._collection: Any = self._client.get_or_create_collection(**collection_kwargs)
+            if private_collection:
+                self._collection: Any = self._create_collection(private_collection)
+            else:
+                model = _DEFAULT_MODEL if embedding_client is None else embedding_identity(embedding_client)
+                self._collection = self._open_persistent(collection_name, model, reembed)
         except BaseException:
             close_client(self._client)
             raise
@@ -132,6 +163,97 @@ class SemanticMemoryStore(MemoryStore):
         # Serializes the public methods so the store is safe when shared across concurrent turns
         # (which dispatch sync tools from worker threads). Re-entrant for uniformity with DocumentStore.
         self._lock = threading.RLock()
+
+    # ------------------------------------------------------------------
+    # Opening a collection with the model its vectors came from
+    # ------------------------------------------------------------------
+
+    def _function_argument(self) -> dict[str, Any]:
+        # Omitted when there is no client, since an explicit None would switch Chroma's default model off.
+        return {} if self._embedding_function is None else {"embedding_function": self._embedding_function}
+
+    def _create_collection(self, name: str, model: str | None = None) -> Any:
+        metadata = {"hnsw:space": "cosine"}
+        if model is not None:
+            metadata[_MODEL_KEY] = model
+        return self._client.get_or_create_collection(name, metadata=metadata, **self._function_argument())
+
+    def _open_persistent(self, name: str, model: str, reembed: bool) -> Any:
+        replacement = f"{name}-reembedding"
+        names = {collection.name for collection in self._client.list_collections()}
+        if name not in names:
+            if replacement not in names:
+                return self._create_collection(name, model)
+            # A re-embedding stopped after deleting the old collection, which it does only once the new one is whole.
+            self._client.get_collection(replacement, embedding_function=None).modify(name=name)
+
+        # Opened without an embedding function first: Chroma refuses a custom one on a store its default model built.
+        collection = self._client.get_collection(name, embedding_function=None)
+        recorded = (collection.metadata or {}).get(_MODEL_KEY)
+        if recorded is None and self._built_by_chroma_default(collection):
+            recorded = _DEFAULT_MODEL
+            self._record_model(collection, recorded)
+
+        if recorded != model:
+            if collection.count() == 0:
+                self._client.delete_collection(name)
+                return self._create_collection(name, model)
+            if reembed:
+                self._reembed(collection, replacement, model)
+            elif self._may_be_same_model(recorded, model) and self._embedded_by_this_model(collection):
+                self._record_model(collection, model)
+            else:
+                built_with = f"the embedding model {recorded!r}" if recorded else "another embedding model"
+                raise ValueError(
+                    f"The facts in this SemanticMemoryStore were embedded with {built_with}, and it was opened "
+                    f"with {model!r}. Vectors from two models cannot be compared, so searches would return the "
+                    "wrong facts. Open it with the model that built it, or pass reembed=True to embed every "
+                    "stored fact again with the new one."
+                )
+        return self._client.get_collection(name, **self._function_argument())
+
+    @staticmethod
+    def _may_be_same_model(recorded: str | None, model: str) -> bool:
+        # Unrecorded, or one model id with two widths: AIMU's catalogue may have learned the width since.
+        return recorded is None or recorded.split(" (")[0] == model.split(" (")[0]
+
+    @staticmethod
+    def _built_by_chroma_default(collection: Any) -> bool:
+        function = collection.configuration_json.get("embedding_function") or {}
+        return function.get("name") == "default"
+
+    @staticmethod
+    def _record_model(collection: Any, model: str) -> None:
+        # modify() replaces the metadata whole, and refuses hnsw:space, which the configuration also holds.
+        kept = {key: value for key, value in (collection.metadata or {}).items() if key != "hnsw:space"}
+        collection.modify(metadata={**kept, _MODEL_KEY: model})
+
+    def _embed_facts(self, facts: list[str]) -> list[Any]:
+        embed = self._embedding_function or chromadb.utils.embedding_functions.DefaultEmbeddingFunction()
+        return list(embed(facts))
+
+    def _embedded_by_this_model(self, collection: Any) -> bool:
+        sample = collection.get(limit=1, include=["documents", "embeddings"])
+        [vector] = self._embed_facts(sample["documents"])
+        return _cosine_similarity(vector, sample["embeddings"][0]) >= _SAME_MODEL_SIMILARITY
+
+    def _reembed(self, collection: Any, replacement: str, model: str) -> None:
+        """Replace *collection* with a copy embedded by this store's model, under the same name."""
+        name = collection.name
+        stored = collection.get(include=["documents", "metadatas"])
+        ids, facts, metadatas = stored["ids"], stored["documents"], stored["metadatas"]
+        logger.info("Embedding %d stored facts again with %s.", len(ids), model)
+        batches = [slice(start, start + _REEMBED_BATCH_SIZE) for start in range(0, len(ids), _REEMBED_BATCH_SIZE)]
+        vectors = [self._embed_facts(facts[batch]) for batch in batches]
+
+        if replacement in {existing.name for existing in self._client.list_collections()}:
+            self._client.delete_collection(replacement)  # left by a re-embedding that stopped while copying
+        copy = self._create_collection(replacement, model)
+        for batch, embeddings in zip(batches, vectors):
+            copy.add(ids=ids[batch], documents=facts[batch], metadatas=metadatas[batch], embeddings=embeddings)
+        # In this order a stop between the two leaves the whole copy, which the next open renames.
+        self._client.delete_collection(name)
+        copy.modify(name=name)
 
     @synchronized
     def close(self) -> None:
