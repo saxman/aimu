@@ -815,6 +815,8 @@
       
         
       
+        
+      
     
     
     
@@ -1780,6 +1782,34 @@
     
   
     Use document memory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/use-topic-memory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use topic memory
   
 
     
@@ -2975,6 +3005,17 @@
     <span class="md-ellipsis">
       
         make_subagent_tool
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#aimu.tools.builtin.make_topic_memory_tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        make_topic_memory_tools
       
     </span>
   </a>
@@ -4352,6 +4393,17 @@
     <span class="md-ellipsis">
       
         make_subagent_tool
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#aimu.tools.builtin.make_topic_memory_tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        make_topic_memory_tools
       
     </span>
   </a>
@@ -6882,6 +6934,35 @@ agent = Agent(client, "Break the request into subtasks and spawn a sub-agent for
               tools=[spawn], concurrent_tool_calls=True)
 print(agent.run("Compare the GDP growth of France, Japan, and Brazil since 2019."))
 </code></pre></div>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="aimu.tools.builtin.make_topic_memory_tools" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">aimu.tools.builtin.make_topic_memory_tools</span>
+
+
+<a href="#aimu.tools.builtin.make_topic_memory_tools" class="headerlink" title="Permanent link">&para;</a></h2>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">make_topic_memory_tools</span><span class="p">(</span><span class="n">store</span><span class="p">:</span> <span class="n">DocumentStore</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents first">
+
+        <p>Build <code>remember</code>, <code>search_topics</code>, <code>read_topic</code>, and <code>edit_topic</code>: memory in files a person can edit.</p>
+<p>Where :func:<code>make_memory_tools</code> keeps each fact in a vector store, these keep facts in Markdown files, one
+per topic, in <em>store</em>'s folder. A fact is corrected in place, a whole topic is one read, and anyone can open,
+edit, or delete the files. An embedding client on the store lets a search match meaning as well as words::</p>
+<div class="language-text highlight"><pre><span></span><code>store = DocumentStore(persist_path="./memory", index_path="./memory-index", extensions=[".md"])
+agent = Agent(client, tools=make_topic_memory_tools(store))
+</code></pre></div>
+<p>Give memory a store of its own. Beside a folder of documents, a few short facts are easily outranked.</p>
+<p><code>remember</code> only adds. <code>edit_topic</code> can erase, with no undo, so gate it with <code>tool_approval</code> to confirm
+each change. The names are distinct from every other memory and document tool's, so an agent can hold both.</p>
 
 
     </div>

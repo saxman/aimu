@@ -815,6 +815,8 @@
       
         
       
+        
+      
     
     
     
@@ -1800,6 +1802,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../../how-to/use-topic-memory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use topic memory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../../how-to/search-document-folders/" class="md-nav__link">
         
   
@@ -2742,6 +2772,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#aimu.memory.DocumentStore.rewrite" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        rewrite
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#aimu.memory.DocumentStore.list_paths" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3010,6 +3051,28 @@
     <span class="md-ellipsis">
       
         search_collections
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#aimu.memory.list_topics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        list_topics
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#aimu.memory.render_topic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        render_topic
       
     </span>
   </a>
@@ -4031,6 +4094,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#aimu.memory.DocumentStore.rewrite" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        rewrite
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#aimu.memory.DocumentStore.list_paths" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4299,6 +4373,28 @@
     <span class="md-ellipsis">
       
         search_collections
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#aimu.memory.list_topics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        list_topics
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#aimu.memory.render_topic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        render_topic
       
     </span>
   </a>
@@ -5441,6 +5537,100 @@ enough surrounding text to make the match unique.</p>
             <td>
               <div class="doc-md-description">
                 <p>If <em>old_str</em> is absent, or appears more than once.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="aimu.memory.DocumentStore.rewrite" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">rewrite</span>
+
+
+<a href="#aimu.memory.DocumentStore.rewrite" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">rewrite</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">change</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Replace the document at <em>path</em> with what <em>change</em> makes of its current text, in one step.</p>
+<p>A caller that reads, decides, and writes in separate calls can lose another thread's write made in
+between. Here the store's lock is held throughout, so <em>change</em> must be quick and must not wait on
+another thread that uses this store. It does not cover other programs editing the same file.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>path</code>
+            </td>
+            <td>
+                  <code><span title="str">str</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Memory path of the document.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>change</code>
+            </td>
+            <td>
+                  <code><span title="collections.abc.Callable">Callable</span>[[<span title="typing.Optional">Optional</span>[<span title="str">str</span>]], <span title="typing.Optional">Optional</span>[<span title="str">str</span>]]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Given the current text, or None if there is no document, returns the new text, or None
+to delete the document. If it raises, nothing is written.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<p><span class="doc-section-title">Raises:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="ValueError">ValueError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>If a file is at <em>path</em> but cannot be read, or for any reason :meth:<code>write</code> raises.</p>
               </div>
             </td>
           </tr>
@@ -7233,6 +7423,49 @@ paper filed in two collections) is returned once, at its best rank, with the oth
           </tr>
       </tbody>
     </table>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="aimu.memory.list_topics" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">aimu.memory.list_topics</span>
+
+
+<a href="#aimu.memory.list_topics" class="headerlink" title="Permanent link">&para;</a></h2>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">list_topics</span><span class="p">(</span><span class="n">store</span><span class="p">:</span> <span class="n">DocumentStore</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents first">
+
+        <p>The topics <em>store</em> holds, sorted. Reads no file.</p>
+<p>Only valid topic names, so the result is safe to put in a system message: a file somebody named by hand
+("Travel Plans.md", or a sentence) is left out, as is anything in a subfolder.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="aimu.memory.render_topic" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">aimu.memory.render_topic</span>
+
+
+<a href="#aimu.memory.render_topic" class="headerlink" title="Permanent link">&para;</a></h2>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">render_topic</span><span class="p">(</span><span class="n">topic</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">facts</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">date</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">UNDATED</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents first">
+
+        <p>A new topic file holding <em>facts</em>, one entry each, for bringing memories in from elsewhere.</p>
+<p>Repeated and empty facts are left out.</p>
 
 
     </div>

@@ -815,6 +815,8 @@
       
         
       
+        
+      
     
     
     
@@ -1780,6 +1782,34 @@
     
   
     Use document memory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../how-to/use-topic-memory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use topic memory
   
 
     
@@ -3285,16 +3315,38 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#unreleased" class="md-nav__link">
+  <a href="#v0490-2026-12-25-topic-memory-editable-memories-documents-changed-since-a-date-and-conversation-caching-on-anthropic" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Unreleased
+        v0.49.0 (2026-12-25): topic memory, editable memories, documents changed since a date, and conversation caching on Anthropic
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Unreleased">
+    <nav class="md-nav" aria-label="v0.49.0 (2026-12-25): topic memory, editable memories, documents changed since a date, and conversation caching on Anthropic">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#topic-memory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Topic memory
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#search" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Search
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#agents" class="md-nav__link">
@@ -6201,16 +6253,38 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#unreleased" class="md-nav__link">
+  <a href="#v0490-2026-12-25-topic-memory-editable-memories-documents-changed-since-a-date-and-conversation-caching-on-anthropic" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Unreleased
+        v0.49.0 (2026-12-25): topic memory, editable memories, documents changed since a date, and conversation caching on Anthropic
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Unreleased">
+    <nav class="md-nav" aria-label="v0.49.0 (2026-12-25): topic memory, editable memories, documents changed since a date, and conversation caching on Anthropic">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#topic-memory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Topic memory
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#search" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Search
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#agents" class="md-nav__link">
@@ -9082,7 +9156,28 @@ not this stub.
 -->
 
 <h1 id="changelog">Changelog<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
-<h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
+<h2 id="v0490-2026-12-25-topic-memory-editable-memories-documents-changed-since-a-date-and-conversation-caching-on-anthropic">v0.49.0 (2026-12-25): topic memory, editable memories, documents changed since a date, and conversation caching on Anthropic<a class="headerlink" href="#v0490-2026-12-25-topic-memory-editable-memories-documents-changed-since-a-date-and-conversation-caching-on-anthropic" title="Permanent link">&para;</a></h2>
+<h3 id="topic-memory">Topic memory<a class="headerlink" href="#topic-memory" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong><code>make_topic_memory_tools(store)</code> gives an agent memory in Markdown files, one per topic</strong> (<code>aimu.tools.builtin</code>,
+  re-exported from <code>aimu.aio.tools.builtin</code>). <code>remember</code>, <code>search_topics</code>, <code>read_topic</code>, and <code>edit_topic</code> work over
+  a <code>DocumentStore</code>: each fact is a section headed by the day it was last written, so a search returns that fact
+  with its topic and date, a changed fact is corrected in place, and a person can open and edit the files.
+  <code>remember</code> replies with the closest entries already stored. <code>edit_topic</code> can erase with no undo, so gate it with
+  <code>tool_approval</code> where that matters. See docs/how-to/use-topic-memory.md.</li>
+<li><strong><code>list_topics(store)</code> and <code>render_topic(topic, facts)</code></strong> (<code>aimu.memory</code>) name the topics a store holds without
+  opening a file, and write a new topic file from facts kept elsewhere.</li>
+<li><strong><code>DocumentStore.rewrite(path, change)</code></strong> replaces a document with what <code>change</code> makes of its current text, with
+  the store's lock held throughout, so another thread's write cannot be lost between the read and the write.</li>
+</ul>
+<h3 id="search">Search<a class="headerlink" href="#search" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Fix</strong> <strong>Keyword search ignores pronouns and quantity words</strong> (<code>he him his she her hers any many much</code>). They
+  are rare in short facts, so BM25 treated them as telling: "how many burgers did he want" could rank a passage
+  about somebody else first. This changes ranking for every user of <code>aimu.rag.bm25.STOPWORDS</code>: document search
+  (<code>search_passages</code>, <code>search_collections</code>), page search (<code>make_page_tools</code>), and <code>bm25_scores</code>. A query made only
+  of these words now matches nothing by keyword.</li>
+</ul>
 <h3 id="agents">Agents<a class="headerlink" href="#agents" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong><code>TruncatedTurnError</code> names <code>max_tokens</code>, and reports output tokens as well as input</strong> (<code>aimu.agents</code>,
