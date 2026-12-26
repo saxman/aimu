@@ -51,6 +51,7 @@ If you're new to AIMU, start with the [tutorials](../tutorials/index.md) instead
 - [Use sessions (multi-user)](use-sessions.md): per-conversation state keyed by `channel:sender` via `SessionStore`
 - [Use semantic memory](use-semantic-memory.md): `SemanticMemoryStore`
 - [Use document memory](use-document-memory.md): `DocumentStore`
+- [Use topic memory](use-topic-memory.md): `make_topic_memory_tools`, an agent's memory in Markdown files you can edit
 - [Retrieval-augmented generation](use-rag.md): use `aimu.rag` to chunk, retrieve, rerank, and ground answers in your documents
 
 ## Prompts and evaluation

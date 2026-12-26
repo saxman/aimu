@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### Topic memory
+
+- **`make_topic_memory_tools(store)` gives an agent memory in Markdown files, one per topic** (`aimu.tools.builtin`,
+  re-exported from `aimu.aio.tools.builtin`). `remember`, `search_topics`, `read_topic`, and `edit_topic` work over
+  a `DocumentStore`: each fact is a section headed by the day it was last written, so a search returns that fact
+  with its topic and date, a changed fact is corrected in place, and a person can open and edit the files.
+  `remember` replies with the closest entries already stored. `edit_topic` can erase with no undo, so gate it with
+  `tool_approval` where that matters. See docs/how-to/use-topic-memory.md.
+- **`list_topics(store)` and `render_topic(topic, facts)`** (`aimu.memory`) name the topics a store holds without
+  opening a file, and write a new topic file from facts kept elsewhere.
+- **`DocumentStore.rewrite(path, change)`** replaces a document with what `change` makes of its current text, with
+  the store's lock held throughout, so another thread's write cannot be lost between the read and the write.
+
+### Search
+
+- **Fix** **Keyword search ignores pronouns and quantity words** (`he him his she her hers any many much`). They
+  are rare in short facts, so BM25 treated them as telling: "how many burgers did he want" could rank a passage
+  about somebody else first. This changes ranking for every user of `aimu.rag.bm25.STOPWORDS`: document search
+  (`search_passages`, `search_collections`), page search (`make_page_tools`), and `bm25_scores`. A query made only
+  of these words now matches nothing by keyword.
+
 ### Agents
 
 - **`TruncatedTurnError` names `max_tokens`, and reports output tokens as well as input** (`aimu.agents`,

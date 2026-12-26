@@ -163,3 +163,4 @@ Registers `memory_list`, `memory_search`, `memory_read`, `memory_write`, `memory
 
 - [`aimu.memory.DocumentStore`](../reference/api/memory.md)
 - [Use semantic memory](use-semantic-memory.md)
+- [Use topic memory](use-topic-memory.md): short facts kept in this store, one file per topic

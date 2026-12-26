@@ -132,5 +132,6 @@ agent = Agent(client, tools=mem.as_tools())
 ## See also
 
 - [Use document memory](use-document-memory.md): path-based document store
+- [Use topic memory](use-topic-memory.md): facts in Markdown files, one per topic, that you can read and correct
 - [`aimu.memory.SemanticMemoryStore`](../reference/api/memory.md)
 - Notebook [12 - Memory](https://github.com/saxman/aimu/blob/main/notebooks/12-memory.qmd)
