@@ -23,8 +23,10 @@ import json
 import os
 import re
 import tempfile
+from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Lock
 from typing import Optional
 
 HANDLE_PATTERN = re.compile(r"^page-[0-9a-f]{12}$")
@@ -45,38 +47,72 @@ class Page:
     fetched_at: str
 
 
+@dataclass(frozen=True)
+class EvictedPage:
+    url: str
+
+
 class PageStore:
     """Fetched pages by handle, in memory or as plain files in a directory.
 
     A directory holds ``<handle>.md`` (the text exactly) and ``<handle>.json`` (its URL and fetch
     time), so the store is readable without AIMU. Each file is written to a temporary name and then
-    renamed, so a concurrent reader never sees half a page.
+    renamed, so a concurrent reader never sees half a page. In memory, a limit bounds both the
+    number of pages and the number of URLs remembered for recently evicted handles.
     """
 
-    def __init__(self, directory: Optional[Path] = None):
+    def __init__(self, directory: Optional[Path] = None, *, max_pages: Optional[int] = None):
+        if max_pages is not None:
+            if not isinstance(max_pages, int) or isinstance(max_pages, bool) or max_pages < 1:
+                raise ValueError(f"max_pages must be a positive integer, got {max_pages!r}")
+            if directory is not None:
+                raise ValueError("max_pages applies only to pages in memory. Omit directory to use it.")
         self._directory = Path(directory) if directory is not None else None
-        self._pages: dict[str, Page] = {}
+        self._max_pages = max_pages
+        self._pages: OrderedDict[str, Page] = OrderedDict()
+        self._evicted: OrderedDict[str, EvictedPage] = OrderedDict()
+        self._lock = Lock()
 
     def put(self, url: str, text: str) -> Page:
         handle = "page-" + hashlib.sha256(f"{url}\n{text}".encode("utf-8")).hexdigest()[:12]
         existing = self.get(handle)
-        if existing is not None:
+        if isinstance(existing, Page):
             return existing
         fetched_at = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
         page = Page(handle=handle, url=url, text=text, fetched_at=fetched_at)
         if self._directory is None:
-            self._pages[handle] = page
-        else:
-            self._directory.mkdir(parents=True, exist_ok=True)
-            self._write(f"{handle}.md", text)
-            self._write(f"{handle}.json", json.dumps({"url": url, "fetched_at": fetched_at}))
+            return self._remember(page)
+        self._directory.mkdir(parents=True, exist_ok=True)
+        self._write(f"{handle}.md", text)
+        self._write(f"{handle}.json", json.dumps({"url": url, "fetched_at": fetched_at}))
         return page
 
-    def get(self, handle: str) -> Optional[Page]:
+    def _remember(self, page: Page) -> Page:
+        # Parallel fetches of the same page can both miss the initial lookup.
+        with self._lock:
+            page = self._pages.setdefault(page.handle, page)
+            if self._max_pages is None:
+                return page
+            self._pages.move_to_end(page.handle)
+            self._evicted.pop(page.handle, None)
+            if len(self._pages) > self._max_pages:
+                handle, removed = self._pages.popitem(last=False)
+                self._evicted[handle] = EvictedPage(removed.url)
+                if len(self._evicted) > self._max_pages:
+                    self._evicted.popitem(last=False)
+            return page
+
+    def get(self, handle: str) -> Page | EvictedPage | None:
         if not HANDLE_PATTERN.match(handle):
             return None
         if self._directory is None:
-            return self._pages.get(handle)
+            with self._lock:
+                page = self._pages.get(handle)
+                if page is None:
+                    return self._evicted.get(handle)
+                if self._max_pages is not None:
+                    self._pages.move_to_end(handle)
+                return page
         try:
             # newline="" keeps "\r\n" as written, so offsets match the text the page was ranked on. open()
             # rather than Path.read_text(), which takes newline= only from Python 3.13.

@@ -52,7 +52,7 @@ from aimu.tools.result import ToolResult
 
 from . import _execute_python_worker
 from ._documents import DocumentConversionError, html_to_markdown, pdf_to_markdown
-from ._pages import OUTLINE_LIMIT, PageStore, chunks, outline
+from ._pages import OUTLINE_LIMIT, EvictedPage, Page, PageStore, chunks, outline
 from .decorator import tool
 
 if TYPE_CHECKING:
@@ -4210,6 +4210,7 @@ def make_page_tools(
     top_k: int = 5,
     chunk_chars: int = 1200,
     opening_chars: int = 6000,
+    max_pages: Optional[int] = None,
 ) -> list[Callable]:
     """Build ``fetch_page``, ``read_page``, and ``find_in_page`` over one page store.
 
@@ -4223,8 +4224,7 @@ def make_page_tools(
 
     Args:
         directory: Keep pages as plain files here (``<handle>.md`` plus ``<handle>.json``),
-            surviving the process. ``None`` keeps them in memory for the life of these tools.
-            Nothing is evicted; a directory is the caller's to prune.
+            surviving the process. You prune the directory yourself. The default is in memory.
         ranker: Scores passages against a question: ``(question, passages) -> scores``, one
             score per passage, higher is more relevant, 0 for no match. Defaults to
             :func:`aimu.rag.bm25_scores`. An embedding model ranks paraphrases that share no
@@ -4233,18 +4233,32 @@ def make_page_tools(
         chunk_chars: The longest passage, in characters.
         opening_chars: How much of the page ``fetch_page`` returns when there is no question,
             or when no passage matches it.
+        max_pages: Keep up to this many pages in memory. Fetching, reading or searching a page
+            counts as using it. The least recently used page is dropped first. For the last
+            ``max_pages`` evictions, the read tools tell you which URL to fetch again.
+            By default (``None``), pages last as long as the tools do.
 
     Raises:
-        ValueError: if ``top_k``, ``chunk_chars``, or ``opening_chars`` is less than 1.
+        ValueError: if ``top_k``, ``chunk_chars``, or ``opening_chars`` is less than 1, or if you
+            set ``max_pages`` to anything other than a positive integer or combine it with ``directory``.
     """
     for name, value in (("top_k", top_k), ("chunk_chars", chunk_chars), ("opening_chars", opening_chars)):
         if value < 1:
             raise ValueError(f"{name} must be 1 or greater, got {value}")
-    store = PageStore(Path(directory) if directory is not None else None)
+    store = PageStore(Path(directory) if directory is not None else None, max_pages=max_pages)
     score = ranker or bm25_scores
 
-    def unknown(handle: str) -> str:
-        return f"No page with handle {handle!r}. Handles look like page-0123456789ab and come from fetch_page."
+    def resolve(handle: str) -> Page | str:
+        page = store.get(handle)
+        if page is None:
+            return f"No page with handle {handle!r}. Handles look like page-0123456789ab and come from fetch_page."
+        if isinstance(page, EvictedPage):
+            return (
+                f"Page {handle} was dropped from the page store to stay within max_pages={max_pages}. "
+                f"Fetch it again with fetch_page({json.dumps(page.url)}, question=...). "
+                "If the page has changed, it will have a new handle."
+            )
+        return page
 
     def render_outline(text: str) -> str:
         headings = outline(text)
@@ -4328,9 +4342,9 @@ def make_page_tools(
         complaint = _window_complaint(offset=offset, limit=max_chars, limit_name="max_chars", unit="character")
         if complaint:
             return complaint
-        page = store.get(handle)
-        if page is None:
-            return unknown(handle)
+        page = resolve(handle)
+        if isinstance(page, str):
+            return page
         if offset > len(page.text) and offset > 1:
             return _past_end(offset=offset, total=len(page.text), unit="character", describe=f"page {handle}")
         return _window(page.text, offset=offset, limit=max_chars, unit="character", tool="read_page")
@@ -4351,9 +4365,9 @@ def make_page_tools(
             return "text must not be empty: pass the words to look for."
         if max_matches < 1:
             return f"max_matches must be 1 or greater, got {max_matches}"
-        page = store.get(handle)
-        if page is None:
-            return unknown(handle)
+        page = resolve(handle)
+        if isinstance(page, str):
+            return page
         needle = text.lower()
         matches = []
         position = 0
