@@ -4,6 +4,7 @@ Tests for MemoryStore class and the memory MCP server tools.
 
 import threading
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -401,3 +402,64 @@ def test_mcp_update_memory(mcp_store):
     assert mcp_store.list_all() == ["Paul works at Microsoft"]
     assert "No memory" in memory_mcp.update_memory("Paul works at Google", "Paul works at Apple")
     assert mcp_store.list_all() == ["Paul works at Microsoft"]
+
+
+# ---------------------------------------------------------------------------
+# DocumentStore.rewrite
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(params=["ephemeral", "on disk"])
+def rewritable(request, tmp_path):
+    return DocumentStore(persist_path=str(tmp_path / "docs") if request.param == "on disk" else None)
+
+
+def test_rewrite_passes_none_for_a_missing_document_and_creates_it(rewritable):
+    seen = []
+
+    def change(text):
+        seen.append(text)
+        return "new"
+
+    rewritable.rewrite("/a.md", change)
+    assert seen == [None]
+    assert rewritable.read("/a.md") == "new"
+
+
+def test_rewrite_passes_the_current_text(rewritable):
+    rewritable.write("/a.md", "old")
+    rewritable.rewrite("/a.md", lambda text: f"{text} and new")
+    assert rewritable.read("/a.md") == "old and new"
+
+
+def test_rewrite_returning_none_deletes(rewritable):
+    rewritable.write("/a.md", "old")
+    rewritable.rewrite("/a.md", lambda text: None)
+    assert rewritable.list_paths() == []
+
+
+def test_a_change_that_raises_writes_nothing(rewritable):
+    rewritable.write("/a.md", "old")
+
+    def refuse(text):
+        raise ValueError("no")
+
+    with pytest.raises(ValueError, match="no"):
+        rewritable.rewrite("/a.md", refuse)
+    assert rewritable.read("/a.md") == "old"
+
+
+def test_concurrent_rewrites_lose_nothing(rewritable):
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda n: rewritable.rewrite("/a.md", lambda text: f"{text or ''}{n}\n"), range(50)))
+    assert sorted(map(int, rewritable.read("/a.md").split())) == list(range(50))
+
+
+def test_rewrite_refuses_a_file_it_cannot_read(tmp_path):
+    """read() raises KeyError for a file that is there but unreadable, as for one that is not. Taking that for
+    "no document" would replace content nobody has seen."""
+    (tmp_path / "a.md").write_bytes(b"\xff\xfe\x00bad")
+    store = DocumentStore(persist_path=str(tmp_path))
+    with pytest.raises(ValueError, match="/a.md"):
+        store.rewrite("/a.md", lambda text: "new")
+    assert (tmp_path / "a.md").read_bytes() == b"\xff\xfe\x00bad"

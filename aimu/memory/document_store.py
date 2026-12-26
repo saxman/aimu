@@ -634,6 +634,36 @@ class DocumentStore(MemoryStore):
             )
         self.write(path, content.replace(old_str, new_str))
 
+    @synchronized
+    def rewrite(self, path: str, change: Callable[[Optional[str]], Optional[str]]) -> None:
+        """
+        Replace the document at *path* with what *change* makes of its current text, in one step.
+
+        A caller that reads, decides, and writes in separate calls can lose another thread's write made in
+        between. Here the store's lock is held throughout, so *change* must be quick and must not wait on
+        another thread that uses this store. It does not cover other programs editing the same file.
+
+        Args:
+            path:   Memory path of the document.
+            change: Given the current text, or None if there is no document, returns the new text, or None
+                to delete the document. If it raises, nothing is written.
+
+        Raises:
+            ValueError: If a file is at *path* but cannot be read, or for any reason :meth:`write` raises.
+        """
+        try:
+            current = self.read(path)
+        except KeyError:
+            reason = self.unreadable_reason(path)
+            if reason:
+                raise ValueError(f"{path} cannot be read ({reason}), so nothing was written.") from None
+            current = None
+        changed = change(current)
+        if changed is None:
+            self.delete(path)
+        elif changed != current:
+            self.write(path, changed)
+
     def list_paths(self, prefix: Optional[str] = None) -> list[str]:
         """
         Return all memory paths, optionally filtered by *prefix*.
