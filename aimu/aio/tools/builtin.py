@@ -32,6 +32,7 @@ from aimu.tools.builtin import (  # noqa: F401 (re-exports)
     make_memory_tools,
     make_page_tools,
     make_retrieval_tool,
+    make_topic_memory_tools,
     make_web_tools,
     misc,
     read_file,

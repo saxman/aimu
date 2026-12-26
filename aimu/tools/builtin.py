@@ -2417,6 +2417,188 @@ def make_memory_tools(store, *, allow_changes: bool = False):
     return [*tools, update_memory, delete_memory]
 
 
+def make_topic_memory_tools(store: DocumentStore) -> list:
+    """Build ``remember``, ``search_topics``, ``read_topic``, and ``edit_topic``: memory in files a person can edit.
+
+    Where :func:`make_memory_tools` keeps each fact in a vector store, these keep facts in Markdown files, one
+    per topic, in *store*'s folder. A fact is corrected in place, a whole topic is one read, and anyone can open,
+    edit, or delete the files. An embedding client on the store lets a search match meaning as well as words::
+
+        store = DocumentStore(persist_path="./memory", index_path="./memory-index", extensions=[".md"])
+        agent = Agent(client, tools=make_topic_memory_tools(store))
+
+    Give memory a store of its own. Beside a folder of documents, a few short facts are easily outranked.
+
+    ``remember`` only adds. ``edit_topic`` can erase, with no undo, so gate it with ``tool_approval`` to confirm
+    each change. The names are distinct from every other memory and document tool's, so an agent can hold both.
+    """
+    # Imported here because aimu.memory reaches back into aimu.tools while this module is loading.
+    from aimu.memory._topics import add_entry, edit_entry, normalize_topic
+
+    def files() -> dict[str, str]:
+        """Every topic file's path by the name it is addressed by, including files a person named.
+
+        Unreadable ones too, so asking for one says why it cannot be read, not that there is no such topic.
+        """
+        listing = store.listing()
+        return {path[1:-3]: path for path in (*listing.paths, *listing.unreadable) if path.endswith(".md")}
+
+    def find(topic: str) -> tuple[str, str | None]:
+        """*topic*'s name and its path, or None if there is no such file yet. Raises ValueError for a bad name.
+
+        Matched against the listing, never by asking the disk: a disk that ignores case would answer to
+        "Travel" with travel.md, and the index would then hold one file under two paths.
+        """
+        held = files()
+        name = topic.strip().removeprefix("/").removesuffix(".md")
+        if name not in held:
+            name = normalize_topic(name)
+        return name, held.get(name)
+
+    def missing(topic: str) -> str:
+        names = ", ".join(sorted(files()))
+        return f"There is no topic named {topic!r}. " + (f"Topics: {names}." if names else "Nothing is stored yet.")
+
+    def show(passage) -> str:
+        name = passage.path[1:].removesuffix(".md")
+        heading = passage.location.rsplit(" > ", 1)[-1]
+        label = f"{name}, {heading}" if heading and heading != name else name
+        return f"[{label}] {passage.text}"
+
+    def today() -> str:
+        return datetime.date.today().isoformat()
+
+    @tool
+    def remember(topic: str, fact: str) -> str:
+        """Store a lasting fact under a topic, dated today. Creates the topic if it is new.
+
+        Name the subject in the fact itself ("The user prefers trains", not "Prefers them"), because a search
+        reads only the fact, not the topic it is in. Reuse an existing topic where one fits, and put closely
+        related facts together. If the reply shows an entry this fact makes outdated, correct that entry with
+        edit_topic so the two do not disagree.
+
+        Args:
+            topic: A short topic name, such as "travel" or "home-network".
+            fact: The fact, in a sentence or a few.
+        """
+        try:
+            name, path = find(topic)
+        except ValueError as exc:
+            return str(exc)
+        others = sorted(files())
+        close = []
+        if others:
+            # Before the write: writing drops the file's vectors until the index has embedded it again.
+            try:
+                close = store.search_passages(fact, _SIMILAR_MEMORIES)
+            except Exception:
+                _logger.warning("Could not look for entries close to a new one.", exc_info=True)
+        added = True
+
+        def change(text: str | None) -> str | None:
+            nonlocal added
+            changed = add_entry(text, name, fact, today())
+            added = changed is not None
+            return changed if added else text
+
+        try:
+            store.rewrite(path or f"/{name}.md", change)
+        except (ValueError, OSError) as exc:
+            return str(exc)
+        if not added:
+            return f"Already stored in {name}; nothing was added."
+        reply = f"Remembered in {name}."
+        if path is None and others:
+            reply += f" That is a new topic. The others are: {', '.join(others)}."
+        if close:
+            reply += (
+                " The closest entries already stored are below; they may be unrelated. If the new fact makes one "
+                "outdated, correct or remove that one with edit_topic.\n" + _bullets([show(p) for p in close])
+            )
+        return reply
+
+    @tool
+    def search_topics(query: str, n_results: int = 5) -> str:
+        """Search everything remembered. Each result names its topic and the day it was last written.
+
+        Args:
+            query: What to look for, in a few words or a question.
+            n_results: Maximum number of entries to return (default 5).
+        """
+        if n_results < 1:
+            return f"n_results must be 1 or greater, got {n_results}"
+        try:
+            found = store.search_passages(query, n_results)
+        except Exception as exc:
+            _logger.warning("Topic search failed.", exc_info=True)
+            return f"The search failed: {type(exc).__name__}: {exc}"
+        if not found:
+            return "No remembered entry matches. Try other words, or read_topic to read a whole topic."
+        return "\n\n".join(show(passage) for passage in found)
+
+    @tool
+    def read_topic(topic: str, max_lines: int = 2000, offset: int = 1) -> str:
+        """Read a whole topic, up to max_lines lines starting at line offset. An unknown name lists the topics.
+
+        Args:
+            topic: The topic's name.
+            max_lines: Maximum number of lines to return (default 2000).
+            offset: 1-indexed line to start reading from (default 1, the start).
+        """
+        complaint = _window_complaint(offset=offset, limit=max_lines, limit_name="max_lines", unit="line")
+        if complaint:
+            return complaint
+        try:
+            name, path = find(topic)
+        except ValueError:
+            return missing(topic)
+        if path is None:
+            return missing(topic)
+        try:
+            lines = store.read(path).splitlines()
+        except KeyError:
+            reason = _unreadable_reason(store, path)
+            return f"{name} cannot be read: {reason}." if reason else missing(topic)
+        if offset > len(lines) and offset > 1:
+            return past_end(offset=offset, total=len(lines), unit="line", describe=name)
+        return _window(lines, offset=offset, limit=max_lines, unit="line", tool="read_topic", join="\n")
+
+    @tool
+    def edit_topic(topic: str, old_text: str, new_text: str) -> str:
+        """Correct a remembered entry in place, or remove it. The entry is dated today.
+
+        old_text must appear exactly once in the topic and lie inside one entry's text.
+
+        Args:
+            topic: The topic's name.
+            old_text: The exact text to replace, as search_topics or read_topic returned it.
+            new_text: The text to put there. Pass an empty string to delete it; an entry left empty is removed.
+        """
+        try:
+            name, path = find(topic)
+        except ValueError:
+            return missing(topic)
+        if path is None:
+            return missing(topic)
+        left = True
+
+        def change(text: str | None) -> str | None:
+            nonlocal left
+            if text is None:
+                raise ValueError(f"{name} was removed while it was being edited, so nothing was changed.")
+            changed = edit_entry(text, old_text, new_text, today())
+            left = changed is not None
+            return changed
+
+        try:
+            store.rewrite(path, change)
+        except (ValueError, OSError) as exc:
+            return str(exc)
+        return f"Edited {name}." if left else f"Edited {name}. Nothing was left in it, so the topic was removed."
+
+    return [remember, search_topics, read_topic, edit_topic]
+
+
 def make_retrieval_tool(store, *, n_results: int = 5):
     """Build a ``retrieve_context`` tool bound to *store* for retrieval-augmented agents.
 

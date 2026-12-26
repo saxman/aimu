@@ -141,4 +141,6 @@ environment allowlist).
 
 ::: aimu.tools.builtin.make_subagent_tool
 
+::: aimu.tools.builtin.make_topic_memory_tools
+
 ::: aimu.tools.builtin.make_web_tools
