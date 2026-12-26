@@ -3763,12 +3763,12 @@ passed, a <code>ValueError</code> is raised.</p>
 </span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="n">store</span><span class="o">.</span><span class="n">store</span><span class="p">(</span><span class="s2">"Paul works at Google"</span><span class="p">)</span>
 </span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="n">store</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="s2">"employment"</span><span class="p">)</span>
 </span></code></pre></div>
-<p>A custom embedding model is not persisted in the collection config, so reopen a persistent
-store with the same <code>embedding_client=</code>.</p>
+<p>A persistent store records its model and refuses to open with another one. See
+<a href="../use-semantic-memory/#change-the-embedding-model">Change the embedding model</a>.</p>
 <p>The store embeds stored facts with <code>input_type="document"</code> and searches with
 <code>input_type="query"</code>, so a retrieval-tuned model gets its prefixes without extra wiring. A
 persistent collection built before AIMU did this, with a model that declares prefixes, holds
-unprefixed vectors: rebuild it.</p>
+unprefixed vectors: open it once with <code>reembed=True</code>.</p>
 <p>EmbeddingGemma 2 loads only its 270M-parameter text encoder by default (the checkpoint also
 carries vision and audio encoders that <code>embed()</code> cannot use), and refuses float16, which it
 answers with NaN or degraded vectors rather than an error.</p>

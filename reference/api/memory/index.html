@@ -4606,7 +4606,7 @@ afterwards is the concrete store's to say.</p>
 
 
 <a href="#aimu.memory.SemanticMemoryStore" class="headerlink" title="Permanent link">&para;</a></h2>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">SemanticMemoryStore</span><span class="p">(</span><span class="n">collection_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s1">'memories'</span><span class="p">,</span> <span class="n">persist_path</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">embedding_client</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">SemanticMemoryStore</span><span class="p">(</span><span class="n">collection_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s1">'memories'</span><span class="p">,</span> <span class="n">persist_path</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">embedding_client</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">reembed</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span>
 </span></code></pre></div>
 
     <div class="doc doc-contents first">
@@ -4685,17 +4685,64 @@ are kept in memory, private to this instance, and lost on close.</p>
                 <p>Optional AIMU embedding client (e.g. from
 <code>aimu.embedding_client("openai:text-embedding-3-small")</code>) to embed facts.
 When <code>None</code> (default), ChromaDB's built-in default embedding model is used,
-preserving the original behaviour exactly. A custom embedding model is not
-persisted in the collection config, so reopen a persistent store with the same
-<code>embedding_client=</code>.</p>
+preserving the original behaviour exactly. A persistent store records which model
+embedded its facts, since vectors from two models cannot be compared, and opening
+it with another raises <code>ValueError</code>.</p>
               </div>
             </td>
             <td>
                   <code>None</code>
             </td>
           </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>reembed</code>
+            </td>
+            <td>
+                  <code><span title="bool">bool</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Allow a persistent store to change models: embed every stored fact again with
+this one, then replace the old vectors. Off by default, because it sends every fact
+to the model, which may be a hosted one. Nothing is replaced until every fact has
+embedded, and it does nothing when the recorded model already matches. A store
+written before the model was recorded is always embedded again. Close every other
+store on the same path first.</p>
+              </div>
+            </td>
+            <td>
+                  <code>False</code>
+            </td>
+          </tr>
       </tbody>
     </table>
+
+
+<p><span class="doc-section-title">Raises:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="ValueError">ValueError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The store at <em>persist_path</em> holds facts embedded by another model, and
+<em>reembed</em> is False.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+        <p>A store written by an earlier version has no model recorded. The first time it is opened, one
+stored fact is embedded and compared with its saved vector to tell whether the model is the same.</p>
 
 
 <p><span class="doc-section-title">Examples:</span></p>
