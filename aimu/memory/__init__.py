@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 # base, document_store, and the passage index are chromadb-free, so they stay eager.
 from ._index import IndexProblem, IndexStatus, Passage
+from ._topics import list_topics, render_topic
 from .base import MemoryStore
 from .document_store import CollectionPassage, DocumentInfo, DocumentListing, DocumentStore, search_collections
 
@@ -34,4 +35,6 @@ __all__ = [
     "DocumentInfo",
     "CollectionPassage",
     "search_collections",
+    "list_topics",
+    "render_topic",
 ]
