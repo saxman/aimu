@@ -1700,3 +1700,13 @@ def test_inventory_reads_no_file_contents(tmp_path, monkeypatch):
     monkeypatch.setattr(document_store_module, "pdf_to_markdown", no_reading)
     store = DocumentStore(persist_path=str(tmp_path))
     assert [info.path for info in store.inventory()] == ["/a.md", "/p.pdf"]
+
+
+def test_pronouns_do_not_outweigh_the_word_that_matters():
+    store = DocumentStore()
+    for n in range(12):
+        store.write(f"/d{n}.md", f"Burgers were on menu {n}.")
+    store.write("/colleague.md", "He said his team did as much as any, and many of them thanked him.")
+    store.write("/food.md", "Burgers: no onion.")
+    assert store.search_passages("how many onion burgers did he want on his plate", 1)[0].path == "/food.md"
+    assert store.search_passages("he him his she her hers any many much", 5) == []

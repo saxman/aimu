@@ -19,10 +19,12 @@ _TOKEN = re.compile(r"\w+")
 
 #: English function words dropped from a query before scoring. BM25's IDF stays positive, so without
 #: this every passage sharing "the" or "is" with a natural-language question scores above zero, and
-#: a caller that treats 0 as "no match" (``make_page_tools``) would never see one.
+#: a caller that treats 0 as "no match" (``make_page_tools``) would never see one. Document and topic
+#: search drop the same words: pronouns are rare in short facts, so one would outrank the word that matters.
 STOPWORDS = frozenset(
-    "a an and are as at be but by can could did do does for from had has have how i if in into is it its "
-    "me my of on or our should so than that the their them then there these they this those to us was "
+    "a an and any are as at be but by can could did do does for from had has have he her hers him his how i "
+    "if in into is it its many me much my of on or our she should so than that the their them then there "
+    "these they this those to us was "
     "we were what when where which who whom why will with would you your".split()
 )
 
