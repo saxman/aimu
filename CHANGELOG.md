@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.49.0 (2026-12-25): topic memory, editable memories, documents changed since a date, and conversation caching on Anthropic
 
 ### Topic memory
 

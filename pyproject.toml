@@ -1,6 +1,6 @@
 [project]
 name = "aimu"
-version = "0.48.0"
+version = "0.49.0"
 description = "AI Model Utilities: A generative AI framework for exploring what AI models and systems can do and how they work."
 readme = "README.md"
 requires-python = ">=3.14"
