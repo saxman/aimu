@@ -94,10 +94,12 @@ for i in range(max_iterations):
 
 ### Restoring and resuming
 
-`agent.restore(messages)` handles the one non-obvious issue: after the first `chat()`,
-the system message is prepended into `model_client.messages`. A naive restore would
-prepend it a second time. `restore()` calls `reset()` and strips any leading system
-message from the saved list before restoring.
+`agent.restore(messages)` uses your client's current system prompt. It treats a
+leading system message in the checkpoint as the old prompt and keeps later
+system messages, including summaries. If you want the restored history to
+survive the next `run()`, set the prompt on the client and leave
+`agent.system_message` unset. An agent with its own prompt resets the client
+at the start of each run.
 
 ```python
 with open("checkpoint.json") as f:

@@ -36,6 +36,36 @@ def _fake_openai_compat_client(monkeypatch):
     return LMStudioOpenAIClient(LMStudioOpenAIModel.QWEN_3_8B)
 
 
+@pytest.mark.parametrize("saved_prompt", [None, "old", "current"])
+def test_first_request_after_restore_uses_current_system_prompt(monkeypatch, saved_prompt):
+    from aimu.agents import Agent
+
+    client = _fake_openai_compat_client(monkeypatch)
+    client.system_message = "current"
+    agent = Agent(client)
+    history = [
+        {"role": "user", "content": "hello"},
+        {"role": "assistant", "content": "hi"},
+        {"role": "system", "content": "host note"},
+    ]
+    if saved_prompt:
+        history.insert(0, {"role": "system", "content": "Summary of earlier conversation:\nfirst turn"})
+    saved = [msg.copy() for msg in history]
+    if saved_prompt:
+        saved.insert(0, {"role": "system", "content": saved_prompt})
+
+    agent.restore(saved)
+    agent.run("continue")
+
+    assert client.last_request["messages"] == [
+        {"role": "system", "content": "current"},
+        *history,
+        {"role": "user", "content": "continue"},
+    ]
+    if saved_prompt:
+        assert saved[0]["content"] == saved_prompt
+
+
 def test_last_request_starts_none_and_is_cleared_by_reset():
     from helpers import MockModelClient
 
