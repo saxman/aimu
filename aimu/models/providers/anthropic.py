@@ -757,11 +757,27 @@ class AnthropicClient(BaseModelClient):
             budget = _DEFAULT_THINKING_BUDGET
         # max_tokens must exceed the thinking budget
         if kwargs.get("max_tokens", 0) <= budget:
-            kwargs["max_tokens"] = budget + 1024
+            self._raise_max_tokens(kwargs, budget + 1024)
         kwargs["thinking"] = {"type": "enabled", "budget_tokens": budget}
         # The sampling parameters are already gone: _route_sampling_kwargs drops them whenever
         # thinking is in effect, which is the only way this branch is reached.
         return kwargs
+
+    def _raise_max_tokens(self, kwargs: dict, floor: int) -> None:
+        """Raise ``max_tokens`` to *floor*, and say so when the limit raised is the caller's own."""
+        requested = kwargs.get("max_tokens")
+        kwargs["max_tokens"] = floor
+        # The merged kwargs do not say which tier a value came from, so AIMU's own default is told by value.
+        if requested is not None and requested != self.DEFAULT_GENERATE_KWARGS["max_tokens"]:
+            remedy = (
+                "Pass thinking=False to keep the lower limit."
+                if self.model.thinking_optional
+                else "This model always thinks, so a lower limit cannot be kept."
+            )
+            self._warn_once(
+                f"{self.model.value}: max_tokens={requested} leaves too little room for thinking, which counts "
+                f"toward it, so {floor} is sent. {remedy}"
+            )
 
     def _adaptive_thinking_kwargs(self, kwargs: dict, resolved) -> dict:
         """Build the thinking parameter for an ADAPTIVE-style model (see :class:`ThinkingStyle`).
@@ -798,7 +814,7 @@ class AnthropicClient(BaseModelClient):
             kwargs = self._with_effort(kwargs, resolved.level)
         # The model decides whether to think. Give thinking room within the shared max_tokens.
         if kwargs.get("max_tokens", 0) < _ADAPTIVE_THINKING_MAX_TOKENS_FLOOR:
-            kwargs["max_tokens"] = _ADAPTIVE_THINKING_MAX_TOKENS_FLOOR
+            self._raise_max_tokens(kwargs, _ADAPTIVE_THINKING_MAX_TOKENS_FLOOR)
         kwargs["thinking"] = {"type": "adaptive", "display": "summarized"}
         return kwargs
 

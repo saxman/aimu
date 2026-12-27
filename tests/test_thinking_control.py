@@ -1640,3 +1640,33 @@ def test_agentic_view_thinking_applies_when_the_agent_has_no_field():
     agent.as_model_client().chat("q", thinking="low")
 
     assert client.thinking_per_turn() == [ResolvedThinking(enabled=True, level="low")]
+
+
+@pytest.mark.parametrize(
+    "model, sent", [("CLAUDE_OPUS_5_5", 4096), ("CLAUDE_SONNET_5_5", 4096), ("CLAUDE_HAIKU_4_5", 3072)]
+)
+def test_anthropic_says_so_when_it_raises_the_callers_max_tokens(monkeypatch, caplog, model, sent):
+    from aimu.models.providers.anthropic import AnthropicModel
+
+    kwargs = _anthropic_kwargs(monkeypatch, AnthropicModel[model], "low", {"max_tokens": 300})
+    assert kwargs["max_tokens"] == sent
+    (warning,) = [record.message for record in caplog.records if "max_tokens" in record.message]
+    assert "max_tokens=300" in warning and str(sent) in warning
+    # The way out is offered only where it works.
+    assert ("thinking=False" in warning) is AnthropicModel[model].thinking_optional
+
+
+@pytest.mark.parametrize(
+    "thinking, generate_kwargs",
+    [
+        (False, {"max_tokens": 300}),
+        ("low", {"max_tokens": 8000}),
+        # AIMU's own default, raised for a budget the caller asked for: no limit of theirs was changed.
+        (None, {"max_tokens": 16000, "thinking_budget_tokens": 20000}),
+    ],
+)
+def test_anthropic_is_quiet_when_no_limit_of_the_callers_was_raised(monkeypatch, caplog, thinking, generate_kwargs):
+    from aimu.models.providers.anthropic import AnthropicModel
+
+    _anthropic_kwargs(monkeypatch, AnthropicModel.CLAUDE_HAIKU_4_5, thinking, generate_kwargs)
+    assert not [record for record in caplog.records if "max_tokens" in record.message]
