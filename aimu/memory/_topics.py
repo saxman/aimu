@@ -8,9 +8,9 @@ One file per topic, one section per remembered entry, headed by the day the entr
     Prefers trains to flights for trips under five hours.
 
 An entry is a section, not a bullet, because the passage index splits documents at headings: each entry is
-then a passage of its own, and a search returns that entry with its topic and date and nothing beside it. The
-index does not search headings or paths, so an entry has to name its subject ("Prefers trains", not "Prefers
-them"): nothing about the file it sits in helps a search find it.
+then a passage of its own, and a search returns that entry with its topic and date and nothing beside it. A
+search also reads the headings, so the topic and the day help find an entry, but it does not read file names, and
+an entry still has to name its subject ("Prefers trains", not "Prefers them") to make sense where it is returned.
 
 These are files a person edits too. Anything outside an entry is theirs: it is kept, and never edited here.
 

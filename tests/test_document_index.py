@@ -509,9 +509,57 @@ def test_index_from_an_older_schema_is_rebuilt(tmp_path):
     check = sqlite3.connect(index_dir / "index.sqlite3")
     try:
         assert check.execute("PRAGMA user_version").fetchone() == (index_module.SCHEMA_VERSION,)
-        assert index_module.SCHEMA_VERSION == 1
+        assert index_module.SCHEMA_VERSION == 2
     finally:
         check.close()
+
+
+def test_a_word_only_in_the_heading_finds_the_passage_and_is_not_added_to_its_text():
+    index = PassageIndex(None)
+    index.update("/house.md", "# House\n## Boiler\nServiced on 4 March.\n## Roof\nNew tiles.", 1.0, 1)
+    (hit,) = index.keyword_search("boiler warranty expiry", 5)
+    assert (hit.location, hit.text) == ("House > Boiler", "Serviced on 4 March.")
+    # A parent heading counts for every section under it.
+    assert len(index.keyword_search("house", 5)) == 2
+    index.close()
+
+
+def test_a_pdf_page_number_is_not_searched():
+    index = PassageIndex(None)
+    index.update("/paper.pdf", "## Page 1\nIntro\n## Page 2\nResults", 1.0, 1)
+    assert index.keyword_search("page 2", 5) == []
+    index.close()
+
+
+def test_the_innermost_heading_is_embedded_with_the_text():
+    index = PassageIndex(None, FakeEmbedder())
+    index.update("/n.md", "# Glacier\nIt lost two meters this year.\n# Lunch\nSoup.", 1.0, 1)
+    assert index.wait_until_embedded(10)
+    # "ice" shares no word with the note; only the heading's vector connects them.
+    top = index.search("ice", 1)[0]
+    assert (top.location, top.text) == ("Glacier", "It lost two meters this year.")
+    index.close()
+
+
+def test_vectors_embedded_without_headings_are_replaced(tmp_path):
+    """An index written before headings were searched is rebuilt, its vectors included."""
+    embedder = FakeEmbedder()
+    text = "# Glacier\nIt lost two meters."
+    index = PassageIndex(str(tmp_path), embedder)
+    index.update("/n.md", text, 1.0, 1)
+    assert index.wait_until_embedded(10)
+    index.close()
+    old = sqlite3.connect(tmp_path / "index.sqlite3")
+    old.execute("PRAGMA user_version = 1")
+    old.commit()
+    old.close()
+
+    embedder.calls.clear()
+    index = PassageIndex(str(tmp_path), embedder)
+    index.update("/n.md", text, 1.0, 1)
+    assert index.wait_until_embedded(10)
+    assert embedder.calls == [("document", 1)]
+    index.close()
 
 
 def test_complete_requires_vectors_only_when_enabled():

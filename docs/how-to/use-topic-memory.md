@@ -29,7 +29,7 @@ That leaves `./memory/travel.md`:
 The user prefers trains to flights for trips under five hours.
 ```
 
-Each entry is a section headed by the day it was last written. A search returns entries, not whole files. It reads only an entry's text, not its heading or the name of its file, so an entry has to name its subject: "The user prefers trains", not "Prefers them".
+Each entry is a section headed by the day it was last written. A search returns entries, not whole files. The topic and the day help it find an entry, but each entry is returned on its own, so it has to name its subject: "The user prefers trains", not "Prefers them".
 
 Give memory a store of its own. In a folder with longer documents, a few short facts are easily outranked.
 

@@ -19,7 +19,8 @@ for passage in store.search_passages("sampling temperature", n_results=5):
 
 Each `Passage` has `path`, `location` (a heading path such as `"Methods > Sampling"`, `"page 3"` for a PDF, or
 `""` before any heading), `text`, `score`, and `digest` (a hash of the whole file's text). `score` is higher for a
-better match and comparable only within one search.
+better match and comparable only within one search. Headings are searched along with the text under them, so a
+section titled "Boiler" is found by that word even when its text never repeats it; `text` holds the text alone.
 
 `index_path` is where the index lives, and it must be **outside** the folder: a `ValueError` is raised if it lies
 inside, so the index is never mistaken for a document. Leave it as `None` and the index is held in memory and

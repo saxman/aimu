@@ -16,6 +16,10 @@ returning whole documents. Two rankings cover them:
   passage that says the same thing in other words. The two rankings are fused by reciprocal rank fusion,
   which uses only ranks, so BM25 scores and cosine distances never have to be put on one scale.
 
+Both rankings also read a passage's headings (its whole heading path for keywords, the innermost one for vectors),
+because notes often name their subject only there ("Boiler", then "Serviced on 4 March"). The returned text stays
+the chunk alone. A PDF's page number is not a heading and is not searched.
+
 A first build can be long (extracting hundreds of PDFs, embedding tens of thousands of passages), and a
 search must not wait for it. A refresh indexes changed files inline for :data:`INLINE_INDEX_SECONDS`, then
 leaves the rest to one background worker thread, which also does all embedding. The worker takes the
@@ -54,8 +58,8 @@ logger = logging.getLogger(__name__)
 
 # The layout of index.sqlite3, stored as its PRAGMA user_version. An index of any other version is dropped and
 # rebuilt on open. 0 (SQLite's default) is the keyword-only layout, which had no way to find a file's passages
-# but scanning them all.
-SCHEMA_VERSION = 1
+# but scanning them all. 1 left headings out of both rankings.
+SCHEMA_VERSION = 2
 # How long a refresh indexes changed files itself before leaving the rest to the background worker.
 INLINE_INDEX_SECONDS = 2.0
 # How long a file that could not be opened (TransientLoadError) waits before a refresh tries it again.
@@ -166,6 +170,10 @@ class IndexStatus:
         return any(problem.kind == kind for problem in self.problems)
 
 
+def _is_pdf(path: str) -> bool:
+    return path.lower().endswith(".pdf")
+
+
 def _strip_frontmatter(text: str) -> str:
     """Drop a leading YAML frontmatter block (Obsidian's ``---`` ... ``---``), which is metadata, not prose."""
     lines = text.splitlines(keepends=True)
@@ -179,7 +187,7 @@ def _strip_frontmatter(text: str) -> str:
 
 def _sections(path: str, text: str) -> list[tuple[str, str]]:
     """Split *text* at its headings into ``(location, body)`` pairs, heading lines excluded from bodies."""
-    is_pdf = path.lower().endswith(".pdf")
+    is_pdf = _is_pdf(path)
     sections: list[tuple[str, str]] = []
     headings: list[tuple[int, str]] = []
     location = ""
@@ -551,7 +559,7 @@ class PassageIndex:
         self._connection.execute("CREATE INDEX IF NOT EXISTS files_by_digest ON files (digest)")
         self._connection.execute(
             "CREATE VIRTUAL TABLE IF NOT EXISTS passages USING fts5("
-            "path UNINDEXED, location UNINDEXED, text, digest UNINDEXED, tokenize='unicode61')"
+            "path UNINDEXED, location UNINDEXED, headings, text, digest UNINDEXED, tokenize='unicode61')"
         )
         self._connection.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
         self._connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
@@ -722,8 +730,11 @@ class PassageIndex:
             (path, mtime, size, digest, first_rowid, len(chunks), int(embedded is not None)),
         )
         self._connection.executemany(
-            "INSERT INTO passages (rowid, path, location, text, digest) VALUES (?, ?, ?, ?, ?)",
-            [(first_rowid + n, path, location, chunk, digest) for n, (location, chunk) in enumerate(chunks)],
+            "INSERT INTO passages (rowid, path, location, headings, text, digest) VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                (first_rowid + n, path, location, "" if _is_pdf(path) else location, chunk, digest)
+                for n, (location, chunk) in enumerate(chunks)
+            ],
         )
 
     def _delete(self, path: str) -> None:
@@ -945,7 +956,7 @@ class PassageIndex:
             if path in self._pending:
                 continue
             passages = self._connection.execute(
-                "SELECT location, text FROM passages WHERE rowid >= ? AND rowid < ? ORDER BY rowid",
+                "SELECT location, headings, text FROM passages WHERE rowid >= ? AND rowid < ? ORDER BY rowid",
                 (first_rowid, first_rowid + chunks),
             ).fetchall()
             return functools.partial(self._embed_document, digest, passages)
@@ -977,7 +988,7 @@ class PassageIndex:
                     del self._pending[path]
                     self._failed[path] = (entry.signature, f"{type(exc).__name__}: {exc}")
 
-    def _embed_document(self, digest: str, passages: list[tuple[str, str]]) -> None:
+    def _embed_document(self, digest: str, passages: list[tuple[str, str, str]]) -> None:
         """Embed one document's passages, in batches, and store the vectors if its text is still current."""
         try:
             vectors: list[list[float]] = []
@@ -985,7 +996,12 @@ class PassageIndex:
                 with self._lock:
                     if self._closed:
                         return
-                batch = [text for _, text in passages[start : start + EMBEDDING_BATCH_SIZE]]
+                # The innermost heading alone: with its parents' titles in front too, a passage's vector says less
+                # about its own text.
+                batch = [
+                    f"{headings.rsplit(' > ', 1)[-1]}\n{text}" if headings else text
+                    for _, headings, text in passages[start : start + EMBEDDING_BATCH_SIZE]
+                ]
                 vectors.extend(self._embedder.embed(batch, input_type="document"))
             with self._lock:
                 if self._closed:
@@ -998,7 +1014,7 @@ class PassageIndex:
                     self._collection.upsert(
                         ids=[f"{digest}:{n}" for n in range(len(passages))],
                         embeddings=vectors,
-                        metadatas=[{"digest": digest, "location": location} for location, _ in passages],
+                        metadatas=[{"digest": digest, "location": location} for location, *_ in passages],
                     )
                 with self._connection:
                     self._connection.execute("UPDATE files SET embedded = 1 WHERE digest = ?", (digest,))

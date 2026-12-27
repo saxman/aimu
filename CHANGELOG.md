@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Document search now reads headings.** A section titled "Boiler" whose text never says "boiler" was not found by
+  that word, because headings were only reported and not searched. Keyword ranking now covers a passage's heading
+  path, and its vector includes the innermost heading. Searching this project's docs for 150 of their own headings,
+  the right section came first 118 times, up from 42, with vectors, and 105, up from 30, on keywords alone. Topic
+  memory uses the same search, so a topic's name now helps find its entries. PDF page numbers are not searched.
+  **Existing indexes are rebuilt the first time they are opened**, and documents are embedded again (#36).
 - **`SemanticMemoryStore` records its embedding model, and refuses to open with another one.** Vectors from two
   models cannot be compared. When their widths matched, a store reopened with a different `embedding_client=`
   returned the wrong facts with no error, and saved new facts beside the old ones with the new model's vectors. A
