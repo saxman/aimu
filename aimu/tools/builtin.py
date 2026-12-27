@@ -2489,7 +2489,7 @@ def make_topic_memory_tools(store: DocumentStore) -> list:
         """Store a lasting fact under a topic, dated today. Creates the topic if it is new.
 
         Name the subject in the fact itself ("The user prefers trains", not "Prefers them"), because a search
-        reads only the fact, not the topic it is in. Reuse an existing topic where one fits, and put closely
+        returns the fact without the ones around it. Reuse an existing topic where one fits, and put closely
         related facts together. If the reply shows an entry this fact makes outdated, correct that entry with
         edit_topic so the two do not disagree.
 
