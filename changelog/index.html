@@ -9180,6 +9180,19 @@ not this stub.
 <h1 id="changelog">Changelog<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
 <h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
 <ul>
+<li><strong>Document search now reads headings.</strong> A section titled "Boiler" whose text never says "boiler" was not found by
+  that word, because headings were only reported and not searched. Keyword ranking now covers a passage's heading
+  path, and its vector includes the innermost heading. Searching this project's docs for 150 of their own headings,
+  the right section came first 118 times, up from 42, with vectors, and 105, up from 30, on keywords alone. Topic
+  memory uses the same search, so a topic's name now helps find its entries. PDF page numbers are not searched.
+  <strong>Existing indexes are rebuilt the first time they are opened</strong>, and documents are embedded again (#36).</li>
+<li><strong>A sub-agent's answer that was cut off at the output limit says so to the calling model.</strong> The spawn tool puts a
+  note in front of it, as it does for a worker that ran out of rounds. Before, the caller read a partial answer as a
+  whole one.</li>
+<li><strong>Anthropic: raising <code>max_tokens</code> is no longer silent.</strong> With thinking on, a <code>max_tokens</code> too small to hold it is
+  raised (to 4,096, or to the thinking budget plus 1,024), and a caller who set the limit to bound cost was not told.
+  A warning now names both values, and says that <code>thinking=False</code> keeps the lower one on models that can stop
+  thinking (#37).</li>
 <li><strong><code>SemanticMemoryStore</code> records its embedding model, and refuses to open with another one.</strong> Vectors from two
   models cannot be compared. When their widths matched, a store reopened with a different <code>embedding_client=</code>
   returned the wrong facts with no error, and saved new facts beside the old ones with the new model's vectors. A

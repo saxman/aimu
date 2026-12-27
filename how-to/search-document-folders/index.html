@@ -3614,7 +3614,8 @@ heading (or PDF page) it came from, so an agent can cite its source.</p>
 </span></code></pre></div>
 <p>Each <code>Passage</code> has <code>path</code>, <code>location</code> (a heading path such as <code>"Methods &gt; Sampling"</code>, <code>"page 3"</code> for a PDF, or
 <code>""</code> before any heading), <code>text</code>, <code>score</code>, and <code>digest</code> (a hash of the whole file's text). <code>score</code> is higher for a
-better match and comparable only within one search.</p>
+better match and comparable only within one search. Headings are searched along with the text under them, so a
+section titled "Boiler" is found by that word even when its text never repeats it; <code>text</code> holds the text alone.</p>
 <p><code>index_path</code> is where the index lives, and it must be <strong>outside</strong> the folder: a <code>ValueError</code> is raised if it lies
 inside, so the index is never mistaken for a document. Leave it as <code>None</code> and the index is held in memory and
 rebuilt each run. Nothing is built until the first <code>search_passages</code> or <code>index_status</code> call, so a store nobody
