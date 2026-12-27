@@ -8,6 +8,9 @@
   the right section came first 118 times, up from 42, with vectors, and 105, up from 30, on keywords alone. Topic
   memory uses the same search, so a topic's name now helps find its entries. PDF page numbers are not searched.
   **Existing indexes are rebuilt the first time they are opened**, and documents are embedded again (#36).
+- **A sub-agent's answer that was cut off at the output limit says so to the calling model.** The spawn tool puts a
+  note in front of it, as it does for a worker that ran out of rounds. Before, the caller read a partial answer as a
+  whole one.
 - **Anthropic: raising `max_tokens` is no longer silent.** With thinking on, a `max_tokens` too small to hold it is
   raised (to 4,096, or to the thinking budget plus 1,024), and a caller who set the limit to bound cost was not told.
   A warning now names both values, and says that `thinking=False` keeps the lower one on models that can stop

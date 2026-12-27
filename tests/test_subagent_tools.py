@@ -791,6 +791,35 @@ def test_a_child_that_answered_is_returned_untouched(monkeypatch):
     assert spawn("worker", "do the thing") == "full answer"
 
 
+@pytest.mark.parametrize("stop_reason", ["length", "max_tokens"])
+def test_a_child_whose_answer_was_cut_off_at_the_output_limit_is_reported_as_such(monkeypatch, stop_reason):
+    from tests.helpers import MockModelClient
+
+    class CutOffClient(MockModelClient):
+        def _chat(self, *args, **kwargs):
+            self.last_stop_reason = stop_reason
+            return super()._chat(*args, **kwargs)
+
+    monkeypatch.setattr("aimu.agents.agent.Agent", _RealAgent)
+    monkeypatch.setattr("aimu.models.model_client.ModelClient", lambda m: CutOffClient(["The findings are: 1."]))
+    spawn = make_subagent_tool(MODEL, agent_types={"worker": {"system_message": "w"}})
+    result = spawn("worker", "do the thing")
+    assert result.startswith("[The sub-agent 'worker' ran out of output tokens")
+    assert result.endswith("The findings are: 1.")
+
+
+def test_a_round_cut_off_before_the_last_one_leaves_the_answer_untouched():
+    from aimu.events import ModelTurnFinished, RunFinished
+    from aimu.tools.builtin import _RunEndingWatch, _subagent_result
+
+    watch = _RunEndingWatch(None, "run-1")
+    watch(ModelTurnFinished(run_id="run-1", stop_reason="length"))
+    watch(ModelTurnFinished(run_id="run-1", stop_reason="stop"))
+    watch(ModelTurnFinished(run_id="another", stop_reason="length"))
+    watch(RunFinished(run_id="run-1", ended_by="answered"))
+    assert _subagent_result("worker", "whole answer", watch) == "whole answer"
+
+
 def test_watching_for_the_cap_still_forwards_every_event(monkeypatch):
     from aimu.events import RunFinished
 

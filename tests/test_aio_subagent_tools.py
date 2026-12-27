@@ -1006,6 +1006,24 @@ async def test_a_child_cut_off_at_its_cap_is_reported_as_such(monkeypatch):
     assert result.endswith("partial answer")
 
 
+async def test_a_child_whose_answer_was_cut_off_at_the_output_limit_is_reported_as_such(monkeypatch):
+    from tests.helpers_aio import MockAsyncModelClient
+
+    class CutOffClient(MockAsyncModelClient):
+        async def _chat(self, *args, **kwargs):
+            self.last_stop_reason = "length"
+            return await super()._chat(*args, **kwargs)
+
+    monkeypatch.setattr("aimu.aio.agent.Agent", _RealAsyncAgent)
+    monkeypatch.setattr(
+        "aimu.aio.tools.builtin._fresh_async_subagent_client", lambda m, timeout=None: CutOffClient(["The findings"])
+    )
+    spawn = make_async_subagent_tool(MODEL, agent_types={"worker": {"system_message": "w"}})
+    result = await spawn("worker", "do the thing")
+    assert result.startswith("[The sub-agent 'worker' ran out of output tokens")
+    assert result.endswith("The findings")
+
+
 async def test_a_child_that_answered_is_returned_untouched(monkeypatch):
     _real_async_child(monkeypatch, ["tool", "full answer"])
     spawn = make_async_subagent_tool(MODEL, agent_types={"worker": {"system_message": "w", "max_iterations": 5}})

@@ -128,6 +128,8 @@ task it says it did not reach.]
 
 The tool learns how the worker ended from the worker's own `RunFinished` (`ended_by == "wrap_up"`), the same record a host's event sink sees. A worker that answered on its own comes back unchanged. As with an overflow, the note is for the model only: an `observer`'s `finished` callback receives the worker's own text.
 
+**An answer cut off at the output limit is marked the same way.** A worker that runs into `max_tokens` partway through its answer has no chance to say so, and the loop counts the partial text as an answer, so the tool puts `[The sub-agent 'researcher' ran out of output tokens while writing the answer below, so its end is missing. ...]` in front of it.
+
 ## Bound recursion with `max_depth`
 
 `max_depth` (default `1`) counts the caller's agent as level 1, so by default spawned sub-agents get **no** spawn tool of their own, a safe anti-fan-out default. Raise it to let sub-agents spawn their own:

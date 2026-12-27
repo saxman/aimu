@@ -33,7 +33,8 @@ from dotenv import load_dotenv
 
 from aimu._window import past_end, window, window_complaint
 from aimu.rag.bm25 import bm25_scores
-from aimu.events import EventSink, RunFinished
+from aimu.events import EventSink, ModelTurnFinished, RunFinished
+from aimu.models._internal.chat_state import TRUNCATED_STOP_REASONS
 
 # The leaf module rather than `aimu.models`, whose package __init__ reaches back into `aimu.tools`.
 from aimu.models._base.shared import ContextOverflowError, ModelNotInstalledError
@@ -3648,7 +3649,8 @@ def _subagent_missing_model_result(agent_type: Optional[str], exc: ModelNotInsta
 
 
 class _RunEndingWatch:
-    """An event sink that forwards every event to ``sink`` and keeps the ``RunFinished`` of one run.
+    """An event sink that forwards every event to ``sink`` and keeps how one run ended: its ``RunFinished``,
+    and whether its last reply was cut off at the output limit.
 
     How a spawned run ended is recorded on its ``RunFinished`` and nowhere else the spawn tool can
     read, since ``run`` returns only the answer text. Watching the run's own events reads that
@@ -3659,34 +3661,45 @@ class _RunEndingWatch:
         self._sink = sink
         self._run_id = run_id
         self.finished: Optional[RunFinished] = None
+        self.cut_off = False
 
     def __call__(self, event) -> None:
         if isinstance(event, RunFinished) and event.run_id == self._run_id:
             self.finished = event
+        elif isinstance(event, ModelTurnFinished) and event.run_id == self._run_id:
+            self.cut_off = event.stop_reason in TRUNCATED_STOP_REASONS
         if self._sink is not None:
             self._sink(event)
 
 
 def _subagent_result(agent_type: Optional[str], answer: str, watch: _RunEndingWatch) -> str:
-    """The tool result for a finished spawn: its answer, with a note when the round cap ended it.
+    """The tool result for a finished spawn: its answer, with a note when a limit cut it short.
 
     A worker cut off at its cap is unfinished by definition, but the answer its forced wrap-up wrote
     reads like any other, and the delegating model sees only that text. The wrap-up prompt asks the
     worker to say what it did not reach, and this note is the half that does not depend on the worker
     doing so. It leads rather than trails so a long answer cannot bury it, and it goes to the model
     only: an observer is still handed the worker's own text, the same split the overflow result makes.
+
+    An answer cut off at the output limit gets a note for the same reason, and that worker had no chance
+    to say anything about it.
     """
-    finished = watch.finished
-    if finished is None or finished.ended_by != "wrap_up":
-        return answer
     who = f" {agent_type!r}" if agent_type else ""
-    budget = f" of {finished.max_iterations} rounds" if finished.max_iterations else ""
-    return (
-        f"[The sub-agent{who} reached its tool-use limit{budget} before it finished, and wrote the answer "
-        "below without further tool calls. Treat it as possibly incomplete, and check it for parts of the "
-        "task it says it did not reach.]\n\n"
-        f"{answer}"
-    )
+    notes = []
+    finished = watch.finished
+    if finished is not None and finished.ended_by == "wrap_up":
+        budget = f" of {finished.max_iterations} rounds" if finished.max_iterations else ""
+        notes.append(
+            f"[The sub-agent{who} reached its tool-use limit{budget} before it finished, and wrote the answer "
+            "below without further tool calls. Treat it as possibly incomplete, and check it for parts of the "
+            "task it says it did not reach.]"
+        )
+    if watch.cut_off:
+        notes.append(
+            f"[The sub-agent{who} ran out of output tokens while writing the answer below, so its end is missing. "
+            "Do not present it as complete.]"
+        )
+    return "\n\n".join([*notes, answer])
 
 
 def make_subagent_tool(
