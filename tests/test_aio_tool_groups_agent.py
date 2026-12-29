@@ -4,6 +4,7 @@ tests/test_tool_groups_agent.py, plus the event-loop property only the async sur
 from __future__ import annotations
 
 import asyncio
+import threading
 import time
 
 import pytest
@@ -68,6 +69,45 @@ async def test_host_replay_matches_and_builds_once():
     assert await agent.load_tool_group("web") == "Loaded 'web': search_web.\nCite sources."
     assert await agent.load_tool_group("web") == "'web' is already loaded."
     assert calls == [1]
+
+
+def test_synchronous_host_can_record_a_group_without_an_event_loop():
+    calls = []
+    agent = Agent(MockAsyncModelClient(["hi"]), tool_groups=[_web(calls)])
+    assert agent.record_tool_group("web", [search_web]) == "Loaded 'web': search_web.\nCite sources."
+    assert agent.record_tool_group("web", []) == "'web' is already loaded."
+    assert _names(agent) == ["available_tools", "load_tools", "search_web"]
+    assert calls == []
+
+
+async def test_invalid_record_leaves_the_group_loadable():
+    calls = []
+    agent = Agent(MockAsyncModelClient(["hi"]), tool_groups=[_web(calls)])
+    assert agent.record_tool_group("web", [search_web, None]).startswith("Could not load 'web': ")
+    assert _names(agent) == ["available_tools", "load_tools"]
+    assert await agent.load_tool_group("web") == "Loaded 'web': search_web.\nCite sources."
+    assert calls == [1]
+
+
+async def test_a_build_finishing_after_the_host_records_cannot_replace_the_hosts_tools():
+    loop = asyncio.get_running_loop()
+    started = asyncio.Event()
+    release = threading.Event()
+
+    def build():
+        loop.call_soon_threadsafe(started.set)
+        assert release.wait(timeout=5)
+        return []
+
+    agent = Agent(MockAsyncModelClient(["hi"]), tool_groups=[ToolGroup("web", "Search.", build=build)])
+    loading = asyncio.create_task(agent.load_tool_group("web"))
+    try:
+        await asyncio.wait_for(started.wait(), timeout=5)
+        assert agent.record_tool_group("web", [search_web]) == "Loaded 'web': search_web."
+    finally:
+        release.set()
+    assert await loading == "'web' is already loaded."
+    assert _names(agent) == ["available_tools", "load_tools", "search_web"]
 
 
 async def test_instances_built_from_one_group_list_never_share_loads():

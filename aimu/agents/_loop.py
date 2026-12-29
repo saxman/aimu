@@ -1,8 +1,7 @@
 """Pure agent-loop helpers shared by the sync and async ``Agent``.
 
-These methods are byte-for-byte identical across :class:`aimu.agents.Agent`
-and :class:`aimu.aio.Agent`: they only read or assign model-client state and never
-``await``, so they live here and are mixed into both. The surface-specific
+These methods work with agent and model-client state and never ``await``, so
+:class:`aimu.agents.Agent` and :class:`aimu.aio.Agent` share them. The surface-specific
 ``run()`` / ``_run_streamed()`` bodies stay on each class (their return types and
 ``await`` points differ).
 
@@ -30,6 +29,16 @@ class _AgentLoopMixin:
     deps: Any
     tool_approval: Any
     _history_tools: list
+    _groups: Any
+
+    def _record_tool_group(self, name: str, built: list) -> str:
+        """Check and record a completed build. The sync agent holds its group lock here."""
+        blocked = self._groups.precheck(name)
+        if blocked is not None:
+            return blocked
+        group = self._groups.group(name)
+        existing = {getattr(fn, "__name__", None) for fn in self._effective_tools(None)}
+        return self._groups.record(group.name, built, existing)
 
     def _structured_sink(self, events: Any) -> Any:
         """The sink to install on the client for a ``schema=`` run.

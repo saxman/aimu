@@ -72,8 +72,19 @@ for name in previously_loaded:
     await agent.load_tool_group(name)  # the same text load_tools returns
 ```
 
-`load_tool_group` is the host acting directly, so it does not pass through `tool_approval`; only the
-model's `load_tools` call does.
+If your host already built the tools, keep the group deferred when you construct the agent and
+record the tools before the first run. You can call `record_tool_group` synchronously even on `aio.Agent`.
+
+```python
+result = agent.record_tool_group("web", list(builtin.web))
+```
+
+`available_tools` now lists `web` as `[loaded]`. The group's builder stays unused, and `result` includes
+the same guidance and any skipped tool names you would get from `load_tools`. If the host failed to
+build a group, leave it unrecorded so the agent can load it later.
+
+Both host methods assume you have approved the tools. Only the model's `load_tools` call goes through
+`tool_approval`.
 
 ## Give a sub-agent groups
 

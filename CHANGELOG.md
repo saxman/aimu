@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Restore a tool group you already built.** `agent.record_tool_group(name, built)` marks a deferred group
+  as loaded without running its builder again. You can call it synchronously on both `Agent` and `aio.Agent` (#8).
 - **Document search now reads headings.** A section titled "Boiler" whose text never says "boiler" was not found by
   that word, because headings were only reported and not searched. Keyword ranking now covers a passage's heading
   path, and its vector includes the innermost heading. Searching this project's docs for 150 of their own headings,
