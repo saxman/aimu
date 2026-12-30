@@ -1,13 +1,14 @@
 # Changelog
 
-## Unreleased
+## v0.51.0 (2026-12-30): an agent can delete a document recoverably, and injected prompts keep their tag
 
 - **New: an agent can delete a document, and you can get it back.** `make_collection_tools` could save and edit but not
   delete, so an agent asked to remove a document ran `rm` in a shell if it had one. It now also returns
   `delete_document` when a collection is writable. The tool moves the file to a `.trash` folder inside the collection,
   where it is no longer listed or searched, and nothing empties that folder. `DocumentStore.trash(path)` does the same
   from code; `delete` still removes a file for good. **An application that passes `writable=` gains this tool on
-  upgrade**, so gate it by name if you gate the other two.
+  upgrade**, so gate it by name if you gate the other two
+  (#44).
 - **Fix: a prompt the agent loop injected keeps its `provenance` tag when its model call does not finish.** The tag on a
   recovery nudge or a forced wrap-up was written only after the call returned. If that call failed or was cancelled,
   the prompt stayed in `messages` untagged, and an application showed it as something the user had said. It is now
