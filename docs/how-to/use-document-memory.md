@@ -86,7 +86,8 @@ store.search_full_text("inference")
 
 - `store(content)` auto-assigns `/note-{uuid}.md` and writes
 - `search(query, n_results)` wraps `search_full_text()`
-- `delete(identifier)` treats the identifier as a path
+- `delete(identifier)` treats the identifier as a path. The file is removed for good; `trash(path)` moves it to a
+  `.trash` folder inside the store's folder instead
 
 This lets you swap the two stores in code that only needs the common interface.
 

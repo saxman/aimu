@@ -121,6 +121,11 @@ def _suffixes(extensions: Optional[Collection[str]]) -> Optional[tuple[str, ...]
     return suffixes
 
 
+#: Where :meth:`DocumentStore.trash` moves files, inside the document folder. Scans skip dot-directories, and
+#: Obsidian uses this name for its own vault trash.
+TRASH_DIRECTORY = ".trash"
+
+
 class DocumentStore(MemoryStore):
     """
     Path-addressed document store backed by the filesystem or an in-memory dict.
@@ -129,7 +134,7 @@ class DocumentStore(MemoryStore):
     with :class:`SemanticMemoryStore` in any application, and adds the richer
     path-based API in the spirit of Anthropic's memory tool (not its interface).
 
-    Thread-safe. Writes (``write``, ``edit``, ``delete``, ``store``) are serialized on a re-entrant
+    Thread-safe. Writes (``write``, ``edit``, ``delete``, ``trash``, ``store``) are serialized on a re-entrant
     per-instance lock, so ``edit`` -> ``read`` + ``write`` stays atomic. Reads are not serialized behind
     each other: reading a file, and extracting a PDF's text, happen outside the lock, which is taken only to
     consult and fill the caches, so one slow PDF never holds up a read or a write of another file. Searches
@@ -956,6 +961,46 @@ class DocumentStore(MemoryStore):
         if self._index is not None:
             self._index.remove(identifier)
         return removed
+
+    @synchronized
+    def trash(self, path: str) -> str:
+        """
+        Move the file at *path* into the folder's ``.trash``, where it is no longer a document.
+
+        The recoverable counterpart of :meth:`delete`. The file keeps its relative path there, numbered when
+        an earlier one holds the name, and nothing empties the folder. A file that is there but unreadable
+        can be moved too.
+
+        Returns:
+            Where the file went, relative to the folder, e.g. ``"/.trash/notes/a.md"``.
+
+        Raises:
+            KeyError: If *path* names no file this store would treat as a document.
+            ValueError: If the store is in memory, or either path resolves outside the folder.
+            OSError: If the file could not be moved. It is still where it was.
+        """
+        path = self._normalize(path)
+        if not self._persist_path:
+            raise ValueError(
+                f"This store is in memory and has no trash, so {path} was not removed; delete() removes it."
+            )
+        if not self._is_document(path):
+            raise KeyError(path)
+        self._require_inside_root(path)
+        stem, suffix = posixpath.splitext(f"/{TRASH_DIRECTORY}{path}")
+        destination, copy = stem + suffix, 1
+        while os.path.lexists(self._abs_path(destination)):
+            copy += 1
+            destination = f"{stem} ({copy}){suffix}"
+        self._require_inside_root(destination)
+        source, target = self._abs_path(path), self._abs_path(destination)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        shutil.move(source, target)
+        self._unreadable_reasons.pop(source, None)
+        self._extractions.pop(source, None)
+        if self._index is not None:
+            self._index.remove(path)
+        return destination
 
     def list_all(self) -> list[str]:
         """Return all memory paths (sorted)."""
