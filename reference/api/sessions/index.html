@@ -4366,10 +4366,10 @@ Rows come back freshly parsed, so no copy is needed for detachment.</p>
         <p>Lazily-created per-key <code>asyncio.Lock</code>.</p>
 <p>Serializes a single session's turns (shared message state, ordering) while letting different
 sessions run concurrently::</p>
-<div class="language-text highlight"><pre><span></span><code>locks = SessionLocks()
-async with locks(key):
-    ...  # this session's turn
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>locks = SessionLocks()
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>async with locks(key):
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    ...  # this session's turn
+</span></code></pre></div>
 <p>Created locks are retained, so the same key always returns the same lock. Bound to the running
 event loop via <code>asyncio.Lock</code>; use one <code>SessionLocks</code> per assistant process.</p>
 

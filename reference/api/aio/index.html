@@ -2477,6 +2477,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#aimu.aio.AsyncModelClient.model_keep_alive_seconds" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        model_keep_alive_seconds
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#aimu.aio.AsyncModelClient.last_usage" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4319,6 +4330,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#aimu.aio.AsyncModelClient.model_keep_alive_seconds" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        model_keep_alive_seconds
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#aimu.aio.AsyncModelClient.last_usage" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5212,12 +5234,12 @@
 
         <p>One-shot async chat: builds a fresh client, sends one message, returns the response.</p>
 <p>Example::</p>
-<div class="language-text highlight"><pre><span></span><code>text = await aio.chat("Summarize this", model="anthropic:claude-sonnet-4-6")
-
-async for chunk in await aio.chat("Tell me a story", model="ollama:qwen3.5:9b", stream=True):
-    if chunk.is_text():
-        print(chunk.content, end="")
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>text = await aio.chat("Summarize this", model="anthropic:claude-sonnet-4-6")
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>async for chunk in await aio.chat("Tell me a story", model="ollama:qwen3.5:9b", stream=True):
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    if chunk.is_text():
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>        print(chunk.content, end="")
+</span></code></pre></div>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -5293,9 +5315,9 @@ swappable; an unrecognised value raises <code>ValueError</code>.</p>
         <p>Construct an :class:<code>AsyncModelClient</code> from a model string, enum, or existing sync client.</p>
 <p>For in-process providers (HuggingFace, LlamaCpp), pass an existing sync client to
 avoid loading model weights twice::</p>
-<div class="language-text highlight"><pre><span></span><code>sync_client = aimu.client(HuggingFaceModel.LLAMA_70B)
-async_client = aio.client(sync_client)
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>sync_client = aimu.client(HuggingFaceModel.LLAMA_70B)
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>async_client = aio.client(sync_client)
+</span></code></pre></div>
 <p>When <code>model</code> is omitted, a default is resolved from <code>AIMU_LANGUAGE_MODEL</code> or an
 already-available local model. The async path probes only Ollama and local
 OpenAI-compatible servers (an <code>hf:</code> default would need an explicit sync-client wrap).</p>
@@ -5360,14 +5382,14 @@ OpenAI-compatible servers (an <code>hf:</code> default would need an explicit sy
 <p>Accepts a provider <code>Model</code> enum member, a <code>"provider:model_id"</code> string, or
 for in-process providers, an existing sync client to wrap.</p>
 <p>Examples::</p>
-<div class="language-text highlight"><pre><span></span><code># Cloud providers (separate sync/async clients are cheap)
-client = AsyncModelClient("anthropic:claude-sonnet-4-6")
-client = AsyncModelClient(OllamaModel.QWEN_3_8B)
-
-# In-process providers: wrap an existing sync client to share weights
-sync_client = aimu.client(HuggingFaceModel.LLAMA_70B)
-async_client = AsyncModelClient(sync_client)
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a># Cloud providers (separate sync/async clients are cheap)
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>client = AsyncModelClient("anthropic:claude-sonnet-4-6")
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>client = AsyncModelClient(OllamaModel.QWEN_3_8B)
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a># In-process providers: wrap an existing sync client to share weights
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>sync_client = aimu.client(HuggingFaceModel.LLAMA_70B)
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>async_client = AsyncModelClient(sync_client)
+</span></code></pre></div>
 
 
 
@@ -5386,6 +5408,31 @@ async_client = AsyncModelClient(sync_client)
 
 
 
+
+<div class="doc doc-object doc-attribute">
+
+
+
+<h3 id="aimu.aio.AsyncModelClient.model_keep_alive_seconds" class="doc doc-heading">
+            <span class="doc doc-object-name doc-attribute-name">model_keep_alive_seconds</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-property"><code>property</code></small>
+      <small class="doc doc-label doc-label-writable"><code>writable</code></small>
+  </span>
+
+<a href="#aimu.aio.AsyncModelClient.model_keep_alive_seconds" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">model_keep_alive_seconds</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>How long an Ollama server keeps the model loaded after each request; <code>AttributeError</code> elsewhere.</p>
+
+    </div>
+
+</div>
 
 <div class="doc doc-object doc-attribute">
 
@@ -5654,20 +5701,20 @@ loop. On exhausting that cap with a tool call still pending, one forced wrap-up 
 shares byte-for-byte with the sync one. That wrap-up call is the one exception: it is
 never counted against <code>max_iterations</code>.</p>
 <p>Quick start::</p>
-<div class="language-text highlight"><pre><span></span><code>from aimu.tools import tool
-from aimu import aio
-
-@tool
-async def fetch(url: str) -&gt; str:
-    """Fetch the contents of a URL."""
-    import httpx
-    async with httpx.AsyncClient() as c:
-        return (await c.get(url)).text[:500]
-
-client = aio.client("anthropic:claude-sonnet-4-6")
-agent = aio.Agent(client, "You are a helpful assistant.", tools=[fetch])
-print(await agent.run("Fetch example.com"))
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>from aimu.tools import tool
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>from aimu import aio
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>@tool
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>async def fetch(url: str) -&gt; str:
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    """Fetch the contents of a URL."""
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    import httpx
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    async with httpx.AsyncClient() as c:
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>        return (await c.get(url)).text[:500]
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>client = aio.client("anthropic:claude-sonnet-4-6")
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>agent = aio.Agent(client, "You are a helpful assistant.", tools=[fetch])
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>print(await agent.run("Fetch example.com"))
+</span></code></pre></div>
 
 
 
@@ -5747,8 +5794,7 @@ final answer -- that one call is deliberately not counted against
 <p><code>tools</code> is a per-run override of the agent's configured <code>self.tools</code>; <code>deps</code> is a
 per-run override of the agent's <code>self.deps</code> (injected as <code>ctx.deps</code> into tools that
 declare a :class:<code>~aimu.tools.ToolContext</code> parameter); <code>tool_approval</code> is a per-run
-override of <code>self.tool_approval</code> (the gate run before each tool call, <code>(name, arguments)
--&gt; bool</code>, which may be a coroutine; deny appends a refusal tool message); <code>schema</code> makes
+override of <code>self.tool_approval</code> (the gate run before each tool call, <code>(name, arguments) -&gt; bool</code>, which may be a coroutine; deny appends a refusal tool message); <code>schema</code> makes
 the run a single structured-output turn returning a validated instance; <code>thinking</code> is a
 per-run override of <code>self.thinking</code> (the portable reasoning control), applied to every
 model turn the run makes; <code>events</code> is a per-run override of <code>self.events</code> (a callable
@@ -6591,13 +6637,13 @@ the scorer: an :class:<code>LLMJudgeScorer</code> is not a :class:<code>Runner</
 
         <p>Async wrapper around a FastMCP <code>Client</code>.</p>
 <p>Use the <code>connect()</code> classmethod factory to construct + connect in one <code>await</code>::</p>
-<div class="language-text highlight"><pre><span></span><code>mcp = await MCPClient.connect(server=my_fastmcp_server)
-try:
-    tools = await mcp.get_tools()
-    result = await mcp.call_tool("foo", {"x": 1})
-finally:
-    await mcp.aclose()
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>mcp = await MCPClient.connect(server=my_fastmcp_server)
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>try:
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    tools = await mcp.get_tools()
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    result = await mcp.call_tool("foo", {"x": 1})
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>finally:
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    await mcp.aclose()
+</span></code></pre></div>
 
 
 
@@ -6719,9 +6765,9 @@ HTTP/SSE server). <code>auth</code> (a bearer-token string, <code>"oauth"</code>
 it carries <code>__tool_spec__</code>, <code>__tool_is_async__ = True</code>, and
 <code>__tool_is_streaming__ = False</code>, so it drops into <code>client.tools</code> /
 <code>aio.Agent(tools=...)</code> and the async dispatcher awaits it directly::</p>
-<div class="language-text highlight"><pre><span></span><code>mcp = await aio.MCPClient.connect(server=my_server)
-agent = aio.Agent(client, tools=await mcp.as_tools())
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>mcp = await aio.MCPClient.connect(server=my_server)
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>agent = aio.Agent(client, tools=await mcp.as_tools())
+</span></code></pre></div>
 <p>The list is a snapshot (one <code>list_tools()</code> round-trip); call again to refresh.</p>
 
 
@@ -7378,11 +7424,11 @@ racing a disconnect), a late frame is dropped instead of crashing the sending ta
 
         <p>Run interval and one-shot async jobs concurrently until stopped.</p>
 <p>Usage::</p>
-<div class="language-text highlight"><pre><span></span><code>scheduler = Scheduler()
-scheduler.every(60, check_inbox, name="inbox")
-scheduler.at(5, lambda: channel.send("Welcome!"))
-await scheduler.run()   # blocks until scheduler.stop()
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>scheduler = Scheduler()
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>scheduler.every(60, check_inbox, name="inbox")
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>scheduler.at(5, lambda: channel.send("Welcome!"))
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>await scheduler.run()   # blocks until scheduler.stop()
+</span></code></pre></div>
 <p>A job that raises is logged and, for interval jobs, the loop continues on the next tick
 (one misbehaving reminder must not tear down the daemon). Only :meth:<code>stop</code> unwinds the
 run loop.</p>
@@ -7548,11 +7594,11 @@ before the run loop is scheduled. Use a fresh :class:<code>Scheduler</code> to r
 
         <p>A remote A2A agent presented as a local asynchronous <code>AsyncRunner</code>.</p>
 <p>Construct via the async :meth:<code>connect</code>::</p>
-<div class="language-text highlight"><pre><span></span><code>remote = await RemoteAgent.connect("http://localhost:9000")
-print(await remote.run("Summarise the news"))
-async for chunk in await remote.run("Summarise", stream=True):
-    ...
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>remote = await RemoteAgent.connect("http://localhost:9000")
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>print(await remote.run("Summarise the news"))
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>async for chunk in await remote.run("Summarise", stream=True):
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    ...
+</span></code></pre></div>
 
 
 

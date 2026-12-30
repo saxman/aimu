@@ -4669,9 +4669,9 @@
 <p>For a leaf agent: <code>{agent.name: model_client.messages}</code>. For composite
 workflows: the per-runner dicts merged into one (via <code>dict.update</code>), so the
 result spans the full sub-tree regardless of nesting depth. Example::</p>
-<div class="language-text highlight"><pre><span></span><code>router.messages
-# {"router-classifier": [...], "code-handler": [...], "prose-handler": [...]}
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>router.messages
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a># {"router-classifier": [...], "code-handler": [...], "prose-handler": [...]}
+</span></code></pre></div>
 <p>Merge is <strong>by runner name</strong>: two sub-runners sharing a name collide and the one
 merged later wins (last-write). Give sub-runners distinct <code>name=</code>s if you need
 every history addressable.</p>
@@ -4827,19 +4827,19 @@ run. This isolates state when a client is shared (e.g. inside a :class:<code>Cha
   :class:<code>~aimu.agents.DegenerateTurnError</code> rather than returning empty output.</li>
 </ul>
 <p>Quick start::</p>
-<div class="language-text highlight"><pre><span></span><code>from aimu.tools import tool
-from aimu.agents import Agent
-import aimu
-
-@tool
-def letter_counter(word: str, letter: str) -&gt; int:
-    """Count occurrences of a letter in a word."""
-    return word.lower().count(letter.lower())
-
-client = aimu.client("ollama:qwen3.5:9b")
-agent = Agent(client, "You are a helpful assistant.", tools=[letter_counter])
-print(agent.run("How many r's in strawberry?"))
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>from aimu.tools import tool
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>from aimu.agents import Agent
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>import aimu
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>@tool
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>def letter_counter(word: str, letter: str) -&gt; int:
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    """Count occurrences of a letter in a word."""
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    return word.lower().count(letter.lower())
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>client = aimu.client("ollama:qwen3.5:9b")
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>agent = Agent(client, "You are a helpful assistant.", tools=[letter_counter])
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>print(agent.run("How many r's in strawberry?"))
+</span></code></pre></div>
 
 
 
@@ -5064,12 +5064,12 @@ through :meth:<code>_effective_tools</code>, so the tool-loop engine advertises 
 paths (<code>.agents/skills/</code>, <code>.claude/skills/</code>, <code>~/.agents/skills/</code>,
 <code>~/.claude/skills/</code>). Pass an explicit <code>SkillManager</code> to override.</p>
 <p>Usage::</p>
-<div class="language-text highlight"><pre><span></span><code>agent = SkillAgent(client, "Use available skills as needed.")
-result = agent.run("Use the pdf-processing skill to extract pages.")
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>agent = SkillAgent(client, "Use available skills as needed.")
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>result = agent.run("Use the pdf-processing skill to extract pages.")
+</span></code></pre></div>
 <p>With explicit skill dirs::</p>
-<div class="language-text highlight"><pre><span></span><code>agent = SkillAgent(client, skill_manager=SkillManager(skill_dirs=["./skills"]))
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>agent = SkillAgent(client, skill_manager=SkillManager(skill_dirs=["./skills"]))
+</span></code></pre></div>
 <p><code>script_env</code> is host context handed to every skill script this agent runs, merged over the
 inherited environment by :func:<code>aimu.skills.mcp.run_script_file</code>. Without it the only way to tell a
 script something it cannot discover (where to write output, which account to send from) is a
@@ -5177,24 +5177,24 @@ fresh conversation). Call after writing a new skill/script (see
         <p>Base class for the orchestrator + worker-tools pattern.</p>
 <p>Subclasses define worker :class:<code>Agent</code> instances and <code>@tool</code>-decorated dispatch
 functions in <code>__init__</code>, then call :meth:<code>_init_orchestrator</code> to wire everything up::</p>
-<div class="language-text highlight"><pre><span></span><code>from aimu.tools import tool
-
-class ResearchAgent(OrchestratorAgent):
-    def __init__(self, client):
-        researcher = Agent(client, "Research the topic.", name="researcher")
-
-        @tool
-        def research(topic: str) -&gt; str:
-            """Run the researcher on a topic."""
-            return researcher.run(topic)
-
-        self._init_orchestrator(
-            client,
-            name="research-orchestrator",
-            system_message="Use the research tool to investigate.",
-            tools=[research],
-        )
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>from aimu.tools import tool
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>class ResearchAgent(OrchestratorAgent):
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    def __init__(self, client):
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>        researcher = Agent(client, "Research the topic.", name="researcher")
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>        @tool
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>        def research(topic: str) -&gt; str:
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>            """Run the researcher on a topic."""
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>            return researcher.run(topic)
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>        self._init_orchestrator(
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>            client,
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>            name="research-orchestrator",
+</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>            system_message="Use the research tool to investigate.",
+</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>            tools=[research],
+</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>        )
+</span></code></pre></div>
 <p>For the simple case of dispatching to a fixed list of workers, use
 :meth:<code>assemble</code> to skip subclassing entirely.</p>
 
@@ -5243,12 +5243,12 @@ dispatches by name. Workers may be any :class:<code>Runner</code> (an :class:<co
 <code>Agent</code> instances; tool names/descriptions come from each worker's <code>name</code> and
 (when present) <code>system_message</code>.</p>
 <p>Example::</p>
-<div class="language-text highlight"><pre><span></span><code>researcher = Agent(client, "Research the topic.", name="researcher")
-critic = Agent(client, "Critique the response.", name="critic")
-orch = OrchestratorAgent.assemble(client, "Use both workers.",
-                                  workers=[researcher, critic])
-print(orch.run("Quantum computing"))
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>researcher = Agent(client, "Research the topic.", name="researcher")
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>critic = Agent(client, "Critique the response.", name="critic")
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>orch = OrchestratorAgent.assemble(client, "Use both workers.",
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>                                  workers=[researcher, critic])
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>print(orch.run("Quantum computing"))
+</span></code></pre></div>
 
 
     </div>
@@ -5379,19 +5379,19 @@ up with runs it has a label for but cannot actually address.</p>
 <p>Each step's text output (concatenated GENERATING chunks) becomes the next step's
 task input. Steps may be :class:<code>Agent</code> instances or nested workflows.</p>
 <p>Quick start::</p>
-<div class="language-text highlight"><pre><span></span><code>chain = Chain.from_client(client, [
-    "Break the task into 3 concrete steps.",
-    "Execute each step and collect results.",
-    "Polish the result into a final report.",
-])
-result = chain.run("Research top Python web frameworks.")
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>chain = Chain.from_client(client, [
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    "Break the task into 3 concrete steps.",
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    "Execute each step and collect results.",
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    "Polish the result into a final report.",
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>])
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>result = chain.run("Research top Python web frameworks.")
+</span></code></pre></div>
 <p>Direct construction (each step owns its own client/agent)::</p>
-<div class="language-text highlight"><pre><span></span><code>chain = Chain(agents=[
-    Agent(client_a, "Planner", name="planner"),
-    Agent(client_b, "Executor", name="executor"),
-])
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>chain = Chain(agents=[
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>    Agent(client_a, "Planner", name="planner"),
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>    Agent(client_b, "Executor", name="executor"),
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>])
+</span></code></pre></div>
 
 
 
@@ -5546,20 +5546,20 @@ messages and applies its own system_message before running.</p>
 The Router dispatches to the matching handler (case-insensitive, whitespace-stripped).
 Handlers may be any :class:<code>Runner</code> (agent or nested workflow).</p>
 <p>Quick start::</p>
-<div class="language-text highlight"><pre><span></span><code>router = Router.from_client(
-    client,
-    classifier_prompt=(
-        "Classify the task as one of: code, writing, math. "
-        "Reply with only the category name."
-    ),
-    handlers={
-        "code":    Agent(client, "You are a coder.", name="coder"),
-        "writing": Agent(client, "You are a writer.", name="writer"),
-        "math":    Agent(client, "You are a mathematician.", name="math"),
-    },
-    fallback=Agent(client, "Be helpful.", name="general"),
-)
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>router = Router.from_client(
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    client,
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    classifier_prompt=(
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>        "Classify the task as one of: code, writing, math. "
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>        "Reply with only the category name."
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    ),
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    handlers={
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>        "code":    Agent(client, "You are a coder.", name="coder"),
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>        "writing": Agent(client, "You are a writer.", name="writer"),
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>        "math":    Agent(client, "You are a mathematician.", name="math"),
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    },
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    fallback=Agent(client, "Be helpful.", name="general"),
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>)
+</span></code></pre></div>
 
 
 
@@ -5714,16 +5714,16 @@ aggregator, the joined worker outputs are returned directly.</p>
 <p>Workers run concurrently via <code>ThreadPoolExecutor</code>; results are collected in
 submission order. Workers may be any :class:<code>Runner</code>.</p>
 <p>Quick start::</p>
-<div class="language-text highlight"><pre><span></span><code>parallel = Parallel.from_client(
-    client,
-    worker_prompts=[
-        "Analyze this from a security perspective.",
-        "Analyze this from a performance perspective.",
-        "Analyze this from a readability perspective.",
-    ],
-    aggregator_prompt="Synthesize the perspectives into one concise review.",
-)
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>parallel = Parallel.from_client(
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    client,
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    worker_prompts=[
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>        "Analyze this from a security perspective.",
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>        "Analyze this from a performance perspective.",
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>        "Analyze this from a readability perspective.",
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    ],
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    aggregator_prompt="Synthesize the perspectives into one concise review.",
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>)
+</span></code></pre></div>
 
 
 
@@ -5871,19 +5871,19 @@ The loop stops when the evaluator accepts or <code>max_rounds</code> is reached.
 <li><code>pass_keyword</code> (default): accept when this substring appears in the evaluator's text.</li>
 </ul>
 <p>Usage::</p>
-<div class="language-text highlight"><pre><span></span><code>eo = EvaluatorOptimizer(
-    generator=Agent(client, "Write a clear, accurate explanation.", name="writer"),
-    evaluator=Agent(client, "Reply PASS or REVISE: &lt;feedback&gt;.", name="critic"),
-    max_rounds=4,
-)
-result = eo.run("Explain gradient descent.")
-
-# Typed verdict instead of substring matching:
-class Verdict(BaseModel):
-    passed: bool
-    feedback: str = ""
-eo = EvaluatorOptimizer(generator=writer, evaluator=critic, verdict_schema=Verdict)
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>eo = EvaluatorOptimizer(
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    generator=Agent(client, "Write a clear, accurate explanation.", name="writer"),
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    evaluator=Agent(client, "Reply PASS or REVISE: &lt;feedback&gt;.", name="critic"),
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    max_rounds=4,
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>)
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>result = eo.run("Explain gradient descent.")
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a># Typed verdict instead of substring matching:
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>class Verdict(BaseModel):
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    passed: bool
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    feedback: str = ""
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>eo = EvaluatorOptimizer(generator=writer, evaluator=critic, verdict_schema=Verdict)
+</span></code></pre></div>
 
 
 
@@ -5994,15 +5994,15 @@ and on exhaustion returns the highest-scoring attempt.</p>
   both. The parsed criteria is passed to the scorer as <code>reference</code>.</li>
 </ul>
 <p>Usage::</p>
-<div class="language-text highlight"><pre><span></span><code>wf = PlanExecuteEvaluator.from_client(
-    client=aimu.client("anthropic:claude-sonnet-4-6"),
-    judge_client=aimu.client("openai:gpt-4o"),
-    executor_tools=builtin.web + builtin.fs,
-    criteria="The summary cites 3+ sources and is under 200 words.",
-    max_rounds=3,
-)
-result = wf.run("Summarise the latest news on quantum computing.")
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>wf = PlanExecuteEvaluator.from_client(
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    client=aimu.client("anthropic:claude-sonnet-4-6"),
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    judge_client=aimu.client("openai:gpt-4o"),
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    executor_tools=builtin.web + builtin.fs,
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    criteria="The summary cites 3+ sources and is under 200 words.",
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    max_rounds=3,
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>)
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>result = wf.run("Summarise the latest news on quantum computing.")
+</span></code></pre></div>
 
 
 
@@ -6143,13 +6143,13 @@ and <a href="../../../how-to/connect-agents-a2a/">Connect agents (A2A)</a>.</p>
 
         <p>A remote A2A agent presented as a local synchronous <code>Runner</code>.</p>
 <p>Construct via :meth:<code>connect</code> (it resolves the remote agent card first)::</p>
-<div class="language-text highlight"><pre><span></span><code>remote = RemoteAgent.connect("http://localhost:9000")
-print(remote.run("Summarise the news"))
-
-# Composes like any other runner:
-chain = Chain(agents=[local_agent, remote])
-local = Agent(client, tools=[remote.as_tool()])
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>remote = RemoteAgent.connect("http://localhost:9000")
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>print(remote.run("Summarise the news"))
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a># Composes like any other runner:
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>chain = Chain(agents=[local_agent, remote])
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>local = Agent(client, tools=[remote.as_tool()])
+</span></code></pre></div>
 <p>Holds a live async connection (an <code>httpx.AsyncClient</code> driven through an anyio
 portal); keep the instance alive for the connection's lifetime, and call :meth:<code>close</code>
 to release it. One still open at interpreter exit is closed then.</p>

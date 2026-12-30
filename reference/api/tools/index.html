@@ -4485,15 +4485,15 @@ canonical tool result. The decorator sets discriminator attributes:</p>
 <li><code>func.__tool_is_streaming__</code>: True for generator functions (sync or async).</li>
 </ul>
 <p>Usage::</p>
-<div class="language-text highlight"><pre><span></span><code>import aimu
-
-@aimu.tool
-def letter_counter(word: str, letter: str) -&gt; int:
-    """Count occurrences of a letter in a word."""
-    return word.lower().count(letter.lower())
-
-agent = Agent(client, tools=[letter_counter])
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>import aimu
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>@aimu.tool
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>def letter_counter(word: str, letter: str) -&gt; int:
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    """Count occurrences of a letter in a word."""
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    return word.lower().count(letter.lower())
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>agent = Agent(client, tools=[letter_counter])
+</span></code></pre></div>
 
 
     </div>
@@ -4868,9 +4868,9 @@ and returns the result's text content as a string. The callables carry
 <code>__tool_is_streaming__ = False</code>, so they drop straight into <code>client.tools</code> or
 <code>Agent(tools=...)</code> and dispatch through the same path as <code>@tool</code> functions,
 no <code>model_client.mcp_client</code> reference needed::</p>
-<div class="language-text highlight"><pre><span></span><code>mcp = MCPClient(server=my_server)
-client.tools = builtin.web + mcp.as_tools()
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>mcp = MCPClient(server=my_server)
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>client.tools = builtin.web + mcp.as_tools()
+</span></code></pre></div>
 <p>The tool list is a snapshot taken now (one <code>list_tools()</code> round-trip); call
 <code>as_tools()</code> again to pick up server-side changes. Keep a reference to this
 <code>MCPClient</code> (or to the returned callables, which hold one) for the lifetime of
@@ -6040,15 +6040,15 @@ than of a tool, and a list named for it would promise what it cannot deliver.</p
 <em>include</em> first. Each may hold tool names (<code>"read_file"</code>), the tool objects
 themselves, or a group to pass whole (<code>exclude=builtin.fs</code>), so blocking a group and
 re-allowing one member reads as what it is::</p>
-<div class="language-text highlight"><pre><span></span><code># everything except the filesystem, plus reading
-tools = builtin.select(builtin.ALL_TOOLS, exclude=builtin.fs) + [builtin.read_file]
-
-# the filesystem, minus the parts that write
-tools = builtin.select(builtin.fs, exclude=["write_file", "edit_file"])
-
-# let it write files, but never run a command
-tools = builtin.select(builtin.ALL_TOOLS + builtin.fs, exclude=builtin.compute)
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a># everything except the filesystem, plus reading
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>tools = builtin.select(builtin.ALL_TOOLS, exclude=builtin.fs) + [builtin.read_file]
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a># the filesystem, minus the parts that write
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>tools = builtin.select(builtin.fs, exclude=["write_file", "edit_file"])
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a># let it write files, but never run a command
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>tools = builtin.select(builtin.ALL_TOOLS + builtin.fs, exclude=builtin.compute)
+</span></code></pre></div>
 <p>The result is deduplicated by name, so concatenating overlapping groups (as the third
 example does) is safe.</p>
 <p>The reason this exists rather than a list comprehension is the <code>ValueError</code>: a
@@ -6089,9 +6089,9 @@ them, each a <em>collection</em> (a personal notes vault, a work vault, an assis
 but search takes a <code>collection</code> argument, which may be omitted only when one collection is held, and
 <code>search_documents</code> ranks passages across all of them at once through
 :func:<code>aimu.memory.search_collections</code>, citing each by collection, path, and heading or PDF page::</p>
-<div class="language-text highlight"><pre><span></span><code>stores = {"personal": DocumentStore("~/Vault"), "kokua": DocumentStore("~/.kokua/documents")}
-agent = Agent(client, tools=make_collection_tools(stores, writable=["kokua"]))
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>stores = {"personal": DocumentStore("~/Vault"), "kokua": DocumentStore("~/.kokua/documents")}
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>agent = Agent(client, tools=make_collection_tools(stores, writable=["kokua"]))
+</span></code></pre></div>
 <p>The tool names are :func:<code>make_document_tools</code>' names, so an agent carries one set or the other, not
 both. The write tools exist only when <em>writable</em> names a collection, so an agent given read-only
 collections holds no tool that writes; a write naming a read-only collection is refused by name. The
@@ -6337,9 +6337,9 @@ A message's images come back as images (a :class:<code>~aimu.tools.ToolResult</c
 because the choice of store (ephemeral vs. persistent, which persist_path) is
 meaningful and should be explicit. Construct the store, pass it here, and add
 the returned list to the agent::</p>
-<div class="language-text highlight"><pre><span></span><code>store = SemanticMemoryStore(persist_path="./.memory")
-agent = Agent(client, tools=make_memory_tools(store) + builtin.web)
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>store = SemanticMemoryStore(persist_path="./.memory")
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>agent = Agent(client, tools=make_memory_tools(store) + builtin.web)
+</span></code></pre></div>
 <p>For cross-process or multi-agent memory, use the FastMCP servers in
 <code>aimu.memory.mcp</code> / <code>aimu.memory.document_mcp</code> instead.</p>
 <p><code>allow_changes=True</code> lets the agent keep its memory current: it adds <code>update_memory</code> and
@@ -6375,8 +6375,8 @@ each fetch returns the page. <code>fetch_page</code> stores the page instead and
 plus the passages that best match the agent's question, verbatim, with their character
 offsets. <code>read_page</code> and <code>find_in_page</code> reach the rest of a stored page by its handle,
 without fetching it again::</p>
-<div class="language-text highlight"><pre><span></span><code>agent = Agent(client, tools=[builtin.web_search, *make_page_tools()])
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>agent = Agent(client, tools=[builtin.web_search, *make_page_tools()])
+</span></code></pre></div>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -6525,11 +6525,11 @@ or when no passage matches it.</p>
 :class:<code>~aimu.memory.SemanticMemoryStore</code> populated via :func:<code>aimu.rag.ingest</code>).
 The tool runs :func:<code>aimu.rag.retrieve</code> and returns the joined context, letting an
 agent fetch relevant background on demand::</p>
-<div class="language-text highlight"><pre><span></span><code>from aimu.rag import ingest
-store = SemanticMemoryStore()
-ingest(store, my_documents)
-agent = Agent(client, tools=[make_retrieval_tool(store)])
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>from aimu.rag import ingest
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>store = SemanticMemoryStore()
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>ingest(store, my_documents)
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>agent = Agent(client, tools=[make_retrieval_tool(store)])
+</span></code></pre></div>
 <p>Like :func:<code>make_memory_tools</code>, there is no env-var singleton; the store (and what was
 ingested into it) is a meaningful, explicit choice.</p>
 
@@ -6927,13 +6927,13 @@ construction error does without one.</p>
       </tbody>
     </table>
         <p>Example::</p>
-<div class="language-text highlight"><pre><span></span><code>from aimu.tools.builtin import make_subagent_tool, web
-
-spawn = make_subagent_tool("anthropic:claude-sonnet-4-6", tools=web)
-agent = Agent(client, "Break the request into subtasks and spawn a sub-agent for each.",
-              tools=[spawn], concurrent_tool_calls=True)
-print(agent.run("Compare the GDP growth of France, Japan, and Brazil since 2019."))
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>from aimu.tools.builtin import make_subagent_tool, web
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>spawn = make_subagent_tool("anthropic:claude-sonnet-4-6", tools=web)
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>agent = Agent(client, "Break the request into subtasks and spawn a sub-agent for each.",
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>              tools=[spawn], concurrent_tool_calls=True)
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>print(agent.run("Compare the GDP growth of France, Japan, and Brazil since 2019."))
+</span></code></pre></div>
 
 
     </div>
@@ -6957,9 +6957,9 @@ print(agent.run("Compare the GDP growth of France, Japan, and Brazil since 2019.
 <p>Where :func:<code>make_memory_tools</code> keeps each fact in a vector store, these keep facts in Markdown files, one
 per topic, in <em>store</em>'s folder. A fact is corrected in place, a whole topic is one read, and anyone can open,
 edit, or delete the files. An embedding client on the store lets a search match meaning as well as words::</p>
-<div class="language-text highlight"><pre><span></span><code>store = DocumentStore(persist_path="./memory", index_path="./memory-index", extensions=[".md"])
-agent = Agent(client, tools=make_topic_memory_tools(store))
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>store = DocumentStore(persist_path="./memory", index_path="./memory-index", extensions=[".md"])
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>agent = Agent(client, tools=make_topic_memory_tools(store))
+</span></code></pre></div>
 <p>Give memory a store of its own. Beside a folder of documents, a few short facts are easily outranked.</p>
 <p><code>remember</code> only adds. <code>edit_topic</code> can erase, with no undo, so gate it with <code>tool_approval</code> to confirm
 each change. The names are distinct from every other memory and document tool's, so an agent can hold both.</p>
@@ -6988,8 +6988,8 @@ works: <code>find_forms</code> scrapes hidden fields (including CSRF tokens) fro
 then <code>submit_form</code> echoes them back with the session's cookies intact.
 <code>submit_json</code> is the same thing for a JSON API, sending a typed object as the
 request body. Pass them to an agent alongside the stateless <code>get_webpage_html</code>::</p>
-<div class="language-text highlight"><pre><span></span><code>agent = Agent(client, tools=[get_webpage_html, *make_web_tools()])
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>agent = Agent(client, tools=[get_webpage_html, *make_web_tools()])
+</span></code></pre></div>
 <p>Pass your own <em>session</em> to control its lifecycle or to share one across several tool
 sets; otherwise a fresh <code>requests.Session</code> is created. The session is also where
 <strong>authentication belongs</strong> (a bearer token in <code>session.headers</code>, a cookie from a

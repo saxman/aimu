@@ -3787,8 +3787,7 @@ have seen before. <code>changed_before</code> bounds the other end; a window hol
 one forgotten note means rescanning everything or missing files, so have the host record each run's start time
 and put the previous one in the task's prompt. With the start time, a file edited during a scan is picked up by
 the next.</p>
-<p>Your own code gets the same answer from <code>DocumentStore.inventory()</code>, a <code>DocumentInfo(path, changed, modified,
-size, unreadable)</code> per file, read from metadata alone. Compare <code>changed</code>, not <code>modified</code>, for the reason above.</p>
+<p>Your own code gets the same answer from <code>DocumentStore.inventory()</code>, a <code>DocumentInfo(path, changed, modified, size, unreadable)</code> per file, read from metadata alone. Compare <code>changed</code>, not <code>modified</code>, for the reason above.</p>
 <h2 id="the-folder-stays-the-source-of-truth">The folder stays the source of truth<a class="headerlink" href="#the-folder-stays-the-source-of-truth" title="Permanent link">&para;</a></h2>
 <p>The index is a derived cache. Everything in it is rebuilt from the files, so deleting <code>index_path</code> costs only
 rebuild time, and editing, adding, or removing a file in the folder is picked up on the next search. An index that

@@ -3869,12 +3869,12 @@ does not have to filter in three places: :meth:<code>catalog_prompt</code> and t
 both read :attr:<code>skills</code>. A name in <code>include</code> that no search path provides raises,
 because the alternative is an agent quietly holding fewer skills than it asked for.</p>
 <p>Usage::</p>
-<div class="language-text highlight"><pre><span></span><code>manager = SkillManager()                                # auto-discover
-manager = SkillManager(skill_dirs=["/path/to/skills"])  # explicit
-manager = SkillManager(include=["pdf-processing"])      # only these
-print(manager.catalog_prompt())
-body = manager.get_skill_body("pdf-processing")
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>manager = SkillManager()                                # auto-discover
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>manager = SkillManager(skill_dirs=["/path/to/skills"])  # explicit
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>manager = SkillManager(include=["pdf-processing"])      # only these
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>print(manager.catalog_prompt())
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>body = manager.get_skill_body("pdf-processing")
+</span></code></pre></div>
 
 
 

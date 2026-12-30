@@ -3661,21 +3661,21 @@ text-to-audio clients (HuggingFace MusicGen, AudioLDM2, Stable Audio Open), in-p
 tools via the <code>@tool</code> decorator, and code-controlled workflows (Chain, Router, Parallel,
 EvaluatorOptimizer) plus autonomous Agents.</p>
 <p>Quick start::</p>
-<div class="language-text highlight"><pre><span></span><code>import aimu
-
-text = aimu.chat("Hello", model="anthropic:claude-sonnet-4-6")
-
-client = aimu.client("ollama:qwen3.5:9b", system="You are concise.")
-client.chat("Hi there")
-
-agent = aimu.agent("anthropic:claude-sonnet-4-6", tools=[my_tool])
-print(agent.run("How many r's in strawberry?"))
-
-image = aimu.generate_image("a watercolor of a fox", model="hf:runwayml/stable-diffusion-v1-5")
-image = aimu.generate_image("a watercolor of a fox", model="gemini:nano-banana")
-
-path = aimu.generate_audio("upbeat lo-fi jazz loop", model="hf:facebook/musicgen-small")
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>import aimu
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>text = aimu.chat("Hello", model="anthropic:claude-sonnet-4-6")
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>client = aimu.client("ollama:qwen3.5:9b", system="You are concise.")
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>client.chat("Hi there")
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>agent = aimu.agent("anthropic:claude-sonnet-4-6", tools=[my_tool])
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>print(agent.run("How many r's in strawberry?"))
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>image = aimu.generate_image("a watercolor of a fox", model="hf:runwayml/stable-diffusion-v1-5")
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>image = aimu.generate_image("a watercolor of a fox", model="gemini:nano-banana")
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>path = aimu.generate_audio("upbeat lo-fi jazz loop", model="hf:facebook/musicgen-small")
+</span></code></pre></div>
 
 
 
@@ -3718,16 +3718,16 @@ control (<code>mcp_client</code>, <code>max_iterations</code>, <code>name</code>
 <p><code>**kwargs</code> are forwarded to :class:<code>~aimu.agents.Agent</code> (e.g.
 <code>max_iterations=5</code>, <code>name="my-agent"</code>).</p>
 <p>Example::</p>
-<div class="language-text highlight"><pre><span></span><code>import aimu
-
-@aimu.tool
-def letter_counter(word: str, letter: str) -&gt; int:
-    """Count occurrences of a letter in a word."""
-    return word.lower().count(letter.lower())
-
-agent = aimu.agent("ollama:qwen3.5:9b", tools=[letter_counter])
-print(agent.run("How many r's in strawberry?"))
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>import aimu
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>@aimu.tool
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>def letter_counter(word: str, letter: str) -&gt; int:
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    """Count occurrences of a letter in a word."""
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    return word.lower().count(letter.lower())
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>agent = aimu.agent("ollama:qwen3.5:9b", tools=[letter_counter])
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>print(agent.run("How many r's in strawberry?"))
+</span></code></pre></div>
 
 
     </div>
@@ -3789,13 +3789,13 @@ tools; for a tool-using loop use :func:<code>agent</code> (<code>aimu.agent(...)
 <p><code>model</code> may be omitted to use the default resolved by :func:<code>client</code> (the
 <code>AIMU_LANGUAGE_MODEL</code> env var or an already-available local model).</p>
 <p>Example::</p>
-<div class="language-text highlight"><pre><span></span><code>text = aimu.chat("Summarize this", model="anthropic:claude-sonnet-4-6")
-text = aimu.chat("Hello")  # uses AIMU_LANGUAGE_MODEL or a local model
-
-for chunk in aimu.chat("Tell me a story", model="ollama:qwen3.5:9b", stream=True):
-    if chunk.is_text():
-        print(chunk.content, end="")
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>text = aimu.chat("Summarize this", model="anthropic:claude-sonnet-4-6")
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>text = aimu.chat("Hello")  # uses AIMU_LANGUAGE_MODEL or a local model
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>for chunk in aimu.chat("Tell me a story", model="ollama:qwen3.5:9b", stream=True):
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    if chunk.is_text():
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>        print(chunk.content, end="")
+</span></code></pre></div>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -4074,10 +4074,10 @@ local-availability notion, so it always raises on the rare ambiguity).</p>
 
         <p>Look up a provider model enum from a <code>"provider:model_id"</code> string.</p>
 <p>Examples::</p>
-<div class="language-text highlight"><pre><span></span><code>resolve_model_string("anthropic:claude-sonnet-4-6")
-resolve_model_string("ollama:qwen3.5:9b")          # colons in the id are fine
-resolve_model_string("openai:gpt-4o-mini")
-</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>resolve_model_string("anthropic:claude-sonnet-4-6")
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>resolve_model_string("ollama:qwen3.5:9b")          # colons in the id are fine
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>resolve_model_string("openai:gpt-4o-mini")
+</span></code></pre></div>
 <p>Raises <code>ValueError</code> with the list of valid ids when the provider or id is unknown.</p>
 
 

@@ -3315,10 +3315,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#unreleased" class="md-nav__link">
+  <a href="#v0500-2026-12-29-document-search-reads-headings-stores-record-their-embedding-model-and-ollamas-own-keep-alive-applies" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Unreleased
+        v0.50.0 (2026-12-29): document search reads headings, stores record their embedding model, and Ollama's own keep-alive applies
       
     </span>
   </a>
@@ -6264,10 +6264,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#unreleased" class="md-nav__link">
+  <a href="#v0500-2026-12-29-document-search-reads-headings-stores-record-their-embedding-model-and-ollamas-own-keep-alive-applies" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Unreleased
+        v0.50.0 (2026-12-29): document search reads headings, stores record their embedding model, and Ollama's own keep-alive applies
       
     </span>
   </a>
@@ -9178,8 +9178,15 @@ not this stub.
 -->
 
 <h1 id="changelog">Changelog<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
-<h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
+<h2 id="v0500-2026-12-29-document-search-reads-headings-stores-record-their-embedding-model-and-ollamas-own-keep-alive-applies">v0.50.0 (2026-12-29): document search reads headings, stores record their embedding model, and Ollama's own keep-alive applies<a class="headerlink" href="#v0500-2026-12-29-document-search-reads-headings-stores-record-their-embedding-model-and-ollamas-own-keep-alive-applies" title="Permanent link">&para;</a></h2>
 <ul>
+<li><strong>Change: the native Ollama clients leave a model's unload time to the server.</strong> They sent <code>keep_alive=60</code> with every
+  request, which overrode the server's <code>OLLAMA_KEEP_ALIVE</code>, so a server told to keep models loaded still unloaded them
+  after a minute. <code>model_keep_alive_seconds</code> now defaults to <code>None</code>, which sends nothing. On a server with no setting of
+  its own that means Ollama's five minutes, so a model holds its memory longer than before. Pass
+  <code>model_keep_alive_seconds=60</code> for the old behavior, <code>-1</code> to keep a model loaded indefinitely, or <code>0</code> to unload it at
+  once. It can also be set on a client already built, such as the one <code>build_agent=</code> receives
+  (#42).</li>
 <li><strong>Document search now reads headings.</strong> A section titled "Boiler" whose text never says "boiler" was not found by
   that word, because headings were only reported and not searched. Keyword ranking now covers a passage's heading
   path, and its vector includes the innermost heading. Searching this project's docs for 150 of their own headings,
@@ -9253,8 +9260,7 @@ not this stub.
   "scan what is new" task can list only the documents that changed since its last run instead of rereading a
   collection. Both take an ISO-8601 time with a UTC offset (one without an offset, or not a timestamp at all, is
   returned as a sentence saying so). A windowed listing shows each document newest first with when it changed, and,
-  when the file's own edit date is more than a minute older than that, the edit date too: <code>- /journal.md (changed
-  in folder 2026-12-15T14:02:11-08:00; last edited 2019-03-02T09:30:00-08:00)</code>, since a note synced in today
+  when the file's own edit date is more than a minute older than that, the edit date too: <code>- /journal.md (changed in folder 2026-12-15T14:02:11-08:00; last edited 2019-03-02T09:30:00-08:00)</code>, since a note synced in today
   can hold content from years ago. A window wider than 200 documents ends with the exact <code>changed_before=</code> call
   that reaches the older ones; the boundary is inclusive and to the second, so that call repeats any document
   changed in the same second as the oldest shown rather than skipping it. Unreadable files are reported only when
@@ -9525,8 +9531,7 @@ not this stub.
 </ul>
 <h3 id="memory_3">Memory<a class="headerlink" href="#memory_3" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>New: <code>search_collections</code> searches several <code>DocumentStore</code>s as one.</strong> <code>aimu.memory.search_collections(stores,
-  query, n_results=8, *, rerank=False)</code> takes a <code>{collection: store}</code> mapping, asks each store for its
+<li><strong>New: <code>search_collections</code> searches several <code>DocumentStore</code>s as one.</strong> <code>aimu.memory.search_collections(stores, query, n_results=8, *, rerank=False)</code> takes a <code>{collection: store}</code> mapping, asks each store for its
   ranked passages, and fuses the rankings by reciprocal rank, so stores of different sizes need no common
   score scale. Each result is a <code>CollectionPassage(collection, passage, also_in)</code>; a passage held by several
   stores (the same document text, location, and chunk, such as one paper filed twice) is returned once, with
@@ -9564,8 +9569,7 @@ not this stub.
   never written into the folder: in memory by default, or at <code>DocumentStore(index_path=...)/index.sqlite3</code>, where
   it survives a restart. A metadata walk before each search re-chunks only files whose size or modification time
   changed and drops files that are gone, so an edit made in another program is searchable at once. <code>write</code>,
-  <code>edit</code>, and <code>delete</code> update it directly. <code>index_status()</code> returns <code>IndexStatus(files, indexed, embedded,
-  unreadable, problems, failed)</code> with <code>complete</code> and <code>error</code> properties, and <code>close()</code> releases the database;
+  <code>edit</code>, and <code>delete</code> update it directly. <code>index_status()</code> returns <code>IndexStatus(files, indexed, embedded, unreadable, problems, failed)</code> with <code>complete</code> and <code>error</code> properties, and <code>close()</code> releases the database;
   <code>index_status(refresh=False)</code> reports on the last walk instead of walking again, for a caller that has just
   searched. One process per <code>index_path</code>: two sharing one would each rebuild over the other's rows. <code>Passage</code>,
   <code>IndexStatus</code>, and <code>IndexProblem</code> are exported from <code>aimu.memory</code>. A store nobody searches builds no index.</li>
@@ -10580,8 +10584,7 @@ not this stub.
   <code>author_skill</code> refuses to clobber and <code>add_skill_script</code> only writes scripts, which left a skill's
   prose unreachable once it existed: an agent could fix a skill's <em>scripts</em> forever while the
   instructions a first attempt most often gets wrong stayed frozen, and the only advice the library
-  had for a wrong skill was to author a second one under a different name. The async <code>@tool
-  update_skill(skill_name, description=None, body=None)</code> calls it and then <code>manager.refresh()</code>;
+  had for a wrong skill was to author a second one under a different name. The async <code>@tool update_skill(skill_name, description=None, body=None)</code> calls it and then <code>manager.refresh()</code>;
   unlike <code>add_skill_script</code> it needs no agent, since editing a skill's text changes none of its
   tools. Only what is passed is written, and every other key in the file is read and put back as it
   was, which is why this is not <code>write_skill(overwrite=True)</code>. There is no rename (the name is the
@@ -10619,8 +10622,7 @@ not this stub.
 <li><strong>Fix: a sub-agent that runs out of context no longer reads as the <em>parent's</em> conversation being
   too long.</strong> Every provider composes <code>ContextOverflowError</code> for whoever built the client, so its
   message ends "shorten the conversation, advertise fewer tools, or compact history first". The tool
-  loop hands an uncaught exception to the model verbatim as <code>Tool 'spawn_subagent' raised an error:
-  &lt;message&gt;</code>, and at that one seam the reader is a <em>different agent</em> than the one whose window
+  loop hands an uncaught exception to the model verbatim as <code>Tool 'spawn_subagent' raised an error: &lt;message&gt;</code>, and at that one seam the reader is a <em>different agent</em> than the one whose window
   filled, so "the conversation" resolves to the parent's own. The failure is not hypothetical: a
   delegating assistant read it exactly that way, told its user "this conversation has grown too long
   to spawn another worker", and stopped delegating for the rest of the run, while the real cause was
@@ -10665,8 +10667,7 @@ not this stub.
   <code>read_document</code> started windowing earlier in this release: <code>read_document</code> returns one window,
   <code>save_document</code> replaces the whole document, so the round-trip deleted everything past the window
   -- silently, with the truncation marker written into the file as content, and the tool answering
-  <code>Saved /paper.md.</code> A 3,000-line document came back 51 lines long. <code>edit_document(path, old_str,
-  new_str)</code> wraps <code>DocumentStore.edit</code>, so it changes part of a document without reading or
+  <code>Saved /paper.md.</code> A 3,000-line document came back 51 lines long. <code>edit_document(path, old_str, new_str)</code> wraps <code>DocumentStore.edit</code>, so it changes part of a document without reading or
   re-emitting the rest, and it inherits the unique-match rule: zero or many matches writes nothing
   and returns the count. Like <code>read_document</code>, it reports a miss as a message rather than raising,
   which is this group's convention and the opposite of <code>document_mcp</code>'s <code>memory_edit</code>.</li>
@@ -11064,8 +11065,7 @@ not this stub.
   <code>chat()</code> is single-turn: it records the assistant turn's <code>tool_calls</code> and leaves execution to the
   loop. So exhausting <code>max_iterations</code> on a turn that requested tools left those calls unanswered,
   and the wrap-up's prompt is a <em>user</em> message, appended directly on top of them. That transcript is
-  invalid for every tool-calling provider: Anthropic rejects it with <code>messages.N: `tool_use` ids
-  were found without `tool_result` blocks immediately after</code>, and OpenAI requires an assistant
+  invalid for every tool-calling provider: Anthropic rejects it with <code>messages.N: `tool_use` ids were found without `tool_result` blocks immediately after</code>, and OpenAI requires an assistant
   <code>tool_calls</code> message be followed by tool messages. All four wrap-up sites were affected (<code>run</code> and
   <code>run_streamed</code>, sync and async), so the bug was invisible to the surface-parity tests: both
   surfaces were equally wrong. Search-heavy sub-agents are what hit it in practice, being the shape
@@ -11284,8 +11284,7 @@ not this stub.
   Tests: <code>tests/test_document_store.py::test_list_paths_sees_file_copied_in_after_construction</code>
   and the six read-through cases beside it.</li>
 <li><strong>Changed</strong> <strong>An unreadable file in a persistent store's directory is logged at <code>WARNING</code></strong>
-  naming the file, instead of being skipped in silence (<code>except (UnicodeDecodeError, OSError):
-  continue</code>). Documents are UTF-8 text; a PDF or binary artifact sharing the directory still
+  naming the file, instead of being skipped in silence (<code>except (UnicodeDecodeError, OSError): continue</code>). Documents are UTF-8 text; a PDF or binary artifact sharing the directory still
   cannot become one, but a file that will never appear now says so, per the "failures are
   apparent" principle. The warning fires once per path per store instance, since the scan now
   runs on every list/search call. Dot-files and dot-directories (<code>.DS_Store</code>, <code>.git/</code>,
@@ -11317,8 +11316,7 @@ not this stub.
   total.</strong> 200 lines is under a fifth of a typical research paper or design doc, so the common
   case was a model reading an introduction and synthesizing from it with no sign anything was
   missing -- a confident, plausible, wrong answer, which is worse than an error. The notice now
-  reads <code>truncated: showing N of M lines; call read_file with a larger max_lines to read the
-  rest</code>, so the model can see the size of the gap and how to close it, and the docstring says
+  reads <code>truncated: showing N of M lines; call read_file with a larger max_lines to read the rest</code>, so the model can see the size of the gap and how to close it, and the docstring says
   not to draw conclusions from a truncated read.
   Tests: <code>tests/test_tools.py::test_read_file_reports_how_much_it_truncated</code>,
   <code>::test_read_file_default_reads_a_document_sized_file_whole</code>.</li>
