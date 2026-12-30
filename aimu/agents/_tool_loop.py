@@ -21,6 +21,7 @@ import json
 import logging
 import time
 from collections import Counter
+from contextlib import contextmanager
 from dataclasses import replace
 from typing import Any, Callable, Iterator, Optional, Union
 from uuid import uuid4
@@ -416,10 +417,29 @@ class _BaseToolLoop:
             "docs/how-to/set-context-length.md)."
         )
 
-    def _tag_injected(self, index: int, provenance: str) -> None:
-        messages = self._client.messages
-        if 0 <= index < len(messages) and messages[index].get("role") == "user":
-            messages[index][PROVENANCE_KEY] = provenance
+    @contextmanager
+    def _tagging_injected(self, provenance: Optional[str]) -> Iterator[Callable[[], None]]:
+        """Tag the prompt the enclosed ``chat()`` call appends, however that call ends.
+
+        The client appends the prompt before it asks the model anything, so a call that raises or is
+        cancelled leaves it in the history, where an untagged one reads as a message the user sent. The
+        tag is therefore written on the way out of the block, error or not. A streamed call also calls
+        the yielded function before passing on each chunk, because a consumer cancelled between chunks
+        leaves the generator suspended and may read ``messages`` before it is closed.
+
+        ``provenance=None`` tags nothing, for a round an inbox message opened instead.
+        """
+        index = len(self._client.messages)
+
+        def tag() -> None:
+            messages = self._client.messages
+            if provenance is not None and index < len(messages) and messages[index].get("role") == "user":
+                messages[index][PROVENANCE_KEY] = provenance
+
+        try:
+            yield tag
+        finally:
+            tag()
 
     def _settle_pending_tools(self) -> None:
         """Answer any tool call the loop is about to walk away from, so the transcript stays valid.
@@ -786,17 +806,16 @@ class _ToolLoop(_BaseToolLoop):
                         message = self._take_message()
                         if message is not None:
                             self._extend_budget(chats)
-                        injected_at = len(self._client.messages)
-                        response = self._client.chat(
-                            message if message is not None else self._continuation_prompt,
-                            generate_kwargs=generate_kwargs,
-                            tools=self._current_tools(),
-                            thinking=self._thinking,
-                        )
-                        if message is None:
-                            # Only the loop's own prompt is tagged. An inbox message is the
-                            # user's, and tagging it would report it as something the loop said.
-                            self._tag_injected(injected_at, PROVENANCE_CONTINUATION)
+                        # Only the loop's own prompt is tagged. An inbox message is the
+                        # user's, and tagging it would report it as something the loop said.
+                        injected = PROVENANCE_CONTINUATION if message is None else None
+                        with self._tagging_injected(injected):
+                            response = self._client.chat(
+                                message if message is not None else self._continuation_prompt,
+                                generate_kwargs=generate_kwargs,
+                                tools=self._current_tools(),
+                                thinking=self._thinking,
+                            )
                     else:  # TERMINAL_HEALTHY
                         message = self._take_message()
                         if message is None:
@@ -886,26 +905,25 @@ class _ToolLoop(_BaseToolLoop):
                         # A real user message is a better resumption than the generic nudge, so a
                         # pending one replaces it rather than queuing behind it.
                         message = self._take_message()
-                        injected_at = len(self._client.messages)
                         if message is None:
                             yield self._boundary_chunk(PROVENANCE_CONTINUATION, self._continuation_prompt, iteration)
                         else:
                             self._extend_budget(iteration)
                             yield self._message_chunk(message, iteration)
-                        yield from self._retag(
-                            self._client.chat(
+                        # Only the loop's own prompt is tagged. An inbox message is the
+                        # user's, and tagging it would report it as something the loop said.
+                        injected = PROVENANCE_CONTINUATION if message is None else None
+                        with self._tagging_injected(injected) as tag_injected:
+                            stream = self._client.chat(
                                 message if message is not None else self._continuation_prompt,
                                 generate_kwargs=generate_kwargs,
                                 stream=True,
                                 tools=self._current_tools(),
                                 thinking=self._thinking,
-                            ),
-                            iteration,
-                        )
-                        if message is None:
-                            # Only the loop's own prompt is tagged. An inbox message is the
-                            # user's, and tagging it would report it as something the loop said.
-                            self._tag_injected(injected_at, PROVENANCE_CONTINUATION)
+                            )
+                            for chunk in self._retag(stream, iteration):
+                                tag_injected()
+                                yield chunk
                     else:  # TERMINAL_HEALTHY
                         message = self._take_message()
                         if message is None:
@@ -934,24 +952,23 @@ class _ToolLoop(_BaseToolLoop):
                     self._ended_by = "wrap_up"
                     iteration += 1
                     self._current_iteration = iteration
-                    # Before injected_at is read: the wrap-up prompt must still be the message at
-                    # that index for _tag_injected to find (it tags a user message and nothing else).
+                    # Before _tagging_injected is entered: it tags the next message appended, which
+                    # must be the wrap-up prompt.
                     self._settle_pending_tools()
-                    injected_at = len(self._client.messages)
                     prompt = self._wrap_up_prompt()
                     yield self._boundary_chunk(PROVENANCE_FINAL_ANSWER, prompt, iteration)
-                    yield from self._retag(
-                        self._client.chat(
+                    with self._tagging_injected(PROVENANCE_FINAL_ANSWER) as tag_injected:
+                        stream = self._client.chat(
                             prompt,
                             generate_kwargs=generate_kwargs,
                             stream=True,
                             use_tools=False,
                             tools=[],
                             thinking=self._thinking,
-                        ),
-                        iteration,
-                    )
-                    self._tag_injected(injected_at, PROVENANCE_FINAL_ANSWER)
+                        )
+                        for chunk in self._retag(stream, iteration):
+                            tag_injected()
+                            yield chunk
                     if classify_terminal_turn(self._client.messages) != TERMINAL_HEALTHY:
                         self._raise_if_truncated()  # says which of the two failures this was
                         raise DegenerateTurnError(
@@ -979,18 +996,17 @@ class _ToolLoop(_BaseToolLoop):
         # made (this branch): the healthy check above already returned without one, so
         # self._current_iteration must stay put and keep pointing at that last real turn.
         self._current_iteration += 1
-        # Before injected_at is read: the wrap-up prompt must still be the message at that
-        # index for _tag_injected to find (it tags a user message and nothing else).
+        # Before _tagging_injected is entered: it tags the next message appended, which must be
+        # the wrap-up prompt.
         self._settle_pending_tools()
-        injected_at = len(self._client.messages)
-        response = self._client.chat(
-            self._wrap_up_prompt(),
-            generate_kwargs=generate_kwargs,
-            use_tools=False,
-            tools=[],
-            thinking=self._thinking,
-        )
-        self._tag_injected(injected_at, PROVENANCE_FINAL_ANSWER)
+        with self._tagging_injected(PROVENANCE_FINAL_ANSWER):
+            response = self._client.chat(
+                self._wrap_up_prompt(),
+                generate_kwargs=generate_kwargs,
+                use_tools=False,
+                tools=[],
+                thinking=self._thinking,
+            )
         if classify_terminal_turn(self._client.messages) != TERMINAL_HEALTHY:
             self._raise_if_truncated()  # says which of the two failures this was
             raise DegenerateTurnError(
