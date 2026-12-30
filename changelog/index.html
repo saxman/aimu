@@ -3315,6 +3315,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#unreleased" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unreleased
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v0500-2026-12-29-document-search-reads-headings-stores-record-their-embedding-model-and-ollamas-own-keep-alive-applies" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6264,6 +6275,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#unreleased" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unreleased
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v0500-2026-12-29-document-search-reads-headings-stores-record-their-embedding-model-and-ollamas-own-keep-alive-applies" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -9178,6 +9200,13 @@ not this stub.
 -->
 
 <h1 id="changelog">Changelog<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Fix: a prompt the agent loop injected keeps its <code>provenance</code> tag when its model call does not finish.</strong> The tag on a
+  recovery nudge or a forced wrap-up was written only after the call returned. If that call failed or was cancelled,
+  the prompt stayed in <code>messages</code> untagged, and an application showed it as something the user had said. It is now
+  tagged as the reply starts, and on every way the call can end. Histories already saved are not changed (#43).</li>
+</ul>
 <h2 id="v0500-2026-12-29-document-search-reads-headings-stores-record-their-embedding-model-and-ollamas-own-keep-alive-applies">v0.50.0 (2026-12-29): document search reads headings, stores record their embedding model, and Ollama's own keep-alive applies<a class="headerlink" href="#v0500-2026-12-29-document-search-reads-headings-stores-record-their-embedding-model-and-ollamas-own-keep-alive-applies" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Change: the native Ollama clients leave a model's unload time to the server.</strong> They sent <code>keep_alive=60</code> with every
