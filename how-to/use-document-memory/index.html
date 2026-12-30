@@ -3697,7 +3697,8 @@ match unique. If you do mean the first of several, say so where it can be seen:<
 <ul>
 <li><code>store(content)</code> auto-assigns <code>/note-{uuid}.md</code> and writes</li>
 <li><code>search(query, n_results)</code> wraps <code>search_full_text()</code></li>
-<li><code>delete(identifier)</code> treats the identifier as a path</li>
+<li><code>delete(identifier)</code> treats the identifier as a path. The file is removed for good; <code>trash(path)</code> moves it to a
+  <code>.trash</code> folder inside the store's folder instead</li>
 </ul>
 <p>This lets you swap the two stores in code that only needs the common interface.</p>
 <h2 id="use-as-in-process-agent-tools">Use as in-process agent tools<a class="headerlink" href="#use-as-in-process-agent-tools" title="Permanent link">&para;</a></h2>

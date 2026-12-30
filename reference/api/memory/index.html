@@ -2926,6 +2926,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#aimu.memory.DocumentStore.trash" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        trash
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#aimu.memory.DocumentStore.list_all" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4248,6 +4259,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#aimu.memory.DocumentStore.trash" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        trash
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#aimu.memory.DocumentStore.list_all" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5184,7 +5206,7 @@ it. Type the variable as <code>SemanticMemoryStore</code> to use it.</p>
 <p>Implements the :class:<code>MemoryStore</code> abstract interface so it can be swapped
 with :class:<code>SemanticMemoryStore</code> in any application, and adds the richer
 path-based API in the spirit of Anthropic's memory tool (not its interface).</p>
-<p>Thread-safe. Writes (<code>write</code>, <code>edit</code>, <code>delete</code>, <code>store</code>) are serialized on a re-entrant
+<p>Thread-safe. Writes (<code>write</code>, <code>edit</code>, <code>delete</code>, <code>trash</code>, <code>store</code>) are serialized on a re-entrant
 per-instance lock, so <code>edit</code> -&gt; <code>read</code> + <code>write</code> stays atomic. Reads are not serialized behind
 each other: reading a file, and extracting a PDF's text, happen outside the lock, which is taken only to
 consult and fill the caches, so one slow PDF never holds up a read or a write of another file. Searches
@@ -6545,6 +6567,95 @@ no document of this store's.</p>
             <td>
               <div class="doc-md-description">
                 <p>Whether there was a document to remove.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="aimu.memory.DocumentStore.trash" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">trash</span>
+
+
+<a href="#aimu.memory.DocumentStore.trash" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">trash</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Move the file at <em>path</em> into the folder's <code>.trash</code>, where it is no longer a document.</p>
+<p>The recoverable counterpart of :meth:<code>delete</code>. The file keeps its relative path there, numbered when
+an earlier one holds the name, and nothing empties the folder. A file that is there but unreadable
+can be moved too.</p>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="str">str</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Where the file went, relative to the folder, e.g. <code>"/.trash/notes/a.md"</code>.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<p><span class="doc-section-title">Raises:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="KeyError">KeyError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>If <em>path</em> names no file this store would treat as a document.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="ValueError">ValueError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>If the store is in memory, or either path resolves outside the folder.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="OSError">OSError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>If the file could not be moved. It is still where it was.</p>
               </div>
             </td>
           </tr>

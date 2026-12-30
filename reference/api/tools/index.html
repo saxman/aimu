@@ -6083,7 +6083,7 @@ environment allowlist).</p>
     <div class="doc doc-contents first">
 
         <p>Build <code>list_documents</code>, <code>read_document</code>, and <code>search_documents</code> over several named document
-stores, plus <code>save_document</code> and <code>edit_document</code> when any of them is <em>writable</em>.</p>
+stores, plus <code>save_document</code>, <code>edit_document</code>, and <code>delete_document</code> when any of them is <em>writable</em>.</p>
 <p>Where :func:<code>make_document_tools</code> binds one :class:<code>~aimu.memory.DocumentStore</code>, this binds a mapping of
 them, each a <em>collection</em> (a personal notes vault, a work vault, an assistant's own folder). Every tool
 but search takes a <code>collection</code> argument, which may be omitted only when one collection is held, and
@@ -6092,8 +6092,9 @@ but search takes a <code>collection</code> argument, which may be omitted only w
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>stores = {"personal": DocumentStore("~/Vault"), "kokua": DocumentStore("~/.kokua/documents")}
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>agent = Agent(client, tools=make_collection_tools(stores, writable=["kokua"]))
 </span></code></pre></div>
-<p>The tool names are :func:<code>make_document_tools</code>' names, so an agent carries one set or the other, not
-both. The write tools exist only when <em>writable</em> names a collection, so an agent given read-only
+<p>The tool names include all of :func:<code>make_document_tools</code>' names, so an agent carries one set or the
+other, not both. <code>delete_document</code> is only here: it moves the file to the collection's <code>.trash</code>
+(:meth:<code>~aimu.memory.DocumentStore.trash</code>), so a wrong delete can be undone. The write tools exist only when <em>writable</em> names a collection, so an agent given read-only
 collections holds no tool that writes; a write naming a read-only collection is refused by name. The
 read-before-replace guard on <code>save_document</code> is :func:<code>make_document_tools</code>' own, keyed by
 <code>(collection, content digest)</code> so a full read in one collection never permits replacing a copy of
@@ -6205,7 +6206,7 @@ build; later, a description for a collection not held is ignored, and one left o
             </td>
             <td>
               <div class="doc-md-description">
-                <p><code>[list_documents, read_document, search_documents]</code>, then <code>[save_document, edit_document]</code> when</p>
+                <p><code>[list_documents, read_document, search_documents]</code>, then ``[save_document, edit_document,</p>
               </div>
             </td>
           </tr>
@@ -6215,7 +6216,7 @@ build; later, a description for a collection not held is ignored, and one left o
             </td>
             <td>
               <div class="doc-md-description">
-                <p><em>writable</em> is non-empty.</p>
+                <p>delete_document]`` when <em>writable</em> is non-empty.</p>
               </div>
             </td>
           </tr>
