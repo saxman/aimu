@@ -117,10 +117,9 @@ class _AgentLoopMixin:
         (the live list, not the post-run snapshot from ``agent.messages``), then call
         this method before the next ``run()`` to resume from that point.
 
-        Handles the system-message duplication hazard: ``model_client.reset()`` clears
-        history and preserves the ``system_message`` attribute, and this method strips
-        the leading system message from *messages* (if present) so it is not prepended
-        twice on the next ``chat()`` call.
+        The client's current prompt replaces the leading system message in the
+        checkpoint, or is prepended if the checkpoint has none. Later system
+        messages, including summaries, stay in the conversation.
 
         Example::
 
@@ -139,5 +138,9 @@ class _AgentLoopMixin:
             result = agent.run(continuation_prompt)
         """
         self.model_client.reset()  # clears messages, keeps system_message value
-        stripped = [m for m in messages if m.get("role") != "system"]
-        self.model_client.messages = stripped
+        start = 1 if messages and messages[0].get("role") == "system" else 0
+        history = messages[start:]
+        # chat() only seeds the prompt on an empty history.
+        if history and (prompt := self.model_client.system_message):
+            history.insert(0, {"role": "system", "content": prompt})
+        self.model_client.messages = history
