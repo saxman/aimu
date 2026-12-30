@@ -6,7 +6,7 @@ Every supported provider, with the extra needed to install it, the env var (if a
 
 | Provider key (in model string) | Client class | Extra | API key | Default endpoint | Provider-specific kwargs | Async kind |
 |---|---|---|---|---|---|---|
-| `ollama` | `OllamaClient` | `aimu[ollama]` | none | `OLLAMA_HOST`, else localhost:11434 | `host=`, `model_keep_alive_seconds=60` | native (`ollama.AsyncClient`) |
+| `ollama` | `OllamaClient` | `aimu[ollama]` | none | `OLLAMA_HOST`, else localhost:11434 | `host=`, `model_keep_alive_seconds=` (unset: the server's `OLLAMA_KEEP_ALIVE`) | native (`ollama.AsyncClient`) |
 | `hf` | `HuggingFaceClient` | `aimu[hf]` | none (HF login for gated models) | local | `model_kwargs={...}` (passed to `from_pretrained`) | wrapped sync via `asyncio.to_thread` |
 | `anthropic` | `AnthropicClient` | `aimu[anthropic]` | `ANTHROPIC_API_KEY` | api.anthropic.com | `model_kwargs={...}` | native (`AsyncAnthropic`) |
 | `openai` | `OpenAIClient` | `aimu[openai_compat]` | `OPENAI_API_KEY` | api.openai.com | `model_kwargs={...}` | native (`AsyncOpenAI`) |

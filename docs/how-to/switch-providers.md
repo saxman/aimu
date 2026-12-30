@@ -211,7 +211,8 @@ client.is_vision_model        # False
 Extra kwargs are forwarded to the underlying client constructor:
 
 ```python
-# Ollama: keep the model warm for 5 minutes
+# Ollama: keep the model loaded for 5 minutes after each request (-1: indefinitely, 0: unload at once).
+# Unset, the server's OLLAMA_KEEP_ALIVE applies.
 aimu.client("ollama:qwen3.5:9b", model_keep_alive_seconds=300)
 
 # llama.cpp: load a local GGUF file
