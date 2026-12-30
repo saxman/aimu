@@ -4,6 +4,16 @@
 
 - **Restore a tool group you already built.** `agent.record_tool_group(name, built)` marks a deferred group
   as loaded without running its builder again. You can call it synchronously on both `Agent` and `aio.Agent` (#8).
+
+## v0.50.0 (2026-12-29): document search reads headings, stores record their embedding model, and Ollama's own keep-alive applies
+
+- **Change: the native Ollama clients leave a model's unload time to the server.** They sent `keep_alive=60` with every
+  request, which overrode the server's `OLLAMA_KEEP_ALIVE`, so a server told to keep models loaded still unloaded them
+  after a minute. `model_keep_alive_seconds` now defaults to `None`, which sends nothing. On a server with no setting of
+  its own that means Ollama's five minutes, so a model holds its memory longer than before. Pass
+  `model_keep_alive_seconds=60` for the old behavior, `-1` to keep a model loaded indefinitely, or `0` to unload it at
+  once. It can also be set on a client already built, such as the one `build_agent=` receives
+  (#42).
 - **Document search now reads headings.** A section titled "Boiler" whose text never says "boiler" was not found by
   that word, because headings were only reported and not searched. Keyword ranking now covers a passage's heading
   path, and its vector includes the innermost heading. Searching this project's docs for 150 of their own headings,

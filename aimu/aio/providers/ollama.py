@@ -56,7 +56,7 @@ class AsyncOllamaClient(AsyncBaseModelClient):
         self,
         model: OllamaModel,
         system_message: Optional[str] = None,
-        model_keep_alive_seconds: int = 60,
+        model_keep_alive_seconds: Optional[int] = None,
         timeout: Optional[float] = None,
         max_retries: Optional[int] = None,
         *,

@@ -175,6 +175,17 @@ class AsyncModelClient(AsyncBaseModelClient):
         self._client.default_generate_kwargs = value
 
     @property
+    def model_keep_alive_seconds(self) -> Optional[int]:
+        """How long an Ollama server keeps the model loaded after each request; ``AttributeError`` elsewhere."""
+        return self._client.model_keep_alive_seconds
+
+    @model_keep_alive_seconds.setter
+    def model_keep_alive_seconds(self, value: Optional[int]) -> None:
+        # Read first: assigning to a client with no such setting would create an attribute nothing reads.
+        self._client.model_keep_alive_seconds
+        self._client.model_keep_alive_seconds = value
+
+    @property
     def messages(self) -> list[dict]:
         return self._client.messages
 

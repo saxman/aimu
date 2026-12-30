@@ -277,7 +277,7 @@ class OllamaClient(BaseModelClient):
         self,
         model: OllamaModel,
         system_message: Optional[str] = None,
-        model_keep_alive_seconds: int = 60,
+        model_keep_alive_seconds: Optional[int] = None,
         timeout: Optional[float] = None,
         max_retries: Optional[int] = None,
         *,
@@ -292,7 +292,8 @@ class OllamaClient(BaseModelClient):
                 "or use the 'ollama-openai' provider, which routes through the OpenAI SDK and supports it."
             )
 
-        # TODO extend model_keep_alive_seconds to other model clients
+        # How long the server keeps the model loaded after each request: -1 for indefinitely, 0 to unload at once.
+        # None sends nothing, which is the only way the server's own OLLAMA_KEEP_ALIVE applies.
         self.model_keep_alive_seconds = model_keep_alive_seconds
         self._client = ollama.Client(**_ollama_client_kwargs(host, timeout))
         # Opt-in: a pull re-checks the registry and downloads a newer build of an installed model,
