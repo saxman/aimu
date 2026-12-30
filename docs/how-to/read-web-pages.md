@@ -69,8 +69,8 @@ In this output:
 - **The outline and offsets say what was left out.** The *Zones* section did not come back, and the
   outline shows where it is and how long it is.
 - **The handle names this copy of the page.** It is a digest of the URL and the text, so fetching
-  the same page again returns the same handle, and a page that changed in between gets a new one,
-  leaving the copy an earlier answer came from intact.
+  the same page again returns the same handle. A page that changed in between gets a new handle
+  and takes another place in the store.
 
 Without a `question`, or when no passage shares a word with it (common words aside), `fetch_page` returns the opening of the
 page instead (6,000 characters by default) and says which of the two happened.
@@ -101,16 +101,34 @@ regular expressions.
     previews raised its accuracy from 35% to 44%, while Qwen3-32B barely called the tool (10% to 12%).
     The ranked passages are the part that does not depend on the model choosing to look further.
 
+## Limiting pages in memory
+
+By default, pages stay in memory for as long as the tools do. If you reuse the tools across
+conversations or keep fetching a changing page, you can limit how many copies they keep.
+
+```python
+tools = make_page_tools(max_pages=50)
+```
+
+Fetching, reading or searching a page makes it the most recently used. When a new page would
+take the store over 50, it drops the least recently used one. The limit counts pages. A large
+page still takes up more memory than a small one.
+
+For up to 50 recently dropped handles, `read_page` and `find_in_page` tell you which URL to fetch
+again. If the text has changed, use the handle from the new fetch. Once the store forgets a URL,
+the tools report that handle as unknown.
+
 ## Keeping pages between runs
 
-By default pages live in memory for as long as the tools do. Pass `directory=` to keep them as plain
-files instead: `<handle>.md` holds the text exactly, and `<handle>.json` holds the URL and fetch time.
+Use `directory=` on its own to keep pages as files. `<handle>.md` holds the text and
+`<handle>.json` holds the URL and fetch time. Combining `directory=` and `max_pages=` raises
+`ValueError`.
 
 ```python
 tools = make_page_tools(directory=aimu.paths.output / "pages")
 ```
 
-Nothing is ever deleted from that directory; prune it yourself.
+You decide when to delete files from that directory.
 
 ## Ranking with embeddings
 

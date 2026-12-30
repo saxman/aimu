@@ -155,6 +155,58 @@ def test_custom_ranker_is_used():
     assert calls == ["anything"] and "enterprise plan" in out
 
 
+@pytest.mark.parametrize("touch", ["read", "find", "fetch"])
+def test_page_limit_keeps_the_most_recently_used_pages(touch):
+    fetch_page, read_page, find_in_page = make_page_tools(max_pages=2)
+    with _serving("hello"):
+        first = _handle(fetch_page("https://example.com/first"))
+        second = _handle(fetch_page("https://example.com/second"))
+        if touch == "read":
+            assert read_page(first) == "hello"
+        elif touch == "find":
+            assert "offset 1" in find_in_page(first, "hello")
+        else:
+            assert _handle(fetch_page("https://example.com/first")) == first
+        third = _handle(fetch_page("https://example.com/third"))
+
+    assert read_page(first) == read_page(third) == "hello"
+    message = read_page(second)
+    assert find_in_page(second, "hello") == message
+    assert second in message and "max_pages=2" in message
+    assert 'fetch_page("https://example.com/second"' in message
+
+
+def test_changing_page_can_be_fetched_again_after_eviction():
+    fetch_page, read_page, _ = make_page_tools(max_pages=1)
+    url = "https://example.com/news"
+    with _serving("Monday"):
+        monday = _handle(fetch_page(url))
+    with _serving("Tuesday"):
+        tuesday = _handle(fetch_page(url))
+    assert monday != tuesday
+    assert "max_pages=1" in read_page(monday)
+
+    with _serving("Wednesday"):
+        wednesday = _handle(fetch_page(url))
+    assert "No page with handle" in read_page(monday)
+    assert "max_pages=1" in read_page(tuesday)
+    with _serving("Tuesday"):
+        assert _handle(fetch_page(url)) == tuesday
+    assert read_page(tuesday) == "Tuesday"
+    assert "max_pages=1" in read_page(wednesday)
+
+
+@pytest.mark.parametrize("limit", [0, -1, True, 1.5])
+def test_page_limit_must_be_a_positive_integer(limit):
+    with pytest.raises(ValueError, match="max_pages"):
+        make_page_tools(max_pages=limit)
+
+
+def test_page_limit_cannot_prune_a_directory(tmp_path):
+    with pytest.raises(ValueError, match="directory"):
+        make_page_tools(directory=tmp_path, max_pages=1)
+
+
 def test_directory_store_persists_pages(tmp_path):
     fetch_page, _, _ = make_page_tools(directory=tmp_path)
     with _serving(LONG):
