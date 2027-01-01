@@ -2934,7 +2934,7 @@ def make_collection_tools(
     descriptions: Mapping[str, str] | Callable[[], Mapping[str, str]] | None = None,
 ) -> list:
     """Build ``list_documents``, ``read_document``, and ``search_documents`` over several named document
-    stores, plus ``save_document`` and ``edit_document`` when any of them is *writable*.
+    stores, plus ``save_document``, ``edit_document``, and ``delete_document`` when any of them is *writable*.
 
     Where :func:`make_document_tools` binds one :class:`~aimu.memory.DocumentStore`, this binds a mapping of
     them, each a *collection* (a personal notes vault, a work vault, an assistant's own folder). Every tool
@@ -2945,8 +2945,9 @@ def make_collection_tools(
         stores = {"personal": DocumentStore("~/Vault"), "kokua": DocumentStore("~/.kokua/documents")}
         agent = Agent(client, tools=make_collection_tools(stores, writable=["kokua"]))
 
-    The tool names are :func:`make_document_tools`' names, so an agent carries one set or the other, not
-    both. The write tools exist only when *writable* names a collection, so an agent given read-only
+    The tool names include all of :func:`make_document_tools`' names, so an agent carries one set or the
+    other, not both. ``delete_document`` is only here: it moves the file to the collection's ``.trash``
+    (:meth:`~aimu.memory.DocumentStore.trash`), so a wrong delete can be undone. The write tools exist only when *writable* names a collection, so an agent given read-only
     collections holds no tool that writes; a write naming a read-only collection is refused by name. The
     read-before-replace guard on ``save_document`` is :func:`make_document_tools`' own, keyed by
     ``(collection, content digest)`` so a full read in one collection never permits replacing a copy of
@@ -2971,8 +2972,8 @@ def make_collection_tools(
             build; later, a description for a collection not held is ignored, and one left out has none.
 
     Returns:
-        ``[list_documents, read_document, search_documents]``, then ``[save_document, edit_document]`` when
-        *writable* is non-empty.
+        ``[list_documents, read_document, search_documents]``, then ``[save_document, edit_document,
+        delete_document]`` when *writable* is non-empty.
 
     Raises:
         ValueError: If *stores* is empty, or *writable* or *descriptions* names a collection *stores* does
@@ -3380,9 +3381,34 @@ def make_collection_tools(
             shown_whole.add((name, digest(store.read(path))))
         return f"Edited {path} in the '{name}' collection: replaced 1 occurrence."
 
+    @tool
+    def delete_document(path: str, collection: str = "") -> str:
+        """Delete one document from a writable collection by moving it to that collection's .trash folder.
+
+        Use this to remove a document, never a shell command or code. The document leaves listings and
+        search at once. The file stays in .trash, so the user can move it back. Works on PDFs too.
+
+        Args:
+            path: The document's path in its collection, e.g. "/notes/standup.md".
+            collection: The collection holding it. May be omitted only when one collection is held.
+        """
+        resolved = resolve_writable(collection, snapshot())
+        if isinstance(resolved, str):
+            return resolved
+        name, store = resolved
+        try:
+            trashed = store.trash(path)
+        except KeyError:
+            return f"No document found at {path} in the '{name}' collection."
+        except ValueError as exc:
+            return str(exc)
+        except OSError as exc:
+            return f"Could not delete {path} from the '{name}' collection: {exc}"
+        return f"Deleted {path} from the '{name}' collection. The file is now at {trashed} in its folder."
+
     tools = [list_documents, read_document, search_documents]
     if writable:
-        tools += [save_document, edit_document]
+        tools += [save_document, edit_document, delete_document]
     return tools
 
 

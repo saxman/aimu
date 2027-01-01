@@ -157,6 +157,83 @@ def test_delete_removes_document(store):
         store.read("/a.md")
 
 
+def test_trash_moves_the_file_and_forgets_the_document(tmp_path):
+    store = DocumentStore(persist_path=str(tmp_path))
+    store.write("/notes/a.md", "zebra")
+    assert [p.path for p in store.search_passages("zebra")] == ["/notes/a.md"]
+
+    assert store.trash("notes/a.md") == "/.trash/notes/a.md"
+
+    assert (tmp_path / ".trash/notes/a.md").read_text() == "zebra"
+    assert not (tmp_path / "notes/a.md").exists()
+    assert store.list_paths() == []
+    assert store.search_passages("zebra") == []
+
+
+def test_trash_never_replaces_an_earlier_trashed_file(tmp_path):
+    store = DocumentStore(persist_path=str(tmp_path))
+    trashed = []
+    for text in ("first", "second", "third"):
+        store.write("/a.md", text)
+        trashed.append(store.trash("/a.md"))
+
+    assert trashed == ["/.trash/a.md", "/.trash/a (2).md", "/.trash/a (3).md"]
+    assert [(tmp_path / path.lstrip("/")).read_text() for path in trashed] == ["first", "second", "third"]
+
+
+def test_trash_takes_files_the_store_cannot_read(tmp_path):
+    (tmp_path / "scan.pdf").write_bytes(b"not a pdf")
+    store = DocumentStore(persist_path=str(tmp_path))
+    assert "/scan.pdf" in store.unreadable()
+
+    store.trash("/scan.pdf")
+
+    assert store.unreadable() == {}
+    assert (tmp_path / ".trash/scan.pdf").read_bytes() == b"not a pdf"
+
+
+@pytest.mark.parametrize("path", ["/missing.md", "/folder", "/.hidden.md", "/.trash/old.md", "/photo.png", "/"])
+def test_trash_refuses_what_is_not_a_document(tmp_path, path):
+    (tmp_path / "folder").mkdir()
+    (tmp_path / ".trash").mkdir()
+    for name in (".hidden.md", ".trash/old.md", "photo.png"):
+        (tmp_path / name).write_text("kept")
+    store = DocumentStore(persist_path=str(tmp_path), extensions=[".md"])
+
+    with pytest.raises(KeyError):
+        store.trash(path)
+
+    assert (tmp_path / "folder").is_dir()
+    for name in (".hidden.md", ".trash/old.md", "photo.png"):
+        assert (tmp_path / name).read_text() == "kept"
+
+
+def test_trash_stays_inside_the_folder(tmp_path):
+    root, outside = tmp_path / "root", tmp_path / "outside"
+    root.mkdir()
+    outside.mkdir()
+    (outside / "a.md").write_text("theirs")
+    (root / "link").symlink_to(outside)
+    store = DocumentStore(persist_path=str(root))
+    with pytest.raises((KeyError, ValueError)):
+        store.trash("/link/a.md")
+    assert (outside / "a.md").read_text() == "theirs"
+
+    (root / ".trash").symlink_to(outside)
+    store.write("/mine.md", "mine")
+    with pytest.raises(ValueError, match="outside"):
+        store.trash("/mine.md")
+    assert store.read("/mine.md") == "mine"
+    assert sorted(p.name for p in outside.iterdir()) == ["a.md"]
+
+
+def test_trash_needs_a_folder(store):
+    store.write("/a.md", "content")
+    with pytest.raises(ValueError, match="in memory"):
+        store.trash("/a.md")
+    assert store.read("/a.md") == "content"
+
+
 def test_delete_nonexistent_is_noop(store):
     store.write("/a.md", "content")
     store.delete("/does-not-exist.md")

@@ -147,8 +147,8 @@ from aimu.tools.builtin import make_collection_tools
 agent.tools += make_collection_tools(stores, writable=["work"], descriptions={"work": "Quarterly plans and reviews."})
 ```
 
-It returns `list_documents`, `read_document`, and `search_documents`, plus `save_document` and `edit_document`
-only for the collections named in `writable`, so an agent given read-only folders holds no tool that writes.
+It returns `list_documents`, `read_document`, and `search_documents`, plus `save_document`, `edit_document`, and
+`delete_document` only for the collections named in `writable`, so an agent given read-only folders holds no tool that writes.
 `descriptions` puts what each collection holds beside its name in `list_documents`' overview, which is where the
 model chooses a collection. A listing narrowed with `collection=` opens with that collection's own overview line,
 so the model sees its access either way. Its
@@ -160,6 +160,10 @@ folder's metadata (`DocumentStore.listing`), opening no file, and shows at most 
 folders below the prefix with their sizes so the model can narrow. A file nothing has read yet is listed as a
 document; once a search has read it, an unreadable one is listed with its reason. `save_document` refuses to replace
 a file that exists but cannot be read. An agent carries either this set or `make_document_tools`', not both.
+
+`delete_document` moves the file to a `.trash` folder inside the collection, keeping its path, so you can move it
+back. Trashed files are not listed or searched, and nothing empties the folder. In your own code,
+`DocumentStore.trash(path)` does the same, and `DocumentStore.delete(path)` removes the file for good.
 
 If your folders can change while the agent runs (a user adding one mid-conversation), pass `stores`, and
 `descriptions` with it, as a function that returns the current mapping:

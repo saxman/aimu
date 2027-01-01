@@ -32,7 +32,7 @@ class _AsyncToolLoop(_BaseToolLoop):
     """Runs the async model<->tools loop over a pure async model client.
 
     Construction and the sync-safe helpers (``_current_tools``, ``_pending``,
-    ``_tag_injected``, ``_wrap_up_prompt``, ``_boundary_chunk``, ``_tool_call_kwargs``,
+    ``_tagging_injected``, ``_wrap_up_prompt``, ``_boundary_chunk``, ``_tool_call_kwargs``,
     ``_not_approved``) are inherited from :class:`aimu.agents._tool_loop._BaseToolLoop`.
     """
 
@@ -98,17 +98,16 @@ class _AsyncToolLoop(_BaseToolLoop):
                         message = self._take_message()
                         if message is not None:
                             self._extend_budget(rounds + 1)
-                        injected_at = len(self._client.messages)
-                        response = await self._client.chat(
-                            message if message is not None else self._continuation_prompt,
-                            generate_kwargs=generate_kwargs,
-                            tools=self._current_tools(),
-                            thinking=self._thinking,
-                        )
-                        if message is None:
-                            # Only the loop's own prompt is tagged. An inbox message is the
-                            # user's, and tagging it would report it as something the loop said.
-                            self._tag_injected(injected_at, PROVENANCE_CONTINUATION)
+                        # Only the loop's own prompt is tagged. An inbox message is the
+                        # user's, and tagging it would report it as something the loop said.
+                        injected = PROVENANCE_CONTINUATION if message is None else None
+                        with self._tagging_injected(injected):
+                            response = await self._client.chat(
+                                message if message is not None else self._continuation_prompt,
+                                generate_kwargs=generate_kwargs,
+                                tools=self._current_tools(),
+                                thinking=self._thinking,
+                            )
                     else:  # TERMINAL_HEALTHY
                         message = self._take_message()
                         if message is None:
@@ -203,25 +202,25 @@ class _AsyncToolLoop(_BaseToolLoop):
                         # A real user message is a better resumption than the generic nudge, so a
                         # pending one replaces it rather than queuing behind it.
                         message = self._take_message()
-                        injected_at = len(self._client.messages)
                         if message is None:
                             yield self._boundary_chunk(PROVENANCE_CONTINUATION, self._continuation_prompt, iteration)
                         else:
                             self._extend_budget(iteration)
                             yield self._message_chunk(message, iteration)
-                        stream = await self._client.chat(
-                            message if message is not None else self._continuation_prompt,
-                            generate_kwargs=generate_kwargs,
-                            stream=True,
-                            tools=self._current_tools(),
-                            thinking=self._thinking,
-                        )
-                        async for chunk in stream:
-                            yield StreamChunk(chunk.phase, chunk.content, agent=chunk.agent, iteration=iteration)
-                        if message is None:
-                            # Only the loop's own prompt is tagged. An inbox message is the
-                            # user's, and tagging it would report it as something the loop said.
-                            self._tag_injected(injected_at, PROVENANCE_CONTINUATION)
+                        # Only the loop's own prompt is tagged. An inbox message is the
+                        # user's, and tagging it would report it as something the loop said.
+                        injected = PROVENANCE_CONTINUATION if message is None else None
+                        with self._tagging_injected(injected) as tag_injected:
+                            stream = await self._client.chat(
+                                message if message is not None else self._continuation_prompt,
+                                generate_kwargs=generate_kwargs,
+                                stream=True,
+                                tools=self._current_tools(),
+                                thinking=self._thinking,
+                            )
+                            async for chunk in stream:
+                                tag_injected()
+                                yield StreamChunk(chunk.phase, chunk.content, agent=chunk.agent, iteration=iteration)
                     else:  # TERMINAL_HEALTHY
                         message = self._take_message()
                         if message is None:
@@ -249,23 +248,23 @@ class _AsyncToolLoop(_BaseToolLoop):
                     self._ended_by = "wrap_up"
                     iteration += 1
                     self._current_iteration = iteration
-                    # Before injected_at is read: the wrap-up prompt must still be the message at
-                    # that index for _tag_injected to find (it tags a user message and nothing else).
+                    # Before _tagging_injected is entered: it tags the next message appended, which
+                    # must be the wrap-up prompt.
                     self._settle_pending_tools()
-                    injected_at = len(self._client.messages)
                     prompt = self._wrap_up_prompt()
                     yield self._boundary_chunk(PROVENANCE_FINAL_ANSWER, prompt, iteration)
-                    stream = await self._client.chat(
-                        prompt,
-                        generate_kwargs=generate_kwargs,
-                        stream=True,
-                        use_tools=False,
-                        tools=[],
-                        thinking=self._thinking,
-                    )
-                    async for chunk in stream:
-                        yield StreamChunk(chunk.phase, chunk.content, agent=chunk.agent, iteration=iteration)
-                    self._tag_injected(injected_at, PROVENANCE_FINAL_ANSWER)
+                    with self._tagging_injected(PROVENANCE_FINAL_ANSWER) as tag_injected:
+                        stream = await self._client.chat(
+                            prompt,
+                            generate_kwargs=generate_kwargs,
+                            stream=True,
+                            use_tools=False,
+                            tools=[],
+                            thinking=self._thinking,
+                        )
+                        async for chunk in stream:
+                            tag_injected()
+                            yield StreamChunk(chunk.phase, chunk.content, agent=chunk.agent, iteration=iteration)
                     if classify_terminal_turn(self._client.messages) != TERMINAL_HEALTHY:
                         self._raise_if_truncated()  # says which of the two failures this was
                         raise DegenerateTurnError(
@@ -292,18 +291,17 @@ class _AsyncToolLoop(_BaseToolLoop):
         # made (this branch): the healthy check above already returned without one, so
         # self._current_iteration must stay put and keep pointing at that last real turn.
         self._current_iteration += 1
-        # Before injected_at is read: the wrap-up prompt must still be the message at that
-        # index for _tag_injected to find (it tags a user message and nothing else).
+        # Before _tagging_injected is entered: it tags the next message appended, which must be
+        # the wrap-up prompt.
         self._settle_pending_tools()
-        injected_at = len(self._client.messages)
-        response = await self._client.chat(
-            self._wrap_up_prompt(),
-            generate_kwargs=generate_kwargs,
-            use_tools=False,
-            tools=[],
-            thinking=self._thinking,
-        )
-        self._tag_injected(injected_at, PROVENANCE_FINAL_ANSWER)
+        with self._tagging_injected(PROVENANCE_FINAL_ANSWER):
+            response = await self._client.chat(
+                self._wrap_up_prompt(),
+                generate_kwargs=generate_kwargs,
+                use_tools=False,
+                tools=[],
+                thinking=self._thinking,
+            )
         if classify_terminal_turn(self._client.messages) != TERMINAL_HEALTHY:
             self._raise_if_truncated()  # says which of the two failures this was
             raise DegenerateTurnError(

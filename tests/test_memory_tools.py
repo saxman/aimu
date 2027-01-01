@@ -642,6 +642,7 @@ def test_write_tools_only_when_something_is_writable():
         "search_documents",
         "save_document",
         "edit_document",
+        "delete_document",
     ]
     for t in writable:
         assert t.__tool_is_async__ is False
@@ -795,6 +796,47 @@ def test_write_to_read_only_collection_is_refused_by_name():
     )
     assert stores["work"].list_paths() == ["/a.md"]
     assert stores["work"].read("/a.md") == "work a"
+
+
+def test_delete_document_moves_to_the_collections_trash(tmp_path):
+    from tests.test_documents import minimal_pdf
+
+    (tmp_path / "paper.pdf").write_bytes(minimal_pdf(["glacier melt"]))
+    (tmp_path / "a.md").write_text("glacier notes")
+    tools = _collection_tools({"vault": DocumentStore(persist_path=str(tmp_path))}, writable=["vault"])
+
+    for name in ("a.md", "paper.pdf"):
+        result = tools["delete_document"](f"/{name}")
+        assert result.startswith(f"Deleted /{name} from the 'vault' collection")
+        assert f"/.trash/{name}" in result
+        assert (tmp_path / ".trash" / name).exists()
+
+    assert "No documents." in tools["list_documents"]()
+    assert "No matching passages" in tools["search_documents"]("glacier")
+    assert tools["delete_document"]("/a.md") == "No document found at /a.md in the 'vault' collection."
+
+
+def test_delete_document_is_held_to_writable_collections():
+    stores = _two_collections()
+    tools = _collection_tools(stores, writable=["personal"])
+
+    assert tools["delete_document"]("/a.md", collection="work").startswith(
+        "Refusing: the 'work' collection is read-only"
+    )
+    assert "personal, work" in tools["delete_document"]("/a.md")
+    assert stores["work"].read("/a.md") == "work a"
+    # An in-memory store has no folder to move a file within, so the document stays.
+    assert "in memory" in tools["delete_document"]("/a.md", collection="personal")
+    assert stores["personal"].read("/a.md") == "personal a"
+
+
+def test_delete_document_reports_a_failed_move(tmp_path):
+    (tmp_path / "a.md").write_text("kept")
+    (tmp_path / ".trash").write_text("a file where the folder would go")
+    tools = _collection_tools({"vault": DocumentStore(persist_path=str(tmp_path))}, writable=["vault"])
+
+    assert tools["delete_document"]("/a.md").startswith("Could not delete /a.md")
+    assert (tmp_path / "a.md").read_text() == "kept"
 
 
 def test_pdf_write_refused_as_text(tmp_path):
