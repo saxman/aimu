@@ -202,12 +202,16 @@ class Agent(_AgentLoopMixin, AsyncRunner):
             return self._groups.build_failed(group.name, exc)
         if self._group_builds.get(group.name) is task:
             del self._group_builds[group.name]
-        # A concurrent caller awaiting the same build may have recorded it first.
-        already = self._groups.precheck(group.name)
-        if already is not None:
-            return already
-        existing = {getattr(fn, "__name__", None) for fn in self._effective_tools(None)}
-        return self._groups.record(group.name, built, existing)
+        # Recheck after the await in case another caller recorded the group first.
+        return self._record_tool_group(group.name, built)
+
+    def record_tool_group(self, name: str, built: list) -> str:
+        """Restore a deferred group from tools the host already built.
+
+        This is synchronous even on ``aio.Agent``. It returns the same text as ``load_tools``
+        without calling the group's builder or starting a worker thread.
+        """
+        return self._record_tool_group(name, built)
 
     def _make_group_tools(self) -> list:
         """This instance's ``available_tools`` and ``load_tools``, closures over its own state."""

@@ -112,6 +112,35 @@ def test_host_replay_matches_what_the_model_would_get_and_builds_once():
     assert calls == [1]
 
 
+def test_host_records_a_built_group_without_rebuilding_or_shadowing_tools():
+    calls = []
+    client = MockModelClient(
+        [{"tool": "available_tools", "arguments": {}}, {"tool": "search_web", "arguments": {"query": "x"}}, "done"]
+    )
+    agent = Agent(client, tools=[remember], tool_groups=[_web(calls)])
+    assert agent.record_tool_group(" web ", [remember, search_web]) == (
+        "Loaded 'web': search_web.\n"
+        "Not loaded, because the name is already taken: remember (by a tool given to this agent directly).\n"
+        "Cite sources."
+    )
+    assert agent.record_tool_group("web", []) == "'web' is already loaded."
+    assert agent.load_tool_group("web") == "'web' is already loaded."
+    assert agent.run("task") == "done"
+    assert _tool_results(agent) == ["web [loaded]: Search the web.", "results for x"]
+    assert _names(agent) == ["remember", "available_tools", "load_tools", "search_web"]
+    assert calls == []
+
+
+def test_recording_unknown_or_resident_groups_leaves_tools_unchanged():
+    agent = Agent(MockModelClient(["hi"]), tools=[remember], tool_groups=[MEMORY, _web()])
+    assert agent.record_tool_group("typo", [search_web]) == "No tool group named 'typo'. Loadable: web."
+    assert (
+        agent.record_tool_group("memory", [search_web])
+        == "'memory' is resident: its tools are already in your tool list."
+    )
+    assert _names(agent) == ["remember", "available_tools", "load_tools"]
+
+
 def test_loads_persist_across_runs_of_one_instance():
     client = MockModelClient([{"tool": "load_tools", "arguments": {"name": "web"}}, "first", "second"])
     agent = Agent(client, tool_groups=[_web()])

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Restore a tool group you already built.** `agent.record_tool_group(name, built)` marks a deferred group
+  as loaded without running its builder again. You can call it synchronously on both `Agent` and `aio.Agent` (#8).
+
 ## v0.51.0 (2026-12-30): an agent can delete a document recoverably, and injected prompts keep their tag
 
 - **New: an agent can delete a document, and you can get it back.** `make_collection_tools` could save and edit but not
